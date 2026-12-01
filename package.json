@@ -1,0 +1,14 @@
+{
+  "name": "ai-master-skills",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "validate": "node scripts/skills.mjs validate",
+    "index:generate": "node scripts/skills.mjs index",
+    "index:check": "node scripts/skills.mjs index --check",
+    "skill:import": "node scripts/skills.mjs import",
+    "skill:sync": "node scripts/skills.mjs sync",
+    "test": "node --test tests/registry.test.mjs"
+  },
+  "dependencies": { "yaml": "2.9.1" }
+}
