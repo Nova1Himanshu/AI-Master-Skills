@@ -152,6 +152,7 @@ test('rejects non-regular Git entries and case-colliding destinations before cop
   git(source, 'remote', 'add', 'origin', repository);
   fs.writeFileSync(path.join(source, 'LICENSE'), notice);
   fs.writeFileSync(path.join(source, 'SKILL.md'), skill('alpha', 'Sample workflow.'));
+  fs.writeFileSync(path.join(source, 'guide.md'), 'Additional documentation.');
   git(source, 'add', '--all');
   const object = success(run(source, 'git', ['hash-object', '-w', '--stdin'], { input: 'LICENSE' }));
   git(source, 'update-index', '--add', '--cacheinfo', `120000,${object},link`);
@@ -167,10 +168,129 @@ test('rejects non-regular Git entries and case-colliding destinations before cop
   assert.match(cli(root, 'import', manifest, source).stderr, /Select SKILL.md/);
   writeManifest({ LICENSE: 'LICENSE', 'SKILL.md': 'SKILL.md', link: '../unsafe' });
   assert.match(cli(root, 'import', manifest, source).stderr, /Unsafe or nonportable relative path/);
-  fs.writeFileSync(manifest, JSON.stringify({
-    name: 'alpha', files: { 'SKILL.md': 'skill.md', LICENSE: 'LICENSE' }, upstream: provenance(pin, '.'),
-    instructions: skill('alpha', 'New local instructions.'),
-  }));
+  writeManifest({ 'guide.md': 'license' });
   assert.match(cli(root, 'import', manifest, source).stderr, /Destination collision/);
   assert.deepEqual(fs.readdirSync(path.join(root, 'skills')), []);
+});
+
+test('imports literal cross-directory Git resources as inert files with exact provenance', (t) => {
+  const { temporary, root } = fixture(t);
+  const source = mkdir(path.join(temporary, 'source'));
+  init(source);
+  git(source, 'remote', 'add', 'origin', repository);
+  const native = '.agents/skills/alpha';
+  const workflow = '.github/workflows/build.yml';
+  const shared = 'shared/helper.js';
+  const guide = 'docs/public-guide.md';
+  const resources = {
+    [`${native}/SKILL.md`]: skill('alpha', 'Read the [guide](../../../docs/public-guide.md) first.'),
+    [`${native}/AGENTS.md`]: 'Example agent configuration.',
+    [workflow]: 'name: Example\n',
+    [shared]: 'throw new Error("Registry commands must not run this file");\n',
+    [guide]: 'Useful public guide.\n',
+    'templates/[id].txt': 'Template\n',
+    'examples/optional.md': 'Optional material',
+    LICENSE: notice,
+  };
+  for (const [filename, contents] of Object.entries(resources)) {
+    mkdir(path.dirname(path.join(source, filename)));
+    fs.writeFileSync(path.join(source, filename), contents);
+  }
+  const pin = commit(source, 'Cross-directory snapshot');
+  const manifest = path.join(temporary, 'import.json');
+  const data = {
+    name: 'alpha',
+    files: { [`${native}/SKILL.md`]: 'SKILL.md', [`${native}/AGENTS.md`]: 'references/agent-layout.md',
+      [workflow]: 'workflows/build.yml', [shared]: 'scripts/helper.js', [guide]: 'references/public-guide.md',
+      'templates/[id].txt': 'templates/[id].txt', LICENSE: 'LICENSE' },
+    upstream: { ...provenance(pin, native), dependencies: ['Node.js'],
+      catalog: { capabilities: ['agent deployment'], compatibility: ['Codex'], verification: 'static',
+        entryPoints: ['SKILL.md', 'workflows/build.yml'],
+        resources: { 'workflows/build.yml': { capabilities: ['package artifacts'], requires: ['scripts/helper.js'], licenses: ['MIT'] } },
+        omittedResources: [{ sourcePath: 'examples/optional.md', reason: 'Outside the documented deployment workflow.' }] } },
+  };
+  const writeManifest = () => fs.writeFileSync(manifest, JSON.stringify(data));
+  for (const invalid of ['.github/workflows/build.yml', '.agent/config.md', 'references/AGENTS.md', 'references/SKILL.md', '../elsewhere.yml']) {
+    data.files[workflow] = invalid;
+    writeManifest();
+    assert.match(cli(root, 'import', manifest, source).stderr, /Unsafe or nonportable relative path/);
+  }
+  data.files[workflow] = 'workflows/build.yml';
+  data.files['../shared/helper.js'] = 'other.js';
+  writeManifest();
+  assert.match(cli(root, 'import', manifest, source).stderr, /Unsafe upstream Git path/);
+  delete data.files['../shared/helper.js'];
+  writeManifest();
+  const preview = JSON.parse(success(cli(root, 'import', manifest, source)));
+  success(cli(root, 'import', manifest, source, '--apply', preview.fingerprint));
+  const entryRoot = path.join(root, 'skills', 'alpha');
+  assert.equal(fs.existsSync(path.join(root, '.github')), false);
+  assert.equal(fs.existsSync(path.join(entryRoot, '.agents')), false);
+  assert.equal(fs.readFileSync(path.join(entryRoot, 'workflows', 'build.yml'), 'utf8'), resources[workflow]);
+  assert.deepEqual(fs.readFileSync(path.join(entryRoot, 'LICENSE')), notice);
+  success(cli(root, 'index'));
+  const index = JSON.parse(fs.readFileSync(path.join(root, 'SKILL_INDEX.json'), 'utf8'));
+  const [entry] = index.skills;
+  assert.equal(index.version, 2);
+  assert.equal(entry.upstream.sourcePath, native);
+  assert.equal(entry.upstream.commit, pin);
+  assert.deepEqual(entry.capabilities, ['agent deployment']);
+  assert.deepEqual(entry.entryPoints, ['SKILL.md', 'workflows/build.yml']);
+  assert.deepEqual(entry.dependencies, ['Node.js']);
+  assert.deepEqual(entry.compatibility, ['Codex']);
+  assert.equal(entry.verification.status, 'static');
+  assert.equal(entry.verification.registry, 'passed');
+  assert.deepEqual(entry.omittedResources, data.upstream.catalog.omittedResources);
+  assert.equal(entry.omissionsRecorded, true);
+  assert.ok(entry.resourceTypes.includes('template'));
+  const workflowResource = entry.resources.find((file) => file.type === 'workflow');
+  const workflowPlan = preview.files.find((file) => file.filename === workflow);
+  assert.deepEqual(workflowResource.source, { sourcePath: workflow, mode: '100644', sha256: workflowPlan.sha256 });
+  assert.deepEqual(workflowResource.requires, ['scripts/helper.js']);
+  assert.deepEqual(workflowResource.licenses, ['MIT']);
+  // Discovery depends only on the generated metadata and does not open library bodies.
+  fs.unlinkSync(path.join(entryRoot, 'workflows', 'build.yml'));
+  const found = JSON.parse(success(cli(root, 'discover', 'package', 'artifacts', '--type', 'workflow', '--compatibility', 'codex')));
+  assert.deepEqual(found[0].resources.map(({ path: file }) => file), ['skills/alpha/workflows/build.yml']);
+  assert.equal(JSON.parse(success(cli(root, 'inspect', 'alpha'))).upstream.commit, pin);
+  assert.deepEqual(JSON.parse(success(cli(root, 'discover', 'package', 'artifacts', '--type', 'script'))), []);
+});
+
+test('supports non-native catalog entries and syncs only native skills', (t) => {
+  const { temporary, root } = fixture(t);
+  writeSkill(root, 'native-skill', 'Existing native skill.');
+  const source = mkdir(path.join(temporary, 'source'));
+  init(source);
+  git(source, 'remote', 'add', 'origin', repository);
+  const kinds = ['tool', 'knowledge', 'workflow', 'example', 'project'];
+  for (const kind of kinds) fs.writeFileSync(path.join(source, `${kind}.md`), `Documentation for the ${kind} fixture.\n`);
+  fs.writeFileSync(path.join(source, 'package.json'), '{"name":"demo-tool","bin":"cli.js"}\n');
+  fs.writeFileSync(path.join(source, 'cli.js'), 'throw new Error("The registry must not run this tool");\n');
+  fs.writeFileSync(path.join(source, 'LICENSE'), notice);
+  const pin = commit(source, 'Non-native entries');
+  const manifest = path.join(temporary, 'import.json');
+  for (const kind of kinds) {
+    const file = `${kind}.md`;
+    const toolFiles = kind === 'tool' ? { 'package.json': 'package.json', 'cli.js': 'cli.js' } : {};
+    fs.writeFileSync(manifest, JSON.stringify({
+      name: `demo-${kind}`, files: { [file]: 'README.md', LICENSE: 'LICENSE', ...toolFiles },
+      upstream: { ...provenance(pin, file), catalog: { kind, description: `Standalone ${kind} package.`, entryPoints: ['README.md'] } },
+    }));
+    const preview = JSON.parse(success(cli(root, 'import', manifest, source)));
+    success(cli(root, 'import', manifest, source, '--apply', preview.fingerprint));
+  }
+  success(cli(root, 'index'));
+  const tools = JSON.parse(success(cli(root, 'discover', '--kind', 'tool', '--limit', '1')));
+  assert.deepEqual(tools.map(({ name }) => name), ['demo-tool']);
+  const tool = JSON.parse(success(cli(root, 'inspect', 'demo-tool')));
+  assert.ok(tool.resourceTypes.includes('script') && tool.resourceTypes.includes('dependency'));
+  assert.match(fs.readFileSync(path.join(root, 'README.md'), 'utf8'), /\/blob\/[^/]+\/tool\.md/);
+  const legacy = JSON.parse(success(cli(root, 'inspect', 'native-skill')));
+  assert.equal(legacy.path, 'skills/native-skill/SKILL.md');
+  assert.equal(legacy.verification.status, 'unverified');
+  assert.equal(legacy.omissionsRecorded, false);
+  const target = path.join(temporary, 'codex-skills');
+  success(cli(root, 'sync', '--all', '--target', target, '--apply'));
+  assert.deepEqual(fs.readdirSync(target), ['native-skill']);
+  assert.match(cli(root, 'sync', 'demo-tool', '--target', target).stderr, /Unknown native skill/);
 });

@@ -17,6 +17,12 @@ dependencies:
 changes: Original local instructions use an external dependency.
 validation: Registry metadata and local references checked. Media operations were outside the initialization scope.
 review: The registry contains the existing written guide and carries no upstream code or release assets.
+catalog:
+  capabilities:
+    - preview media formats
+    - save authorized video and audio
+    - save publisher-provided subtitles
+  compatibility: [Windows, macOS, Linux]
 ---
 
 # Upstream
