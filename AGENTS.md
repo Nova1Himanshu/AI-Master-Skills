@@ -12,3 +12,5 @@ Process the skill names and upstream links supplied by the repository owner.
 Workers commit only their assigned `skills/<skill-name>/` paths. Give each worker a separate worktree based on the same `main` SHA. The coordinator owns `README.md`, `SKILL_INDEX.json`, and shared tooling. Each worker runs `npm run validate` and reports the assigned paths, commit, checks, and any holds.
 
 Use the [import commands and manifest](README.md#importing-a-skill) for pinned file selection, review, and copying.
+
+Use [catalog discovery](README.md#find-and-load-resources) to find and open only the resources needed for a task. Retain useful shared resources through explicit Git-path mappings. Record exact provenance, dependency links, verification and omissions. Store upstream workflows and nested agent instructions as inspectable resources under ordinary paths.

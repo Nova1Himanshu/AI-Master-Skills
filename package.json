@@ -7,6 +7,8 @@
     "index:generate": "node scripts/skills.mjs index",
     "index:check": "node scripts/skills.mjs index --check",
     "skill:import": "node scripts/skills.mjs import",
+    "skill:discover": "node scripts/skills.mjs discover",
+    "skill:inspect": "node scripts/skills.mjs inspect",
     "skill:sync": "node scripts/skills.mjs sync",
     "test": "node --test tests/registry.test.mjs"
   },
