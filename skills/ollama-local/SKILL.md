@@ -37,3 +37,6 @@ $ollamaReply.message.content
 For strict offline use, confirm the service is configured with cloud features disabled before sending actual project data. For a service startup error, inspect the Windows log location and check whether another process owns the requested port. Distinguish an unreachable server from a reachable server with no installed models.
 
 Read the pinned [Windows guide](https://github.com/ollama/ollama/blob/07798c63ed74a0ec8bfec0d825b01df8350f9bdc/docs/windows.mdx) or [API reference](https://github.com/ollama/ollama/blob/07798c63ed74a0ec8bfec0d825b01df8350f9bdc/docs/api.md) when the default workflow does not match the project.
+## Retained documentation
+
+Read the pinned [API reference](docs/api.md), [Windows guide](docs/windows.mdx), [CLI documentation](docs/cli.mdx), or [Modelfile guide](docs/modelfile.mdx). The catalog also exposes integration and capability guides. Inspect each integration’s data flow before enabling network or cloud features. Use the [upstream README](upstream/README.md) and pinned commit to locate the original software.
