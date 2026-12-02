@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { discover, readIndex } from './discover.mjs';
 import { importSkill } from './import.mjs';
 import { githubRepository, inventory, loadRegistry, requireThat } from './registry.mjs';
 
@@ -12,8 +14,11 @@ const end = '<!-- skill-index:end -->';
 const usage = `Usage:
   node scripts/skills.mjs validate
   node scripts/skills.mjs index [--check]
+  node scripts/skills.mjs discover [terms...] [--kind <kind>] [--type <resource-type>] [--compatibility <tag>] [--limit <1-20>]
+  node scripts/skills.mjs inspect <name>
   node scripts/skills.mjs import <manifest.json> <upstream-checkout> [--apply <fingerprint>]
   node scripts/skills.mjs sync (<name> | --all) [--target <skills-directory>] [--apply]`;
+const linkPath = (value) => value.split('/').map(encodeURIComponent).join('/');
 
 function tableCell(value) {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -39,17 +44,17 @@ function index(root, skills, check) {
   requireThat(text.split(start).length === 2 && text.split(end).length === 2 && text.indexOf(start) < text.indexOf(end),
     'README.md requires one ordered pair of skill-index markers');
   const rows = [
-    '| Skill | Use it for | Upstream pin | Licenses | Validation |',
-    '| --- | --- | --- | --- | --- |',
+    '| Entry | Kind | Use it for | Upstream pin | Licenses | Validation |',
+    '| --- | --- | --- | --- | --- | --- |',
   ];
-  for (const { name, path: skillPath, description, upstream } of skills) {
-    const { repository, commit, sourcePath, licenses, validation } = upstream;
+  for (const { name, path: skillPath, description, upstream, kind } of skills) {
+    const { repository, commit, sourcePath, sourceKind, licenses, validation } = upstream;
     const source = githubRepository(repository);
     const pinned = sourcePath === '.' ? `${source}/commit/${commit}`
-      : `${source}/tree/${commit}/${sourcePath.split('/').map(encodeURIComponent).join('/')}`;
-    rows.push(`| [${name}](${skillPath}) | ${tableCell(description)} | [${commit.slice(0, 12)}](${pinned}) | ${tableCell(licenses.join(', '))} | ${tableCell(validation)} |`);
+      : `${source}/${sourceKind ?? 'tree'}/${commit}/${linkPath(sourcePath)}`;
+    rows.push(`| [${name}](<${linkPath(skillPath)}>) | ${kind} | ${tableCell(description)} | [${commit.slice(0, 12)}](<${pinned}>) | ${tableCell(licenses.join(', '))} | ${tableCell(validation)} |`);
   }
-  writeIndexFile(path.join(root, 'SKILL_INDEX.json'), JSON.stringify({ version: 1, skills }, null, 2) + '\n', check);
+  writeIndexFile(path.join(root, 'SKILL_INDEX.json'), JSON.stringify({ version: 2, skills }, null, 2) + '\n', check);
   writeIndexFile(readme, text.slice(0, text.indexOf(start) + start.length) + '\n' + rows.join('\n') + '\n'
     + text.slice(text.indexOf(end)), check);
   console.log(`Indexes ${check ? 'verified' : 'generated'} for ${skills.length} skill(s).`);
@@ -61,8 +66,9 @@ function within(location, parent) {
 }
 
 function sync(root, skills, [selection, ...options]) {
-  const chosen = selection === '--all' ? skills : skills.filter(({ name }) => name === selection);
-  requireThat(selection === '--all' || chosen.length, `Unknown skill: ${selection ?? '(missing)'}`);
+  const native = skills.filter(({ kind }) => kind === 'skill');
+  const chosen = selection === '--all' ? native : native.filter(({ name }) => name === selection);
+  requireThat(selection === '--all' || chosen.length, `Unknown native skill: ${selection ?? '(missing)'}`);
   let apply = false;
   let destination;
   while (options.length) {
@@ -130,6 +136,13 @@ try {
     console.log(`Validated ${loadRegistry(root).length} skill(s). No duplicates found.`);
   } else if (command === 'index' && (!args.length || (args.length === 1 && args[0] === '--check'))) {
     index(root, loadRegistry(root), args.length > 0);
+  } else if (command === 'discover') {
+    const options = Object.fromEntries(['kind', 'type', 'compatibility', 'limit'].map((name) => [name, { type: 'string' }]));
+    console.log(JSON.stringify(discover(readIndex(root), parseArgs({ args, options, allowPositionals: true })), null, 2));
+  } else if (command === 'inspect' && args.length === 1) {
+    const entry = readIndex(root).find(({ name }) => name === args[0]);
+    requireThat(entry, `Unknown catalog entry: ${args[0]}`);
+    console.log(JSON.stringify(entry, null, 2));
   } else if (command === 'import' && (args.length === 2 || (args.length === 4 && args[2] === '--apply'))) {
     importSkill(root, args[0], args[1], args[3]);
   } else if (command === 'sync') {

@@ -15,12 +15,21 @@ const stringList = (value) => Array.isArray(value) && value.every(filled);
 const decoder = new TextDecoder('utf-8', { fatal: true });
 export const decode = (bytes) => decoder.decode(bytes);
 
+// Git object paths are read literally and never used as filesystem destinations.
+export function upstreamPath(value) {
+  requireThat(typeof value === 'string' && !/^[a-z]:|[\\\u0000-\u001f\u007f]/i.test(value)
+    && value.split('/').every((part) => part && part !== '.' && part !== '..'),
+  `Unsafe upstream Git path: ${JSON.stringify(value)}`);
+  return value;
+}
+
 export function relativePath(value) {
-  requireThat(filled(value) && value.split('/').every((part) =>
-    /^[\p{L}\p{N}_.+@ ()-]+$/u.test(part) && !/[. ]$/.test(part)
-    && !/^\.(git|github|codex|agents)(?:$|\.)/i.test(part)
+  requireThat(filled(value) && (!/(?:^|\/)skill\.md$/i.test(value) || value === 'SKILL.md') && value.split('/').every((part) =>
+    /^[^<>:"\\|?*\u0000-\u001f\u007f]+$/u.test(part) && !/[. ]$/.test(part)
+    && !/^\.(git|github|codex|agents?)(?:$|\.)/i.test(part)
     && !/^\.(gitattributes|gitignore|gitmodules)$/i.test(part)
-    && !/^agents(?:\.override)?\.md$/i.test(part)
+    && !/^(?:agents(?:\.override)?|claude(?:\.local)?|gemini|codex)\.md$/i.test(part)
+    && !/^\.(?:claude|gemini|cursor)(?:$|\.)/i.test(part)
     && !/^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(part)),
   `Unsafe or nonportable relative path: ${JSON.stringify(value)}`);
   return value;
@@ -61,12 +70,14 @@ export function inventory(directory, prefix = '', seen = new Set()) {
 }
 
 export function validateProvenance(data, files) {
-  const { kind, repository, commit, sourcePath, licenses, licenseFiles, dependencies, changes, validation, review } = data;
+  const { kind, repository, commit, sourcePath, sourceKind, licenses, licenseFiles, dependencies, changes, validation, review } = data;
   requireThat(['vendored', 'dependency'].includes(kind), 'UPSTREAM.md: invalid kind');
   githubRepository(repository);
   requireThat(typeof commit === 'string' && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(commit),
     'UPSTREAM.md: an exact Git commit is required');
-  if (sourcePath !== '.') relativePath(sourcePath);
+  if (sourcePath !== '.') upstreamPath(sourcePath);
+  requireThat(sourceKind === undefined || sourceKind === 'tree' || (sourceKind === 'blob' && sourcePath !== '.'),
+    'UPSTREAM.md: invalid source object kind');
   requireThat(stringList(licenses) && licenses.length, 'UPSTREAM.md: applicable licenses are required');
   requireThat(stringList(licenseFiles) && licenseFiles.every((file) => files.includes(relativePath(file)))
     && !licenseFiles.some((file) => ['SKILL.md', 'UPSTREAM.md'].includes(file))
@@ -75,7 +86,7 @@ export function validateProvenance(data, files) {
   requireThat([changes, validation, review].every(filled), 'UPSTREAM.md: record changes, validation, and security review');
 }
 
-function validateLinks(body, file, files) {
+function validateLinks(body, file, files, upstream) {
   const prose = body.replace(/^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?^ {0,3}\1[~`]*[ \t]*$/gm, '')
     .replace(/`+[^`\n]*`+/g, '');
   const links = /\]\(\s*(?:<([^>\n]+)>|([^\s)]+))|^ {0,3}\[[^\]\n]+\]:\s*(?:<([^>\n]+)>|(\S+))/gm;
@@ -85,9 +96,89 @@ function validateLinks(body, file, files) {
     const target = decodeURIComponent(url.split(/[?#]/, 1)[0]);
     requireThat(!/^(?:[a-z][\w+.-]*:|\/|\\)/i.test(target), `${file}: nonportable link ${url}`);
     const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(file), target)).replace(/\/$/, '');
-    requireThat(resolved === '.' || files.includes(resolved) || files.some((entry) => entry.startsWith(resolved + '/')),
+    const original = upstream.fileMap?.[file]?.sourcePath;
+    const upstreamTarget = original && path.posix.normalize(path.posix.join(path.posix.dirname(original), target)).replace(/\/$/, '');
+    const references = (entry) => entry === upstreamTarget || entry.startsWith(upstreamTarget + '/');
+    const mapped = upstreamTarget && Object.values(upstream.fileMap).some(({ sourcePath }) => references(sourcePath));
+    const omitted = upstreamTarget && upstream.catalog?.omittedResources?.some(({ sourcePath }) =>
+      references(sourcePath) || upstreamTarget.startsWith(sourcePath + '/'));
+    requireThat(resolved === '.' || files.includes(resolved) || files.some((entry) => entry.startsWith(resolved + '/')) || mapped || omitted,
       `${file}: missing local link target ${url}`);
   }
+}
+
+export const catalogKinds = ['skill', 'tool', 'knowledge', 'workflow', 'example', 'project'];
+export const resourceTypes = [
+  'instructions', 'script', 'template', 'documentation', 'license', 'workflow',
+  'example', 'project', 'dependency', 'configuration', 'asset',
+];
+const record = (value) => value && typeof value === 'object' && !Array.isArray(value);
+
+function resourceType(file, upstream) {
+  if (upstream.licenseFiles.includes(file)) return 'license';
+  if (file === 'SKILL.md') return 'instructions';
+  if (upstream.fileMap?.[file]?.sourcePath.toLowerCase().startsWith('.github/workflows/')) return 'workflow';
+  if (/^(?:examples|evals)\//i.test(file)) return 'example';
+  if (/^(?:templates)\/|template\./i.test(file)) return 'template';
+  if (/^(?:package(?:-lock)?\.json|requirements[^/]*\.txt|pyproject\.toml|Cargo\.(?:toml|lock))$/i.test(path.posix.basename(file))) return 'dependency';
+  if (/^scripts\/|\.(?:[cm]?[jt]s|tsx|py|sh|ps1|rb|lua|luau|gd)$/i.test(file)) return 'script';
+  if (/\.md$/i.test(file)) return 'documentation';
+  if (/\.(?:ya?ml|json|toml|ini)$/i.test(file)) return 'configuration';
+  return 'asset';
+}
+
+function readCatalog(upstream, files) {
+  const { fileMap, catalog = {} } = upstream;
+  requireThat(record(catalog), 'UPSTREAM.md: catalog must be a mapping');
+  const {
+    kind = 'skill', description, capabilities = [], compatibility = [],
+    entryPoints = kind === 'skill' ? ['SKILL.md'] : [], verification = 'unverified',
+    omittedResources, resources = {},
+  } = catalog;
+  requireThat(catalogKinds.includes(kind) && (description === undefined ? kind === 'skill' : filled(description)),
+    'Catalog requires a valid kind and a description for non-skill entries');
+  requireThat(stringList(capabilities) && stringList(compatibility), 'Catalog capabilities and compatibility must be string arrays');
+  requireThat(stringList(entryPoints) && entryPoints.length && new Set(entryPoints).size === entryPoints.length
+    && entryPoints.every((file) => file !== 'UPSTREAM.md' && files.includes(relativePath(file)) && !upstream.licenseFiles.includes(file)),
+  'Catalog entry points must be unique existing resource paths');
+  requireThat(kind !== 'skill' || entryPoints.includes('SKILL.md'), 'Native skill entry points must include SKILL.md');
+  requireThat(kind === 'skill' || !files.includes('SKILL.md'), 'Non-skill entries must keep SKILL.md under a non-discoverable resource name');
+  requireThat(['unverified', 'static', 'tested'].includes(verification), 'Invalid catalog verification status');
+  requireThat(record(resources) && Object.entries(resources).every(([file, details]) =>
+    files.includes(relativePath(file)) && record(details)
+    && (details.type === undefined || resourceTypes.includes(details.type))
+    && (details.description === undefined || filled(details.description))
+    && (details.capabilities === undefined || stringList(details.capabilities))
+    && (details.requires === undefined || (stringList(details.requires) && details.requires.every((target) =>
+      target !== file && target !== 'UPSTREAM.md' && files.includes(relativePath(target)))))
+    && (details.licenses === undefined || (stringList(details.licenses) && details.licenses.every((license) =>
+      upstream.licenses.includes(license))))), 'Invalid catalog resource metadata');
+  if (fileMap !== undefined) {
+    requireThat(record(fileMap) && Object.entries(fileMap).every(([file, details]) => file !== 'UPSTREAM.md'
+      && files.includes(relativePath(file)) && record(details) && upstreamPath(details.sourcePath)
+      && ['100644', '100755'].includes(details.mode) && /^[0-9a-f]{64}$/.test(details.sha256)), 'Invalid upstream file map');
+    requireThat(files.every((file) => file === 'UPSTREAM.md' || Object.hasOwn(fileMap, file) || file === 'SKILL.md'),
+      'Catalog contains files missing from the upstream file map');
+  }
+  requireThat(omittedResources === undefined || (Array.isArray(omittedResources)
+    && omittedResources.every((item) => record(item) && upstreamPath(item.sourcePath) && filled(item.reason))
+    && new Set(omittedResources.map((item) => item.sourcePath)).size === omittedResources.length
+    && omittedResources.every((item) => !Object.values(fileMap ?? {}).some(({ sourcePath }) => item.sourcePath === sourcePath))),
+  'Invalid or already retained omitted resource');
+  const entries = files.filter((file) => file !== 'UPSTREAM.md').map((file) => {
+    const override = Object.hasOwn(resources, file) ? resources[file] : {};
+    const source = Object.hasOwn(fileMap ?? {}, file) ? fileMap[file] : null;
+    return { path: file, type: override.type ?? resourceType(file, upstream),
+      description: override.description ?? '', capabilities: override.capabilities ?? [],
+      requires: override.requires ?? [], licenses: override.licenses ?? [], source };
+  });
+  return {
+    kind, description, capabilities, compatibility, entryPoints, resources: entries,
+    resourceTypes: [...new Set(entries.map(({ type }) => type))].sort(compare),
+    verification: { status: verification, registry: 'passed', summary: upstream.validation },
+    omittedResources: omittedResources ?? [],
+    omissionsRecorded: omittedResources !== undefined,
+  };
 }
 
 export function readSkill(directory, name) {
@@ -98,20 +189,25 @@ export function readSkill(directory, name) {
     requireThat(files.includes(file), `Missing ${file}`);
     return frontmatter(decode(fs.readFileSync(path.join(directory, file))), file);
   };
-  const { data, body } = read('SKILL.md');
-  requireThat(data.name === name && typeof data.description === 'string' && data.description.trim() && body.trim(),
-    'SKILL.md: expected matching name, description, and body');
   const upstream = read('UPSTREAM.md').data;
   validateProvenance(upstream, files);
+  const catalog = readCatalog(upstream, files);
+  const { catalog: _catalog, fileMap: _fileMap, ...provenance } = upstream;
+  const native = catalog.kind === 'skill';
+  const { data, body } = native ? read('SKILL.md') : {};
+  if (native) requireThat(data.name === name && typeof data.description === 'string' && data.description.trim() && body.trim(),
+    'SKILL.md: expected matching name, description, and body');
   for (const file of files.filter((entry) => /\.md$/i.test(entry) && !upstream.licenseFiles.includes(entry))) {
-    validateLinks(file === 'SKILL.md' ? body : decode(fs.readFileSync(path.join(directory, file))), file, files);
+    validateLinks(native && file === 'SKILL.md' ? body : decode(fs.readFileSync(path.join(directory, file))), file, files, upstream);
   }
   return {
+    ...catalog,
     name,
-    path: `skills/${name}/SKILL.md`,
-    description: data.description.trim(),
-    upstream,
-    bodyHash: digest(body.trim().replace(/\s+/g, ' ')),
+    path: `skills/${name}/${catalog.entryPoints[0]}`,
+    description: catalog.description ?? data.description.trim(),
+    dependencies: upstream.dependencies,
+    upstream: provenance,
+    bodyHash: native ? digest(body.trim().replace(/\s+/g, ' ')) : null,
   };
 }
 
@@ -131,9 +227,9 @@ export function loadRegistry(root, candidate) {
       const { bodyHash, ...skill } = candidate?.name === name ? candidate : readSkill(path.join(directory, name), name);
       const { repository, sourcePath, kind } = skill.upstream;
       const source = `${githubRepository(repository)}/${sourcePath}`;
-      requireThat(!bodies.has(bodyHash), `skill instructions duplicate ${bodies.get(bodyHash)}`);
+      requireThat(!bodyHash || !bodies.has(bodyHash), `skill instructions duplicate ${bodies.get(bodyHash)}`);
       requireThat(kind !== 'vendored' || !sources.has(source), `upstream skill path duplicates ${sources.get(source)}`);
-      bodies.set(bodyHash, name);
+      if (bodyHash) bodies.set(bodyHash, name);
       if (kind === 'vendored') sources.set(source, name);
       skills.push(skill);
     } catch (error) {

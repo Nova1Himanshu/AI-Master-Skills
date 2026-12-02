@@ -4,7 +4,7 @@ import path from 'node:path';
 import { stringify } from 'yaml';
 import {
   compare, decode, digest, githubRepository, loadRegistry, readSkill,
-  relativePath, requireThat, validateProvenance, validName,
+  relativePath, requireThat, upstreamPath, validateProvenance, validName,
 } from './registry.mjs';
 
 const git = (cwd, ...args) => {
@@ -25,24 +25,28 @@ function planImport(manifestPath, source) {
   relativePath(name);
   requireThat(files && typeof files === 'object' && !Array.isArray(files), 'Manifest requires a files mapping');
   requireThat(upstream?.kind === 'vendored', 'Import provenance kind must be vendored');
+  requireThat(!Object.hasOwn(upstream, 'fileMap') && !Object.hasOwn(upstream, 'sourceKind'),
+    'The importer generates upstream.fileMap and sourceKind from committed objects');
+  const kind = upstream.catalog?.kind ?? 'skill';
   const destinations = Object.values(files);
   if (instructions !== undefined) {
-    requireThat(typeof instructions === 'string' && instructions.trim(), 'instructions must contain local SKILL.md text');
+    requireThat(kind === 'skill' && typeof instructions === 'string' && instructions.trim(),
+      'instructions must contain local SKILL.md text for a native skill');
     destinations.push('SKILL.md');
   }
-  requireThat(destinations.includes('SKILL.md'), 'Select SKILL.md or supply local instructions');
+  requireThat(kind !== 'skill' || destinations.includes('SKILL.md'), 'Select SKILL.md or supply local instructions');
   validateProvenance(upstream, destinations);
-  const { commit, repository, sourcePath, licenseFiles } = upstream;
+  const { commit, repository, sourcePath } = upstream;
   const origin = decode(git(source, 'remote', 'get-url', 'origin')).trim();
   requireThat(githubRepository(origin) === githubRepository(repository), 'Manifest repository does not match source origin');
   requireThat(decode(git(source, 'cat-file', '-t', commit)).trim() === 'commit', 'Upstream pin must be a Git commit');
   const tree = sourcePath === '.' ? commit : `${commit}:${sourcePath}`;
-  requireThat(sourcePath === '.' || decode(git(source, 'cat-file', '-t', tree)).trim() === 'tree',
-    'Upstream sourcePath must be a directory at the pinned commit');
+  const sourceKind = sourcePath === '.' ? 'tree' : decode(git(source, 'cat-file', '-t', tree)).trim();
+  requireThat(['tree', 'blob'].includes(sourceKind), 'Upstream sourcePath must name a directory or file at the pinned commit');
   const selections = Object.keys(files).sort(compare);
   requireThat(selections.length > 0, 'Select at least one upstream file');
   const filesAtCommit = decode(git(source, '--literal-pathspecs', 'ls-tree', '-r', '-z', commit, '--',
-    ...selections.map(relativePath))).split('\0').filter(Boolean);
+    ...selections.map(upstreamPath))).split('\0').filter(Boolean);
   const entries = new Map(filesAtCommit.map((record) => {
     const [metadata, filename] = record.split('\t', 2);
     const [mode, type, object] = metadata.split(' ');
@@ -50,13 +54,13 @@ function planImport(manifestPath, source) {
   }));
   const selected = selections.map((filename) => {
     const destination = relativePath(files[filename]);
-    requireThat(sourcePath === '.' || filename.startsWith(sourcePath + '/') || licenseFiles.includes(destination),
-      `Source file outside skill directory: ${filename}`);
     const entry = entries.get(filename);
     requireThat(entry?.type === 'blob' && ['100644', '100755'].includes(entry.mode),
       `Expected a regular Git blob at the pinned commit: ${filename}`);
     return { filename, destination, mode: entry.mode, content: git(source, 'cat-file', 'blob', entry.object) };
   });
+  const fileMap = Object.fromEntries(selected.map(({ filename, destination, mode, content }) =>
+    [destination, { sourcePath: filename, mode, sha256: digest(content) }]));
   if (instructions !== undefined) {
     selected.push({ filename: '(local instructions)', destination: 'SKILL.md', mode: '100644', content: Buffer.from(instructions) });
   }
@@ -64,7 +68,7 @@ function planImport(manifestPath, source) {
     filename: '(generated provenance)',
     destination: 'UPSTREAM.md',
     mode: '100644',
-    content: Buffer.from(`---\n${stringify(upstream)}---\n\n# Upstream\n`),
+    content: Buffer.from(`---\n${stringify({ ...upstream, sourceKind, fileMap })}---\n\n# Upstream\n`),
   });
   const paths = new Map();
   for (const { destination } of selected) {

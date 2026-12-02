@@ -1,10 +1,51 @@
 {
-  "version": 1,
+  "version": 2,
   "skills": [
     {
+      "kind": "skill",
+      "description": "Inspect available formats and save authorized video, audio, or subtitles from a supported media URL using the yt-dlp CLI. Use for individual items the user owns, has permission to download, or can download under an applicable license.",
+      "capabilities": [
+        "preview media formats",
+        "save authorized video and audio",
+        "save publisher-provided subtitles"
+      ],
+      "compatibility": [
+        "Windows",
+        "macOS",
+        "Linux"
+      ],
+      "entryPoints": [
+        "SKILL.md"
+      ],
+      "resources": [
+        {
+          "path": "SKILL.md",
+          "type": "instructions",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        }
+      ],
+      "resourceTypes": [
+        "instructions"
+      ],
+      "verification": {
+        "status": "unverified",
+        "registry": "passed",
+        "summary": "Registry metadata and local references checked. Media operations were outside the initialization scope."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": false,
       "name": "yt-dlp",
       "path": "skills/yt-dlp/SKILL.md",
-      "description": "Inspect available formats and save authorized video, audio, or subtitles from a supported media URL using the yt-dlp CLI. Use for individual items the user owns, has permission to download, or can download under an applicable license.",
+      "dependencies": [
+        "yt-dlp[default]==2026.11.23",
+        "Python 3.11+",
+        "FFmpeg and FFprobe for merging and audio extraction",
+        "Supported JavaScript runtime for full YouTube access"
+      ],
       "upstream": {
         "kind": "dependency",
         "repository": "https://github.com/yt-dlp/yt-dlp",
