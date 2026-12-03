@@ -1626,6 +1626,84 @@
     },
     {
       "kind": "skill",
+      "description": "Generate connected, dimensioned hard-surface fixture meshes and verify geometric fidelity with CAP-3D-001.",
+      "capabilities": [
+        "fixture mesh generation",
+        "3d modeling",
+        "mesh topology"
+      ],
+      "compatibility": [
+        "Codex",
+        "Node.js 22+"
+      ],
+      "entryPoints": [
+        "SKILL.md"
+      ],
+      "resources": [
+        {
+          "path": "SKILL.md",
+          "type": "instructions",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        },
+        {
+          "path": "active.json",
+          "type": "configuration",
+          "description": "Active recipe version and activation evidence.",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        },
+        {
+          "path": "versions/v1.json",
+          "type": "configuration",
+          "description": "Exterior union recipe for connected hard-surface fixtures.",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        }
+      ],
+      "resourceTypes": [
+        "configuration",
+        "instructions"
+      ],
+      "verification": {
+        "status": "tested",
+        "registry": "passed",
+        "summary": "CAP-3D-001 exercises the recipe on four original synthetic fixture designs."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": false,
+      "name": "fixture-mesh-generation",
+      "path": "skills/fixture-mesh-generation/SKILL.md",
+      "dependencies": [
+        "Node.js 22+"
+      ],
+      "upstream": {
+        "kind": "dependency",
+        "repository": "https://github.com/Nova1Himanshu/AI-Master-Skills",
+        "commit": "2d8b12f06b914986097883bd33760fd5ff77daf4",
+        "sourcePath": "skills/engineering-benchmark-design/SKILL.md",
+        "sourceKind": "blob",
+        "licenses": [
+          "LicenseRef-Repository-Owner"
+        ],
+        "licenseFiles": [],
+        "dependencies": [
+          "Node.js 22+"
+        ],
+        "changes": "Original repository skill and procedural recipe. The pinned repository workflow informed evaluation. No external material was copied or separately relicensed.",
+        "validation": "CAP-3D-001 exercises the recipe on four original synthetic fixture designs.",
+        "review": "Recipe is declarative and chooses a fixed procedural mesh implementation."
+      }
+    },
+    {
+      "kind": "skill",
       "description": "Design repeatable hardware-in-the-loop test plans with fixture contracts, safe lease and teardown semantics, and portable verdicts. Use when promoting host and simulation tests to an approved physical test bench.",
       "capabilities": [
         "hardware-in-the-loop",

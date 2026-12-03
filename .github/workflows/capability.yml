@@ -1,0 +1,29 @@
+name: Capability checks
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run validate
+      - run: npm run index:check
+      - run: npm test
+      - if: github.event_name == 'pull_request'
+        run: npm run capability -- verify --base ${{ github.event.pull_request.base.sha }}
+      - run: npm run capability -- run --out capability-runs/ci --repeats 2
