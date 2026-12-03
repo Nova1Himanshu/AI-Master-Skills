@@ -68,7 +68,12 @@ export async function compareAdaptive(complete,fixtures,context={}){
  const rows=[];
  for(const [i,f] of fixtures.entries()){
   const row={id:f.id,split:f.split,order:i%2?['adaptive','baseline']:['baseline','adaptive']};
-  for(const mode of row.order)row[mode]=mode==='baseline'?await reliableTrial(complete,'single',f,context):await adaptiveTrial(complete,f,context);
+  for(const mode of row.order){
+   let attempts=0;
+   const counted=(...args)=>{attempts++;return complete(...args);};
+   row[mode]=mode==='baseline'?await reliableTrial(counted,'single',f,context):await adaptiveTrial(counted,f,context);
+   row[mode].attempts=attempts;
+  }
   rows.push(row);
  }
  const modes=['baseline','adaptive'];
