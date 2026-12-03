@@ -1,0 +1,34 @@
+name: Capability coordinator checks
+on:
+  pull_request:
+    paths:
+      - 'capabilities/coordinator/**'
+      - 'capabilities/router/**'
+      - 'capabilities/experience/**'
+      - 'capabilities/learning/**'
+      - 'capabilities/cap-3d-001/**'
+      - '.github/workflows/capability-coordinator.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  coordinator:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - run: node --test capabilities/coordinator/coordinator.test.mjs
+      - run: node capabilities/coordinator/cli.mjs capabilities/coordinator/example.json coordinator-memory coordinator-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coordinator-evidence-${{ matrix.os }}
+          path: coordinator-evidence/
+          if-no-files-found: warn
