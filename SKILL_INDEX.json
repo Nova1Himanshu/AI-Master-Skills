@@ -3,6 +3,4317 @@
   "skills": [
     {
       "kind": "skill",
+      "description": "Convert recorded engineering failures into repeatable regression fixtures with negative controls, explicit oracles, and versioned evidence. Use when a preserved trace, payload, event timeline or device symptom needs a durable regression test.",
+      "capabilities": [
+        "regression fixture",
+        "negative control",
+        "trace-derived tests",
+        "test oracle"
+      ],
+      "compatibility": [
+        "Codex",
+        "Node.js 22+"
+      ],
+      "entryPoints": [
+        "SKILL.md"
+      ],
+      "resources": [
+        {
+          "path": "SKILL.md",
+          "type": "instructions",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        },
+        {
+          "path": "examples/oracle.test.mjs",
+          "type": "example",
+          "description": "Offline behavior check for the workflow.",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        }
+      ],
+      "resourceTypes": [
+        "example",
+        "instructions"
+      ],
+      "verification": {
+        "status": "tested",
+        "registry": "passed",
+        "summary": "Executed the original offline example with Node.js 24.19.0; no upstream runtime or real hardware was exercised."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": false,
+      "name": "automated-regression-verification",
+      "path": "skills/automated-regression-verification/SKILL.md",
+      "dependencies": [
+        "Node.js 22+ (bundled synthetic example only)"
+      ],
+      "upstream": {
+        "kind": "dependency",
+        "repository": "https://github.com/pytest-dev/pytest",
+        "commit": "bfae4224fd554d3d7f2c277a4cc092b6ec6af3ae",
+        "sourcePath": "doc/en/how-to/fixtures.rst",
+        "sourceKind": "blob",
+        "licenses": [
+          "MIT"
+        ],
+        "licenseFiles": [],
+        "dependencies": [
+          "Node.js 22+ (bundled synthetic example only)"
+        ],
+        "changes": "Original TestGrid workflow and synthetic fixture; external sources are referenced without copying upstream material.",
+        "validation": "Executed the original offline example with Node.js 24.19.0; no upstream runtime or real hardware was exercised.",
+        "review": "Local examples use only synthetic in-memory records and Node assertions. They make no external calls and perform no device I/O."
+      }
+    },
+    {
+      "kind": "skill",
+      "description": "Explore requirements and compare approaches when designing a new feature, product, component, or significant behavior change.",
+      "capabilities": [
+        "requirements discovery",
+        "design tradeoffs",
+        "design review"
+      ],
+      "compatibility": [
+        "Codex"
+      ],
+      "entryPoints": [
+        "SKILL.md"
+      ],
+      "resources": [
+        {
+          "path": "LICENSE",
+          "type": "license",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "LICENSE",
+            "mode": "100644",
+            "sha256": "a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400"
+          }
+        },
+        {
+          "path": "SKILL.md",
+          "type": "instructions",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/brainstorming/SKILL.md",
+            "mode": "100644",
+            "sha256": "2c9ca71f94886f9ca9f4aef055f7cafb3e1a9bdf3aeebf8f4cb547c69405d207"
+          }
+        },
+        {
+          "path": "builder-check-prompt.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/brainstorming/builder-check-prompt.md",
+            "mode": "100644",
+            "sha256": "36d51a4723d6f0a3ce5811a0ea3b3a8424f07533947e1355f5d8cb8cce40c55e"
+          }
+        },
+        {
+          "path": "scripts/frame-template.html",
+          "type": "template",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/brainstorming/scripts/frame-template.html",
+            "mode": "100644",
+            "sha256": "6a8a4e58bd6a44b904e2e3c57de774481d909204597e1498de53f1b2fecc4c4e"
+          }
+        },
+        {
+          "path": "scripts/helper.js",
+          "type": "script",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/brainstorming/scripts/helper.js",
+            "mode": "100644",
+            "sha256": "43c6d69954a46ec34a2a262bcc62a9a7e83e839c739f199cb72646d397c686e3"
+          }
+        },
+        {
+          "path": "scripts/server.cjs",
+          "type": "script",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/brainstorming/scripts/server.cjs",
+            "mode": "100644",
+            "sha256": "763abf96510e0b892a1141397b31aa82ef900cf87ed34dde94bc8782baf4a7ca"
+          }
+        },
+        {
+          "path": "scripts/start-server.sh",
+          "type": "script",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/brainstorming/scripts/start-server.sh",
+            "mode": "100755",
+            "sha256": "314dd68dc00e8dd94c7491aca8a5f004c7fddffc161e2b07482f29f48d13659a"
+          }
+        },
+        {
+          "path": "scripts/stop-server.sh",
+          "type": "script",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/brainstorming/scripts/stop-server.sh",
+            "mode": "100755",
+            "sha256": "0b5ccbbd57f62d3ed88993f7940b5ee0e5c0fc9b21c550c623da4f6292e47daf"
+          }
+        },
+        {
+          "path": "visual-companion.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/brainstorming/visual-companion.md",
+            "mode": "100644",
+            "sha256": "6ffcb038b53254bd31debaa15e12dcd4ff24bd63d690e0b644ac6396701cf2e2"
+          }
+        }
+      ],
+      "resourceTypes": [
+        "documentation",
+        "instructions",
+        "license",
+        "script",
+        "template"
+      ],
+      "verification": {
+        "status": "static",
+        "registry": "passed",
+        "summary": "Compared upstream tree and MIT license at v7.0.2; checked packaged files, registry metadata and link resolution. Helper source was reviewed separately; live agent or browser behavior was not exercised."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": true,
+      "name": "brainstorming",
+      "path": "skills/brainstorming/SKILL.md",
+      "dependencies": [
+        "Sibling skill writing-plans",
+        "Bash for shell helpers; Node.js for JavaScript helpers where applicable"
+      ],
+      "upstream": {
+        "kind": "vendored",
+        "repository": "https://github.com/obra/superpowers",
+        "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+        "sourcePath": "skills/brainstorming",
+        "licenses": [
+          "MIT"
+        ],
+        "licenseFiles": [
+          "LICENSE"
+        ],
+        "dependencies": [
+          "Sibling skill writing-plans",
+          "Bash for shell helpers; Node.js for JavaScript helpers where applicable"
+        ],
+        "changes": "Mapped plugin-qualified names to registry names and clarified host precedence and optional plugin hooks. Retained standalone registry entry point. Tightened routing and documented loopback, privacy, and remote branding controls for the optional visual companion.",
+        "validation": "Compared upstream tree and MIT license at v7.0.2; checked packaged files, registry metadata and link resolution. Helper source was reviewed separately; live agent or browser behavior was not exercised.",
+        "review": "Reviewed packaged regular Git blobs and local instructions. Plugin hooks and installers are kept upstream; opt-in helpers inherit host authorization and task-scoped access.",
+        "sourceKind": "tree"
+      }
+    },
+    {
+      "kind": "skill",
+      "description": "Design reproducible replay with virtual clocks, recorded inputs, stable event ordering, and checkpoints. Use when reproducing firmware-adjacent failures or comparing runs of a simulator or event processor.",
+      "capabilities": [
+        "virtual clock",
+        "event ordering",
+        "replay divergence",
+        "deterministic replay"
+      ],
+      "compatibility": [
+        "Codex",
+        "Node.js 22+"
+      ],
+      "entryPoints": [
+        "SKILL.md"
+      ],
+      "resources": [
+        {
+          "path": "SKILL.md",
+          "type": "instructions",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        },
+        {
+          "path": "examples/replay.test.mjs",
+          "type": "example",
+          "description": "Offline behavior check for the workflow.",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        }
+      ],
+      "resourceTypes": [
+        "example",
+        "instructions"
+      ],
+      "verification": {
+        "status": "tested",
+        "registry": "passed",
+        "summary": "Executed the original offline example with Node.js 24.19.0; no upstream runtime or real hardware was exercised."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": false,
+      "name": "deterministic-replay-engineering",
+      "path": "skills/deterministic-replay-engineering/SKILL.md",
+      "dependencies": [
+        "Node.js 22+ (bundled synthetic example only)"
+      ],
+      "upstream": {
+        "kind": "dependency",
+        "repository": "https://github.com/qemu/qemu",
+        "commit": "ae35f033b874c627d81d51070187fbf55f0bf1a7",
+        "sourcePath": "docs/system/replay.rst",
+        "sourceKind": "blob",
+        "licenses": [
+          "GPL-2.0 (QEMU distribution; individual files and firmware may differ)"
+        ],
+        "licenseFiles": [],
+        "dependencies": [
+          "Node.js 22+ (bundled synthetic example only)"
+        ],
+        "changes": "Original TestGrid workflow and synthetic fixture; external sources are referenced without copying upstream material.",
+        "validation": "Executed the original offline example with Node.js 24.19.0; no upstream runtime or real hardware was exercised.",
+        "review": "Local examples use only synthetic in-memory records and Node assertions. They make no external calls and perform no device I/O."
+      }
+    },
+    {
+      "kind": "skill",
+      "description": "Design, review, prototype, measure, and troubleshoot electronic circuits using component evidence, worst-case calculations, interface contracts, and staged bench verification. Use for component selection, analog or digital building blocks, power and protection, sensor conditioning, schematic-to-wiring review, instrumented diagnosis, and I2C electrical integration. Do not use as a substitute for exact device documentation, ESP32 firmware operations, FPGA RTL development, named CAD-tool operation, or regulated design certification.",
+      "capabilities": [
+        "Magnus Agent Skills",
+        "electronics engineering",
+        "tolerance budgets",
+        "power protection",
+        "I2C integration",
+        "component selection"
+      ],
+      "compatibility": [
+        "Codex"
+      ],
+      "entryPoints": [
+        "SKILL.md"
+      ],
+      "resources": [
+        {
+          "path": "LICENSE.md",
+          "type": "license",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "LICENSE.md",
+            "mode": "100644",
+            "sha256": "22fa3b1ec405fe440e86d0d293ce21de0c637ebc37f263dbe3032ee47215cfe2"
+          }
+        },
+        {
+          "path": "README.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "electronics/README.md",
+            "mode": "100644",
+            "sha256": "b98af48202f6dc584d3406e3ffe90f77cbcc5f38b374206098ffd5a270aa95fb"
+          }
+        },
+        {
+          "path": "SKILL.md",
+          "type": "instructions",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "electronics/SKILL.md",
+            "mode": "100644",
+            "sha256": "3be28cb66bf313628e1260c7c74b291a3bfa3610b7ea26c18f61079323b76d97"
+          }
+        },
+        {
+          "path": "evals/evals.json",
+          "type": "example",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "electronics/evals/evals.json",
+            "mode": "100644",
+            "sha256": "293cf8cb50d98d79e083bc528d2f8e715f09e9ced4f9297d7f45b103813eda43"
+          }
+        },
+        {
+          "path": "references/analog-and-digital-building-blocks.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "electronics/references/analog-and-digital-building-blocks.md",
+            "mode": "100644",
+            "sha256": "8cfa9c0104b8a9174819d125e7c33d588de1d61fdc0680f4080b40e39c6e3626"
+          }
+        },
+        {
+          "path": "references/assembly-and-verification.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "electronics/references/assembly-and-verification.md",
+            "mode": "100644",
+            "sha256": "b812db3ed5ad70c2db90d63f0cdb01b5cce65696911b1b0f730979d7e77e6889"
+          }
+        },
+        {
+          "path": "references/component-selection.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "electronics/references/component-selection.md",
+            "mode": "100644",
+            "sha256": "16b0e4757679860b62ecc8cd403c6524c3684d836fddcf5875ee203b5beb6797"
+          }
+        },
+        {
+          "path": "references/fault-isolation.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "electronics/references/fault-isolation.md",
+            "mode": "100644",
+            "sha256": "044f65cb1b6d62def08a603e6ef88b9bf29857e40841b7e2edb7e950273a3f7b"
+          }
+        },
+        {
+          "path": "references/i2c-integration.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "electronics/references/i2c-integration.md",
+            "mode": "100644",
+            "sha256": "cea7a935a4a927d2ad8da8da9636682c81f1c1758c465dc554a61c9d2186aa57"
+          }
+        },
+        {
+          "path": "references/measurement-and-instrumentation.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "electronics/references/measurement-and-instrumentation.md",
+            "mode": "100644",
+            "sha256": "7295af303871b069a81d774c55669e5176770d0a98d19884685022c0e0e17ca0"
+          }
+        },
+        {
+          "path": "references/power-thermal-and-protection.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "electronics/references/power-thermal-and-protection.md",
+            "mode": "100644",
+            "sha256": "24827b405b180e5174e955deb6d926ac915a1c43a4821c72e2fba8ac0e7b3424"
+          }
+        },
+        {
+          "path": "references/schematic-to-bench.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "electronics/references/schematic-to-bench.md",
+            "mode": "100644",
+            "sha256": "0a1e0d76e3c84250565e7850d3df2146bba6c82641662af162b5690740e57d10"
+          }
+        },
+        {
+          "path": "references/sensors-and-conditioning.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "electronics/references/sensors-and-conditioning.md",
+            "mode": "100644",
+            "sha256": "17455185ea0539e780631b1a38ae7eb63e99bd008c4d5c153e2121ae0f7030fc"
+          }
+        },
+        {
+          "path": "references/tolerances-and-error-budgets.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "electronics/references/tolerances-and-error-budgets.md",
+            "mode": "100644",
+            "sha256": "d5fac3d7270b466a262eb07e3700ddb2c7340d6d6559b2da7a27e5f1f9d4a60e"
+          }
+        },
+        {
+          "path": "templates/assembly-acceptance.md",
+          "type": "template",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "electronics/templates/assembly-acceptance.md",
+            "mode": "100644",
+            "sha256": "6ae47fa972adead287cf4f651ece7b5ea4df9c70eac0e76ec024a312443a36c6"
+          }
+        },
+        {
+          "path": "templates/bus-electrical-budget.md",
+          "type": "template",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "electronics/templates/bus-electrical-budget.md",
+            "mode": "100644",
+            "sha256": "610318acb0c9203799fb0d0e8773f8b62a88e623b30f9ddabe79bd83bccf9dff"
+          }
+        },
+        {
+          "path": "templates/component-contract.md",
+          "type": "template",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "electronics/templates/component-contract.md",
+            "mode": "100644",
+            "sha256": "4a9b69b11c307fe651211e7a25ca017921c730bcf07dff0abd04351a4bc3ac15"
+          }
+        },
+        {
+          "path": "templates/design-calculation-record.md",
+          "type": "template",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "electronics/templates/design-calculation-record.md",
+            "mode": "100644",
+            "sha256": "948adc1d39cd40ed30c8d83bb7d2f8233b3658e1a856ea07ef9e510a0b52ad39"
+          }
+        },
+        {
+          "path": "templates/fault-ledger.md",
+          "type": "template",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "electronics/templates/fault-ledger.md",
+            "mode": "100644",
+            "sha256": "e68e185ca745f210d13a33c7c284ed111f36f00e684a1e84dc4893dedf132abf"
+          }
+        },
+        {
+          "path": "templates/measurement-plan.md",
+          "type": "template",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "electronics/templates/measurement-plan.md",
+            "mode": "100644",
+            "sha256": "e61cd5ab7912db55e908a298367efb3d3ad43271ce5fc6beaa6c4f2ed6500263"
+          }
+        },
+        {
+          "path": "templates/schematic-review.md",
+          "type": "template",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "electronics/templates/schematic-review.md",
+            "mode": "100644",
+            "sha256": "368936076822fe5fe123b754d263507f1b7efa64872c0130741c7d0fc3f173e0"
+          }
+        },
+        {
+          "path": "templates/sensor-calibration-plan.md",
+          "type": "template",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "electronics/templates/sensor-calibration-plan.md",
+            "mode": "100644",
+            "sha256": "c7218fce1a9f031d4014da0ff0d1cceddd5371fd00b22b7df2dd8afbb53fa6a8"
+          }
+        }
+      ],
+      "resourceTypes": [
+        "documentation",
+        "example",
+        "instructions",
+        "license",
+        "template"
+      ],
+      "verification": {
+        "status": "static",
+        "registry": "passed",
+        "summary": "Pinned source modes, contents, local routing and MIT license reviewed. No circuit assembly or measurements were performed."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": true,
+      "name": "electronics",
+      "path": "skills/electronics/SKILL.md",
+      "dependencies": [],
+      "upstream": {
+        "kind": "vendored",
+        "repository": "https://github.com/magnus919/agent-skills",
+        "commit": "62effe6a354a41eb9352905dce21b592ac7e037d",
+        "sourcePath": "electronics",
+        "licenses": [
+          "MIT"
+        ],
+        "licenseFiles": [
+          "LICENSE.md"
+        ],
+        "dependencies": [],
+        "changes": "Preserved the entire upstream skill directory and the repository MIT license.",
+        "validation": "Pinned source modes, contents, local routing and MIT license reviewed. No circuit assembly or measurements were performed.",
+        "review": "Skill contains prose, templates and inert eval scenarios. Electrical work requires exact component evidence and authorized equipment; no commands ran.",
+        "sourceKind": "tree"
+      }
+    },
+    {
+      "kind": "skill",
+      "description": "Plan low-energy bench measurements with documented bandwidth, probe loading, aliasing controls, calibration, and uncertainty.",
+      "capabilities": [
+        "measurement",
+        "sampling bandwidth",
+        "calibration",
+        "aliasing",
+        "probe loading",
+        "uncertainty"
+      ],
+      "compatibility": [
+        "Windows",
+        "Linux",
+        "macOS",
+        "Node.js",
+        "offline"
+      ],
+      "entryPoints": [
+        "SKILL.md"
+      ],
+      "resources": [
+        {
+          "path": "SKILL.md",
+          "type": "instructions",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        },
+        {
+          "path": "scripts/example.mjs",
+          "type": "example",
+          "description": "Deterministic offline assertions for the documented engineering method.",
+          "capabilities": [
+            "measurement",
+            "sampling bandwidth",
+            "calibration",
+            "aliasing",
+            "probe loading",
+            "uncertainty"
+          ],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        }
+      ],
+      "resourceTypes": [
+        "example",
+        "instructions"
+      ],
+      "verification": {
+        "status": "tested",
+        "registry": "passed",
+        "summary": "Node.js 24.19.0 offline assertions checked ideal sampling aliasing, two-point calibration, invalid reference spacing, and independent combined uncertainty."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": false,
+      "name": "electronics-instrumentation",
+      "path": "skills/electronics-instrumentation/SKILL.md",
+      "dependencies": [
+        "Node.js 22+ for the offline assertion fixture"
+      ],
+      "upstream": {
+        "kind": "dependency",
+        "repository": "https://github.com/scipy/scipy",
+        "commit": "fb0a4b1e3d5b649b827c90ada3d4aae25da66ec5",
+        "sourcePath": "scipy/signal/__init__.py",
+        "sourceKind": "blob",
+        "licenses": [
+          "BSD-3-Clause source with separate bundled notices (external reference only)"
+        ],
+        "licenseFiles": [],
+        "dependencies": [
+          "Node.js 22+ for the offline assertion fixture"
+        ],
+        "changes": "Authored original instructions and synthetic fixtures. The pinned source is a technical dependency or design reference.",
+        "validation": "Node.js 24.19.0 offline assertions checked ideal sampling aliasing, two-point calibration, invalid reference spacing, and independent combined uncertainty.",
+        "review": "Reviewed the original fixture as local computation using only built-in Node.js modules and synthetic inputs."
+      }
+    },
+    {
+      "kind": "skill",
+      "description": "Turn field failures and no-fault-found returns into traceable reliability hypotheses, test evidence, and uncertainty bounds.",
+      "capabilities": [
+        "FMEA",
+        "field failures",
+        "no fault found",
+        "binomial confidence bound",
+        "test evidence"
+      ],
+      "compatibility": [
+        "Windows",
+        "Linux",
+        "macOS",
+        "Node.js",
+        "offline"
+      ],
+      "entryPoints": [
+        "SKILL.md"
+      ],
+      "resources": [
+        {
+          "path": "SKILL.md",
+          "type": "instructions",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        },
+        {
+          "path": "scripts/example.mjs",
+          "type": "example",
+          "description": "Deterministic offline assertions for the documented engineering method.",
+          "capabilities": [
+            "FMEA",
+            "field failures",
+            "no fault found",
+            "binomial confidence bound",
+            "test evidence"
+          ],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        }
+      ],
+      "resourceTypes": [
+        "example",
+        "instructions"
+      ],
+      "verification": {
+        "status": "tested",
+        "registry": "passed",
+        "summary": "Node.js 24.19.0 offline assertions checked the exact one-sided zero-failure binomial upper bound, monotonicity, and invalid trial count."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": false,
+      "name": "electronics-reliability-engineering",
+      "path": "skills/electronics-reliability-engineering/SKILL.md",
+      "dependencies": [
+        "Node.js 22+ for the offline assertion fixture"
+      ],
+      "upstream": {
+        "kind": "dependency",
+        "repository": "https://github.com/scipy/scipy",
+        "commit": "fb0a4b1e3d5b649b827c90ada3d4aae25da66ec5",
+        "sourcePath": "scipy/stats/_binomtest.py",
+        "sourceKind": "blob",
+        "licenses": [
+          "BSD-3-Clause source with separate bundled notices (external reference only)"
+        ],
+        "licenseFiles": [],
+        "dependencies": [
+          "Node.js 22+ for the offline assertion fixture"
+        ],
+        "changes": "Authored original instructions and synthetic fixtures. The pinned source is a technical dependency or design reference.",
+        "validation": "Node.js 24.19.0 offline assertions checked the exact one-sided zero-failure binomial upper bound, monotonicity, and invalid trial count.",
+        "review": "Reviewed the original fixture as local computation using only built-in Node.js modules and synthetic inputs."
+      }
+    },
+    {
+      "kind": "skill",
+      "description": "Validate recovery from simulated timeouts, missing samples, sensor disconnects, and modeled resets using in-memory faults and deterministic traces. Use when testing firmware recovery logic without connecting to or disturbing equipment.",
+      "capabilities": [
+        "simulated fault injection",
+        "sensor dropout",
+        "timeout recovery",
+        "stale-data detection"
+      ],
+      "compatibility": [
+        "Codex",
+        "Node.js 22+"
+      ],
+      "entryPoints": [
+        "SKILL.md"
+      ],
+      "resources": [
+        {
+          "path": "SKILL.md",
+          "type": "instructions",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        },
+        {
+          "path": "examples/dropout.test.mjs",
+          "type": "example",
+          "description": "Offline behavior check for the workflow.",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        }
+      ],
+      "resourceTypes": [
+        "example",
+        "instructions"
+      ],
+      "verification": {
+        "status": "tested",
+        "registry": "passed",
+        "summary": "Executed the original offline example with Node.js 24.19.0; no upstream runtime or real hardware was exercised."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": false,
+      "name": "embedded-fault-injection",
+      "path": "skills/embedded-fault-injection/SKILL.md",
+      "dependencies": [
+        "Node.js 22+ (bundled synthetic example only)"
+      ],
+      "upstream": {
+        "kind": "dependency",
+        "repository": "https://github.com/renode/renode",
+        "commit": "20ad06d9379997829df309c5724be94ba4effedd",
+        "sourcePath": "tests",
+        "licenses": [
+          "MIT (Renode code; third-party libraries carry their own terms)"
+        ],
+        "licenseFiles": [],
+        "dependencies": [
+          "Node.js 22+ (bundled synthetic example only)"
+        ],
+        "changes": "Original TestGrid workflow and synthetic fixture; external sources are referenced without copying upstream material.",
+        "validation": "Executed the original offline example with Node.js 24.19.0; no upstream runtime or real hardware was exercised.",
+        "review": "Local examples use only synthetic in-memory records and Node assertions. They make no external calls and perform no device I/O."
+      }
+    },
+    {
+      "kind": "skill",
+      "description": "Design repeatable engineering benchmarks with pinned baselines, paired measurements, repeatability and uncertainty records. Use when comparing timing, throughput, resource use or reliability across two builds or measurement configurations.",
+      "capabilities": [
+        "paired benchmark",
+        "measurement repeatability",
+        "baseline comparison",
+        "uncertainty reporting"
+      ],
+      "compatibility": [
+        "Codex",
+        "Node.js 22+"
+      ],
+      "entryPoints": [
+        "SKILL.md"
+      ],
+      "resources": [
+        {
+          "path": "SKILL.md",
+          "type": "instructions",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        },
+        {
+          "path": "examples/paired-deltas.test.mjs",
+          "type": "example",
+          "description": "Offline behavior check for the workflow.",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        }
+      ],
+      "resourceTypes": [
+        "example",
+        "instructions"
+      ],
+      "verification": {
+        "status": "tested",
+        "registry": "passed",
+        "summary": "Executed the original offline example with Node.js 24.19.0; no upstream runtime or real hardware was exercised."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": false,
+      "name": "engineering-benchmark-design",
+      "path": "skills/engineering-benchmark-design/SKILL.md",
+      "dependencies": [
+        "Node.js 22+ (bundled synthetic example only)"
+      ],
+      "upstream": {
+        "kind": "dependency",
+        "repository": "https://github.com/google/googletest",
+        "commit": "52eb8108c5bdec04579160ae17225d66034bd723",
+        "sourcePath": "docs/primer.md",
+        "sourceKind": "blob",
+        "licenses": [
+          "BSD-3-Clause"
+        ],
+        "licenseFiles": [],
+        "dependencies": [
+          "Node.js 22+ (bundled synthetic example only)"
+        ],
+        "changes": "Original TestGrid workflow and synthetic fixture; external sources are referenced without copying upstream material.",
+        "validation": "Executed the original offline example with Node.js 24.19.0; no upstream runtime or real hardware was exercised.",
+        "review": "Local examples use only synthetic in-memory records and Node assertions. They make no external calls and perform no device I/O."
+      }
+    },
+    {
+      "kind": "skill",
+      "description": "Build, configure, flash, test, debug, and recover firmware for ESP32-family boards, including ESP-Mosaico kit bring-up, ESP-IDF C/C++, Arduino/PlatformIO, MicroPython, CircuitPython, ESPHome, Zephyr, Rust, and NuttX. Use when identifying an ESP32 board, choosing a framework, wiring GPIO or peripheral buses, integrating sensors or actuators, diagnosing serial/boot/power/network failures, planning OTA and production security, or automating hardware tests and fault injection. Do not use as a substitute for the exact board schematic, SoC datasheet, or attached component datasheet.",
+      "capabilities": [
+        "Magnus Agent Skills",
+        "ESP32 development",
+        "firmware bringup",
+        "hardware testing",
+        "board preflight",
+        "ESP-IDF"
+      ],
+      "compatibility": [
+        "Codex",
+        "ESP32",
+        "ESP-IDF",
+        "PlatformIO",
+        "Arduino",
+        "Zephyr",
+        "Windows",
+        "Linux",
+        "macOS"
+      ],
+      "entryPoints": [
+        "SKILL.md"
+      ],
+      "resources": [
+        {
+          "path": "LICENSE.md",
+          "type": "license",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "LICENSE.md",
+            "mode": "100644",
+            "sha256": "22fa3b1ec405fe440e86d0d293ce21de0c637ebc37f263dbe3032ee47215cfe2"
+          }
+        },
+        {
+          "path": "README.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "esp32-development/README.md",
+            "mode": "100644",
+            "sha256": "f57caf75f3452455c73e233eac387b591bd96db57a1084106b1713530dfe5a8a"
+          }
+        },
+        {
+          "path": "SKILL.md",
+          "type": "instructions",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "esp32-development/SKILL.md",
+            "mode": "100644",
+            "sha256": "7359851f8ba8ecf6c4d5389fba8aed69e76132a10589c7115ce3a0d0e64ad01c"
+          }
+        },
+        {
+          "path": "evals/evals.json",
+          "type": "example",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "esp32-development/evals/evals.json",
+            "mode": "100644",
+            "sha256": "bb176b797ae3c62bd90a70ffe22c4c780fdb763ed7406375bc099af7910cd9a2"
+          }
+        },
+        {
+          "path": "references/connectivity-power-and-ota.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "esp32-development/references/connectivity-power-and-ota.md",
+            "mode": "100644",
+            "sha256": "32963e22c6a7fec6ac9393da2764fe940d53565051f9f96097d247bc6105ebb6"
+          }
+        },
+        {
+          "path": "references/debugging-recovery-and-security.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "esp32-development/references/debugging-recovery-and-security.md",
+            "mode": "100644",
+            "sha256": "149ea59175e358633f77e2e2e2b3733af8942aae220295fe8c5901ebf5878696"
+          }
+        },
+        {
+          "path": "references/decisions-and-preflight.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "esp32-development/references/decisions-and-preflight.md",
+            "mode": "100644",
+            "sha256": "da935c7ed49cc3fa104edceb2266f58ca04dc4ae2dd0da9a7c53bb4ca152ea7e"
+          }
+        },
+        {
+          "path": "references/esp-mosaico.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "esp32-development/references/esp-mosaico.md",
+            "mode": "100644",
+            "sha256": "3d2b9f0bcbbd3a0fcffa1f2e42b2440176c4e07958426d3126ab2f944a720631"
+          }
+        },
+        {
+          "path": "references/firmware-frameworks.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "esp32-development/references/firmware-frameworks.md",
+            "mode": "100644",
+            "sha256": "e5fe73e0ae573eee7b1cff6498a313262697532f4b8f818c9cad0f670a1e17e5"
+          }
+        },
+        {
+          "path": "references/hardware-and-electrical-safety.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "esp32-development/references/hardware-and-electrical-safety.md",
+            "mode": "100644",
+            "sha256": "8e1983c854da1a364952cc7862ad21cc4370ed4fd4bc0df0db056b063239f069"
+          }
+        },
+        {
+          "path": "references/hardware-test-automation.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "esp32-development/references/hardware-test-automation.md",
+            "mode": "100644",
+            "sha256": "621a27259cf2525ed5f9c14fd0142f192208bc86a5e79d1d0a41ff79ff9d55f5"
+          }
+        },
+        {
+          "path": "references/native-tool-workflows.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "esp32-development/references/native-tool-workflows.md",
+            "mode": "100644",
+            "sha256": "0812a4e61b374c54a33aecbc62151620a74355dbdbcb5b2475611ea3cfcdce4c"
+          }
+        },
+        {
+          "path": "references/peripherals-and-buses.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "esp32-development/references/peripherals-and-buses.md",
+            "mode": "100644",
+            "sha256": "73730cc94a0e2a9d833012731c46297cc92dceca3a451d3df6bd076530700aba"
+          }
+        },
+        {
+          "path": "references/sensors-actuators-and-calibration.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "esp32-development/references/sensors-actuators-and-calibration.md",
+            "mode": "100644",
+            "sha256": "f5e0be61a5bdba4d470bfbf2a648c9772bd4cf9fc5e9b77eccef384566ab3f8d"
+          }
+        },
+        {
+          "path": "references/source-index.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "esp32-development/references/source-index.md",
+            "mode": "100644",
+            "sha256": "87a9128a98387fd50342a8edc85b9d99e349fc943142ef720bd7a8acba4c0acf"
+          }
+        },
+        {
+          "path": "scripts/esp32-preflight.py",
+          "type": "script",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "esp32-development/scripts/esp32-preflight.py",
+            "mode": "100755",
+            "sha256": "900461278e8e22d92d43b66834820565b6d7aa009cfcebf8f6276df34f3727dc"
+          }
+        },
+        {
+          "path": "templates/component-contract.md",
+          "type": "template",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "esp32-development/templates/component-contract.md",
+            "mode": "100644",
+            "sha256": "945bb63cff2c4150dd88517f3cffe9b5be7ccd5f2f6eabe17b542dfae2499501"
+          }
+        },
+        {
+          "path": "templates/esp-idf-main.c",
+          "type": "template",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "esp32-development/templates/esp-idf-main.c",
+            "mode": "100644",
+            "sha256": "250567e2a9813734e5e4a8298f4322d97510a3e4439b22f5d8589b81eef38169"
+          }
+        },
+        {
+          "path": "templates/esphome-device.yaml",
+          "type": "template",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "esp32-development/templates/esphome-device.yaml",
+            "mode": "100644",
+            "sha256": "3422baef58f68527087f2040ddbe73c62b1881f0ecd5c0267e6095fd38e3cc4a"
+          }
+        },
+        {
+          "path": "templates/esphome-secrets.yaml.example",
+          "type": "template",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "esp32-development/templates/esphome-secrets.yaml.example",
+            "mode": "100644",
+            "sha256": "15606b6b52d2aa1307bdcc39855d69b07ab98b3cb345f303dbf37fb8763feda4"
+          }
+        },
+        {
+          "path": "templates/hardware-bringup.md",
+          "type": "template",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "esp32-development/templates/hardware-bringup.md",
+            "mode": "100644",
+            "sha256": "8bc9eb3540837011ac26c37607a8279210b91b6a584cfe4e3495fc2156511933"
+          }
+        },
+        {
+          "path": "templates/hardware-test-plan.md",
+          "type": "template",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "esp32-development/templates/hardware-test-plan.md",
+            "mode": "100644",
+            "sha256": "1469137c1003ae6adecb789138ae2be0ec2a4fde21ab80c212b7c308cdbcc0b5"
+          }
+        },
+        {
+          "path": "templates/micropython-i2c-scan.py",
+          "type": "template",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "esp32-development/templates/micropython-i2c-scan.py",
+            "mode": "100644",
+            "sha256": "99d52ceae80057ca6b57cf34f324d61e82376d39f59c78fbb98f2b36afd1ea7d"
+          }
+        },
+        {
+          "path": "templates/platformio.ini",
+          "type": "template",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "esp32-development/templates/platformio.ini",
+            "mode": "100644",
+            "sha256": "f65e70c9a0191a43e0ade888647e83fd2a4757a96eafe392b1952d55b44b3334"
+          }
+        },
+        {
+          "path": "templates/zephyr-esp32.overlay",
+          "type": "template",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "esp32-development/templates/zephyr-esp32.overlay",
+            "mode": "100644",
+            "sha256": "6d0f3c6f1dbf02e87dee0cd88f3bc85548eb3a1aae7b8f19e2e764c9e154cb6d"
+          }
+        }
+      ],
+      "resourceTypes": [
+        "documentation",
+        "example",
+        "instructions",
+        "license",
+        "script",
+        "template"
+      ],
+      "verification": {
+        "status": "tested",
+        "registry": "passed",
+        "summary": "Pinned source modes and paths reviewed and preflight --self-test passed on Python 3.13 without device access. Firmware, templates, and physical setup were not run."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": true,
+      "name": "esp32-development",
+      "path": "skills/esp32-development/SKILL.md",
+      "dependencies": [
+        "Python 3.10+ for optional preflight",
+        "Target-specific SDK and supported board for authorized firmware tests"
+      ],
+      "upstream": {
+        "kind": "vendored",
+        "repository": "https://github.com/magnus919/agent-skills",
+        "commit": "62effe6a354a41eb9352905dce21b592ac7e037d",
+        "sourcePath": "esp32-development",
+        "licenses": [
+          "MIT"
+        ],
+        "licenseFiles": [
+          "LICENSE.md"
+        ],
+        "dependencies": [
+          "Python 3.10+ for optional preflight",
+          "Target-specific SDK and supported board for authorized firmware tests"
+        ],
+        "changes": "Preserved the entire upstream skill directory and the repository MIT license.",
+        "validation": "Pinned source modes and paths reviewed and preflight --self-test passed on Python 3.13 without device access. Firmware, templates, and physical setup were not run.",
+        "review": "Preflight only discovers executable and candidate device paths; config examples use secret placeholders. Commissioning, flash, bus probes, and transport tests require an authorized fixture.",
+        "sourceKind": "tree"
+      }
+    },
+    {
+      "kind": "skill",
+      "description": "Design loss-aware event-triggered acquisition with bounded pre-trigger and post-trigger windows, monotonic timestamps, and replayable capture artifacts.",
+      "capabilities": [
+        "data acquisition",
+        "ring buffer",
+        "event trigger",
+        "pre-event post-event",
+        "loss counters",
+        "timestamps"
+      ],
+      "compatibility": [
+        "Windows",
+        "Linux",
+        "macOS",
+        "Node.js",
+        "offline"
+      ],
+      "entryPoints": [
+        "SKILL.md"
+      ],
+      "resources": [
+        {
+          "path": "SKILL.md",
+          "type": "instructions",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        },
+        {
+          "path": "scripts/example.mjs",
+          "type": "example",
+          "description": "Deterministic offline assertions for the documented engineering method.",
+          "capabilities": [
+            "data acquisition",
+            "ring buffer",
+            "event trigger",
+            "pre-event post-event",
+            "loss counters",
+            "timestamps"
+          ],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        }
+      ],
+      "resourceTypes": [
+        "example",
+        "instructions"
+      ],
+      "verification": {
+        "status": "tested",
+        "registry": "passed",
+        "summary": "Node.js 24.19.0 offline assertions checked retained windows, trigger inclusion, missing sequences, incomplete capture, empty capture, and invalid order."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": false,
+      "name": "event-triggered-data-capture",
+      "path": "skills/event-triggered-data-capture/SKILL.md",
+      "dependencies": [
+        "Node.js 22+ for the offline assertion fixture"
+      ],
+      "upstream": {
+        "kind": "dependency",
+        "repository": "https://github.com/sigrokproject/libsigrok",
+        "commit": "0bc2487778e660f4d3116729b6f4aee2b1996bb0",
+        "sourcePath": "src/session.c",
+        "sourceKind": "blob",
+        "licenses": [
+          "GPL-3.0 family. Check per-file notices. (external reference only)"
+        ],
+        "licenseFiles": [],
+        "dependencies": [
+          "Node.js 22+ for the offline assertion fixture"
+        ],
+        "changes": "Authored original instructions and synthetic fixtures. The pinned source is a technical dependency or design reference.",
+        "validation": "Node.js 24.19.0 offline assertions checked retained windows, trigger inclusion, missing sequences, incomplete capture, empty capture, and invalid order.",
+        "review": "Reviewed the original fixture as local computation using only built-in Node.js modules and synthetic inputs."
+      }
+    },
+    {
+      "kind": "skill",
+      "description": "Use when executing an implementation plan in the current session as the implementer yourself — your human partner chose inline execution, or no subagent tool is available",
+      "capabilities": [
+        "plan execution",
+        "test evidence",
+        "regression verification"
+      ],
+      "compatibility": [
+        "Codex"
+      ],
+      "entryPoints": [
+        "SKILL.md"
+      ],
+      "resources": [
+        {
+          "path": "LICENSE",
+          "type": "license",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "LICENSE",
+            "mode": "100644",
+            "sha256": "a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400"
+          }
+        },
+        {
+          "path": "SKILL.md",
+          "type": "instructions",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/executing-plans/SKILL.md",
+            "mode": "100644",
+            "sha256": "deaf176fa179827e80f2ea3101db3ea90fdf562ebef340eba761e4687940f5f5"
+          }
+        },
+        {
+          "path": "scripts/task-done",
+          "type": "script",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/executing-plans/scripts/task-done",
+            "mode": "100755",
+            "sha256": "ac0b5ebafc7d471507b7e94d88da77a11f187ba277c8d48fefaf8ff3e4fee50e"
+          }
+        },
+        {
+          "path": "scripts/task-start",
+          "type": "script",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/executing-plans/scripts/task-start",
+            "mode": "100755",
+            "sha256": "4ae7ce3b6777c3240af786197836a6b4bbf3b0ee831c25f147c149ea8db54a21"
+          }
+        }
+      ],
+      "resourceTypes": [
+        "instructions",
+        "license",
+        "script"
+      ],
+      "verification": {
+        "status": "static",
+        "registry": "passed",
+        "summary": "Compared upstream tree and MIT license at v7.0.2; checked packaged files, registry metadata and link resolution. Helper source was reviewed separately; live agent or browser behavior was not exercised."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": true,
+      "name": "executing-plans",
+      "path": "skills/executing-plans/SKILL.md",
+      "dependencies": [
+        "Sibling skill finishing-a-development-branch",
+        "Sibling skill requesting-code-review",
+        "Sibling skill subagent-driven-development",
+        "Sibling skill systematic-debugging",
+        "Sibling skill test-driven-development",
+        "Sibling skill using-git-worktrees",
+        "Sibling skill verification-before-completion",
+        "Sibling skill writing-plans"
+      ],
+      "upstream": {
+        "kind": "vendored",
+        "repository": "https://github.com/obra/superpowers",
+        "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+        "sourcePath": "skills/executing-plans",
+        "licenses": [
+          "MIT"
+        ],
+        "licenseFiles": [
+          "LICENSE"
+        ],
+        "dependencies": [
+          "Sibling skill finishing-a-development-branch",
+          "Sibling skill requesting-code-review",
+          "Sibling skill subagent-driven-development",
+          "Sibling skill systematic-debugging",
+          "Sibling skill test-driven-development",
+          "Sibling skill using-git-worktrees",
+          "Sibling skill verification-before-completion",
+          "Sibling skill writing-plans"
+        ],
+        "changes": "Mapped plugin-qualified names to registry names and clarified host precedence and optional plugin hooks. Linked repository-level references at the pinned upstream commit. Retained standalone registry entry point.",
+        "validation": "Compared upstream tree and MIT license at v7.0.2; checked packaged files, registry metadata and link resolution. Helper source was reviewed separately; live agent or browser behavior was not exercised.",
+        "review": "Reviewed packaged regular Git blobs and local instructions. Plugin hooks and installers are kept upstream; opt-in helpers inherit host authorization and task-scoped access.",
+        "sourceKind": "tree"
+      }
+    },
+    {
+      "kind": "skill",
+      "description": "Use when implementation is complete, all tests pass, and you need to decide how to integrate the work",
+      "capabilities": [
+        "integration options",
+        "branch cleanup"
+      ],
+      "compatibility": [
+        "Codex"
+      ],
+      "entryPoints": [
+        "SKILL.md"
+      ],
+      "resources": [
+        {
+          "path": "LICENSE",
+          "type": "license",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "LICENSE",
+            "mode": "100644",
+            "sha256": "a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400"
+          }
+        },
+        {
+          "path": "SKILL.md",
+          "type": "instructions",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/finishing-a-development-branch/SKILL.md",
+            "mode": "100644",
+            "sha256": "8db5a922b242dd4e1bf824cb91c13b3e8d8e8a86d6ceaf7f0774eb9cce909d65"
+          }
+        }
+      ],
+      "resourceTypes": [
+        "instructions",
+        "license"
+      ],
+      "verification": {
+        "status": "static",
+        "registry": "passed",
+        "summary": "Compared upstream tree and MIT license at v7.0.2; checked packaged files, registry metadata and link resolution. Helper source was reviewed separately; live agent or browser behavior was not exercised."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": true,
+      "name": "finishing-a-development-branch",
+      "path": "skills/finishing-a-development-branch/SKILL.md",
+      "dependencies": [],
+      "upstream": {
+        "kind": "vendored",
+        "repository": "https://github.com/obra/superpowers",
+        "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+        "sourcePath": "skills/finishing-a-development-branch",
+        "licenses": [
+          "MIT"
+        ],
+        "licenseFiles": [
+          "LICENSE"
+        ],
+        "dependencies": [],
+        "changes": "Mapped plugin-qualified names to registry names and clarified host precedence and optional plugin hooks. Retained standalone registry entry point.",
+        "validation": "Compared upstream tree and MIT license at v7.0.2; checked packaged files, registry metadata and link resolution. Helper source was reviewed separately; live agent or browser behavior was not exercised.",
+        "review": "Reviewed packaged regular Git blobs and local instructions. Plugin hooks and installers are kept upstream; opt-in helpers inherit host authorization and task-scoped access.",
+        "sourceKind": "tree"
+      }
+    },
+    {
+      "kind": "skill",
+      "description": "Design repeatable hardware-in-the-loop test plans with fixture contracts, safe lease and teardown semantics, and portable verdicts. Use when promoting host and simulation tests to an approved physical test bench.",
+      "capabilities": [
+        "hardware-in-the-loop",
+        "fixture contract",
+        "test bench automation",
+        "test teardown"
+      ],
+      "compatibility": [
+        "Codex",
+        "Node.js 22+"
+      ],
+      "entryPoints": [
+        "SKILL.md"
+      ],
+      "resources": [
+        {
+          "path": "SKILL.md",
+          "type": "instructions",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        },
+        {
+          "path": "examples/fixture-contract.test.mjs",
+          "type": "example",
+          "description": "Offline behavior check for the workflow.",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        }
+      ],
+      "resourceTypes": [
+        "example",
+        "instructions"
+      ],
+      "verification": {
+        "status": "tested",
+        "registry": "passed",
+        "summary": "Executed the original offline example with Node.js 24.19.0; no upstream runtime or real hardware was exercised."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": false,
+      "name": "hardware-in-the-loop-testing",
+      "path": "skills/hardware-in-the-loop-testing/SKILL.md",
+      "dependencies": [
+        "Node.js 22+ (bundled synthetic example only)"
+      ],
+      "upstream": {
+        "kind": "dependency",
+        "repository": "https://github.com/espressif/pytest-embedded",
+        "commit": "9a853b2cfa736afd7519ef9d76bfc85376c1e590",
+        "sourcePath": "README.md",
+        "sourceKind": "blob",
+        "licenses": [
+          "Mixed; CC0-1.0 for examples and per-package licenses"
+        ],
+        "licenseFiles": [],
+        "dependencies": [
+          "Node.js 22+ (bundled synthetic example only)"
+        ],
+        "changes": "Original TestGrid workflow and synthetic fixture; external sources are referenced without copying upstream material.",
+        "validation": "Executed the original offline example with Node.js 24.19.0; no upstream runtime or real hardware was exercised.",
+        "review": "Local examples use only synthetic in-memory records and Node assertions. They make no external calls and perform no device I/O."
+      }
+    },
+    {
+      "kind": "skill",
+      "description": "Prepare a desk-based electrical and fixture hazard review for prototype commissioning. Use when checking whether documentation, ratings and evidence are adequate for a competent operator to review a test bench.",
+      "capabilities": [
+        "hardware safety review",
+        "test fixture",
+        "bench commissioning evidence",
+        "electrical hazards"
+      ],
+      "compatibility": [
+        "Codex",
+        "Node.js 22+"
+      ],
+      "entryPoints": [
+        "SKILL.md"
+      ],
+      "resources": [
+        {
+          "path": "SKILL.md",
+          "type": "instructions",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        },
+        {
+          "path": "examples/review-gate.test.mjs",
+          "type": "example",
+          "description": "Offline behavior check for the workflow.",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        }
+      ],
+      "resourceTypes": [
+        "example",
+        "instructions"
+      ],
+      "verification": {
+        "status": "tested",
+        "registry": "passed",
+        "summary": "Executed the original offline example with Node.js 24.19.0; no upstream runtime or real hardware was exercised."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": false,
+      "name": "hardware-safety-review",
+      "path": "skills/hardware-safety-review/SKILL.md",
+      "dependencies": [
+        "Node.js 22+ (bundled synthetic example only)"
+      ],
+      "upstream": {
+        "kind": "dependency",
+        "repository": "https://github.com/espressif/esp-idf",
+        "commit": "ea1c174c1cbb7348bd8ba0ff1eb306246938dd80",
+        "sourcePath": "docs/en/hw-reference/index.rst",
+        "sourceKind": "blob",
+        "licenses": [
+          "Apache-2.0 (repository default)"
+        ],
+        "licenseFiles": [],
+        "dependencies": [
+          "Node.js 22+ (bundled synthetic example only)"
+        ],
+        "changes": "Original TestGrid workflow and synthetic fixture; external sources are referenced without copying upstream material.",
+        "validation": "Executed the original offline example with Node.js 24.19.0; no upstream runtime or real hardware was exercised.",
+        "review": "Local examples use only synthetic in-memory records and Node assertions. They make no external calls and perform no device I/O."
+      }
+    },
+    {
+      "kind": "skill",
+      "description": "Develop industrial diagnostics products with traceable requirements, pilot evidence, manufacturing costs, and field deployment controls.",
+      "capabilities": [
+        "manufacturing economics",
+        "pilot release gate",
+        "requirements traceability",
+        "field deployment",
+        "rollback evidence"
+      ],
+      "compatibility": [
+        "Windows",
+        "Linux",
+        "macOS",
+        "Node.js",
+        "offline"
+      ],
+      "entryPoints": [
+        "SKILL.md"
+      ],
+      "resources": [
+        {
+          "path": "SKILL.md",
+          "type": "instructions",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        },
+        {
+          "path": "scripts/example.mjs",
+          "type": "example",
+          "description": "Deterministic offline assertions for the documented engineering method.",
+          "capabilities": [
+            "manufacturing economics",
+            "pilot release gate",
+            "requirements traceability",
+            "field deployment",
+            "rollback evidence"
+          ],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        }
+      ],
+      "resourceTypes": [
+        "example",
+        "instructions"
+      ],
+      "verification": {
+        "status": "tested",
+        "registry": "passed",
+        "summary": "Node.js 24.19.0 offline assertions checked missing and stale mandatory evidence and approval after accepting current revisions."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": false,
+      "name": "industrial-product-development",
+      "path": "skills/industrial-product-development/SKILL.md",
+      "dependencies": [
+        "Node.js 22+ for the offline assertion fixture"
+      ],
+      "upstream": {
+        "kind": "dependency",
+        "repository": "https://github.com/fastapi/fastapi",
+        "commit": "1db4e39e2df369fa6a008c138d20e2052f93086f",
+        "sourcePath": "docs_src/first_steps/tutorial001.py",
+        "sourceKind": "blob",
+        "licenses": [
+          "MIT (external reference only)"
+        ],
+        "licenseFiles": [],
+        "dependencies": [
+          "Node.js 22+ for the offline assertion fixture"
+        ],
+        "changes": "Authored original instructions and synthetic fixtures. The pinned source is a technical dependency or design reference.",
+        "validation": "Node.js 24.19.0 offline assertions checked missing and stale mandatory evidence and approval after accepting current revisions.",
+        "review": "Reviewed the original fixture as local computation using only built-in Node.js modules and synthetic inputs."
+      }
+    },
+    {
+      "kind": "skill",
+      "description": "Analyze authorized offline UART, SPI, I2C, CAN, RS-485, and Modbus captures using explicit framing, timestamp alignment, and read-only diagnostics.",
+      "capabilities": [
+        "UART",
+        "SPI",
+        "I2C",
+        "CAN",
+        "RS-485",
+        "Modbus",
+        "passive diagnostic capture"
+      ],
+      "compatibility": [
+        "Windows",
+        "Linux",
+        "macOS",
+        "Node.js",
+        "offline"
+      ],
+      "entryPoints": [
+        "SKILL.md"
+      ],
+      "resources": [
+        {
+          "path": "SKILL.md",
+          "type": "instructions",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        },
+        {
+          "path": "scripts/example.mjs",
+          "type": "example",
+          "description": "Deterministic offline assertions for the documented engineering method.",
+          "capabilities": [
+            "UART",
+            "SPI",
+            "I2C",
+            "CAN",
+            "RS-485",
+            "Modbus",
+            "passive diagnostic capture"
+          ],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        }
+      ],
+      "resourceTypes": [
+        "example",
+        "instructions"
+      ],
+      "verification": {
+        "status": "tested",
+        "registry": "passed",
+        "summary": "Node.js 24.19.0 offline assertions checked an inert Modbus read response, truncation, and incorrect CRC."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": false,
+      "name": "industrial-protocol-engineering",
+      "path": "skills/industrial-protocol-engineering/SKILL.md",
+      "dependencies": [
+        "Node.js 22+ for the offline assertion fixture"
+      ],
+      "upstream": {
+        "kind": "dependency",
+        "repository": "https://github.com/pymodbus-dev/pymodbus",
+        "commit": "080cf3a87eddc4b946e279c236ff334fbb8cdbde",
+        "sourcePath": "pymodbus/framer/rtu.py",
+        "sourceKind": "blob",
+        "licenses": [
+          "BSD-3-Clause (external reference only)"
+        ],
+        "licenseFiles": [],
+        "dependencies": [
+          "Node.js 22+ for the offline assertion fixture"
+        ],
+        "changes": "Authored original instructions and synthetic fixtures. The pinned source is a technical dependency or design reference.",
+        "validation": "Node.js 24.19.0 offline assertions checked an inert Modbus read response, truncation, and incorrect CRC.",
+        "review": "Reviewed the original fixture as local computation using only built-in Node.js modules and synthetic inputs."
+      }
+    },
+    {
+      "kind": "skill",
+      "description": "Use when receiving code review feedback, before implementing suggestions, especially if feedback seems unclear or technically questionable - requires technical rigor and verification, not performative agreement or blind implementation",
+      "capabilities": [
+        "review triage",
+        "fix verification"
+      ],
+      "compatibility": [
+        "Codex"
+      ],
+      "entryPoints": [
+        "SKILL.md"
+      ],
+      "resources": [
+        {
+          "path": "LICENSE",
+          "type": "license",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "LICENSE",
+            "mode": "100644",
+            "sha256": "a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400"
+          }
+        },
+        {
+          "path": "SKILL.md",
+          "type": "instructions",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/receiving-code-review/SKILL.md",
+            "mode": "100644",
+            "sha256": "091df1629510af1b92fc4abd6f96732ebedb4cb2c0f3457e8f2740b0504a2438"
+          }
+        }
+      ],
+      "resourceTypes": [
+        "instructions",
+        "license"
+      ],
+      "verification": {
+        "status": "static",
+        "registry": "passed",
+        "summary": "Compared upstream tree and MIT license at v7.0.2; checked packaged files, registry metadata and link resolution. Helper source was reviewed separately; live agent or browser behavior was not exercised."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": true,
+      "name": "receiving-code-review",
+      "path": "skills/receiving-code-review/SKILL.md",
+      "dependencies": [],
+      "upstream": {
+        "kind": "vendored",
+        "repository": "https://github.com/obra/superpowers",
+        "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+        "sourcePath": "skills/receiving-code-review",
+        "licenses": [
+          "MIT"
+        ],
+        "licenseFiles": [
+          "LICENSE"
+        ],
+        "dependencies": [],
+        "changes": "Mapped plugin-qualified names to registry names and clarified host precedence and optional plugin hooks. Retained standalone registry entry point.",
+        "validation": "Compared upstream tree and MIT license at v7.0.2; checked packaged files, registry metadata and link resolution. Helper source was reviewed separately; live agent or browser behavior was not exercised.",
+        "review": "Reviewed packaged regular Git blobs and local instructions. Plugin hooks and installers are kept upstream; opt-in helpers inherit host authorization and task-scoped access.",
+        "sourceKind": "tree"
+      }
+    },
+    {
+      "kind": "skill",
+      "description": "Use when completing tasks, implementing major features, or before merging to verify work meets requirements",
+      "capabilities": [
+        "code review",
+        "review scope"
+      ],
+      "compatibility": [
+        "Codex"
+      ],
+      "entryPoints": [
+        "SKILL.md"
+      ],
+      "resources": [
+        {
+          "path": "LICENSE",
+          "type": "license",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "LICENSE",
+            "mode": "100644",
+            "sha256": "a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400"
+          }
+        },
+        {
+          "path": "SKILL.md",
+          "type": "instructions",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/requesting-code-review/SKILL.md",
+            "mode": "100644",
+            "sha256": "2180e14a448e9410bec88e6646a2d1f0ce7fdd58de27388c1e052e929679d2bc"
+          }
+        },
+        {
+          "path": "code-reviewer.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/requesting-code-review/code-reviewer.md",
+            "mode": "100644",
+            "sha256": "82e370be6b3447523816286195571e4216ba56ba1ad6ad0e87862294c4c78dcb"
+          }
+        }
+      ],
+      "resourceTypes": [
+        "documentation",
+        "instructions",
+        "license"
+      ],
+      "verification": {
+        "status": "static",
+        "registry": "passed",
+        "summary": "Compared upstream tree and MIT license at v7.0.2; checked packaged files, registry metadata and link resolution. Helper source was reviewed separately; live agent or browser behavior was not exercised."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": true,
+      "name": "requesting-code-review",
+      "path": "skills/requesting-code-review/SKILL.md",
+      "dependencies": [],
+      "upstream": {
+        "kind": "vendored",
+        "repository": "https://github.com/obra/superpowers",
+        "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+        "sourcePath": "skills/requesting-code-review",
+        "licenses": [
+          "MIT"
+        ],
+        "licenseFiles": [
+          "LICENSE"
+        ],
+        "dependencies": [],
+        "changes": "Mapped plugin-qualified names to registry names and clarified host precedence and optional plugin hooks. Retained standalone registry entry point.",
+        "validation": "Compared upstream tree and MIT license at v7.0.2; checked packaged files, registry metadata and link resolution. Helper source was reviewed separately; live agent or browser behavior was not exercised.",
+        "review": "Reviewed packaged regular Git blobs and local instructions. Plugin hooks and installers are kept upstream; opt-in helpers inherit host authorization and task-scoped access.",
+        "sourceKind": "tree"
+      }
+    },
+    {
+      "kind": "skill",
+      "description": "Use when executing implementation plans with independent tasks in the current session",
+      "capabilities": [
+        "parallel agent development",
+        "review gates",
+        "worktree helpers"
+      ],
+      "compatibility": [
+        "Codex"
+      ],
+      "entryPoints": [
+        "SKILL.md"
+      ],
+      "resources": [
+        {
+          "path": "LICENSE",
+          "type": "license",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "LICENSE",
+            "mode": "100644",
+            "sha256": "a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400"
+          }
+        },
+        {
+          "path": "SKILL.md",
+          "type": "instructions",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/subagent-driven-development/SKILL.md",
+            "mode": "100644",
+            "sha256": "1baf70e307bde682c462513c86116333f1f066168c6710f45145bf5f0b00828d"
+          }
+        },
+        {
+          "path": "implementer-prompt.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/subagent-driven-development/implementer-prompt.md",
+            "mode": "100644",
+            "sha256": "81dd9d5a3fb0b09b96b5829f03b9796842f3199ef7591d1ba1c2db2a515f64d0"
+          }
+        },
+        {
+          "path": "re-review-prompt.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/subagent-driven-development/re-review-prompt.md",
+            "mode": "100644",
+            "sha256": "ad54d0a10f1c2c8e656456e0a46e654af5dfe5ee6bcef63428cfd69b8dcd9311"
+          }
+        },
+        {
+          "path": "references/batching.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/subagent-driven-development/references/batching.md",
+            "mode": "100644",
+            "sha256": "b54dc7e23dbfb90db89bcb2fb3af591aabf6a271a165fbc0da4c6f9439980eac"
+          }
+        },
+        {
+          "path": "references/cannot-verify.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/subagent-driven-development/references/cannot-verify.md",
+            "mode": "100644",
+            "sha256": "e698713a15e0eabf1a2ab26ffe1bb04bf70c9d6d2e2060d44a0f9a1bdd4408bf"
+          }
+        },
+        {
+          "path": "references/fix-loop.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/subagent-driven-development/references/fix-loop.md",
+            "mode": "100644",
+            "sha256": "1938ce707915efc44021e563ebc29666329e20ad861b6c50b89f305b8f4e8d8b"
+          }
+        },
+        {
+          "path": "references/handling-reports.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/subagent-driven-development/references/handling-reports.md",
+            "mode": "100644",
+            "sha256": "8f759cdd4936220c38aab05b6d6c48c6df8ac8f146b0f37a6d2facbf87133c67"
+          }
+        },
+        {
+          "path": "references/preflight.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/subagent-driven-development/references/preflight.md",
+            "mode": "100644",
+            "sha256": "3ea21c5fc1af1a190ac8a9d19ceb0849b47bf2ffe27b87dffcc21b6a0539776c"
+          }
+        },
+        {
+          "path": "references/resuming.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/subagent-driven-development/references/resuming.md",
+            "mode": "100644",
+            "sha256": "ff6e38bde2276faa2a7e93513086caded0ea10edbf2ec7f349a7e3b0d7c668c4"
+          }
+        },
+        {
+          "path": "references/upstream-final-review.txt",
+          "type": "documentation",
+          "description": "Original upstream final-review reference for comparison; use the standalone entry point for cleanup.",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/subagent-driven-development/references/final-review.md",
+            "mode": "100644",
+            "sha256": "6c9e12093e46c4ad0a203bc07709c17e3470f855f1b78e55c5e7b722a012a32c"
+          }
+        },
+        {
+          "path": "scripts/review-package",
+          "type": "script",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/subagent-driven-development/scripts/review-package",
+            "mode": "100755",
+            "sha256": "aed7c6e09fc660417d28898ed975e84651cb9f18f4675141cd475edfb7037f3d"
+          }
+        },
+        {
+          "path": "scripts/sdd-repo",
+          "type": "script",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/subagent-driven-development/scripts/sdd-repo",
+            "mode": "100755",
+            "sha256": "6f8256a776968d394bae679572e41ce572fd45c72074b98f9a8eb8b4f160e06f"
+          }
+        },
+        {
+          "path": "scripts/sdd-workspace",
+          "type": "script",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/subagent-driven-development/scripts/sdd-workspace",
+            "mode": "100755",
+            "sha256": "de3af5252fa595fc2000ba05cf69e06187d5c8aae9d283cced4c167ad1813061"
+          }
+        },
+        {
+          "path": "scripts/task-brief",
+          "type": "script",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/subagent-driven-development/scripts/task-brief",
+            "mode": "100755",
+            "sha256": "0f244a12e146393c552ba62069d3eedcc85cb3f76de67b01f4e11219e5ebbcd8"
+          }
+        },
+        {
+          "path": "task-reviewer-prompt.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/subagent-driven-development/task-reviewer-prompt.md",
+            "mode": "100644",
+            "sha256": "61a04c2fb29907887d8babee1594f5e35ae26d461e7e584f5b7c283215165e08"
+          }
+        }
+      ],
+      "resourceTypes": [
+        "documentation",
+        "instructions",
+        "license",
+        "script"
+      ],
+      "verification": {
+        "status": "static",
+        "registry": "passed",
+        "summary": "Compared upstream tree and MIT license at v7.0.2; checked packaged files, registry metadata and link resolution. Helper source was reviewed separately; live agent or browser behavior was not exercised."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": true,
+      "name": "subagent-driven-development",
+      "path": "skills/subagent-driven-development/SKILL.md",
+      "dependencies": [
+        "Git and Bash for the packaged worktree helpers",
+        "Sibling skills requesting-code-review, using-git-worktrees, and finishing-a-development-branch"
+      ],
+      "upstream": {
+        "kind": "vendored",
+        "repository": "https://github.com/obra/superpowers",
+        "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+        "sourcePath": "skills/subagent-driven-development",
+        "licenses": [
+          "MIT"
+        ],
+        "licenseFiles": [
+          "LICENSE"
+        ],
+        "dependencies": [
+          "Git and Bash for the packaged worktree helpers",
+          "Sibling skills requesting-code-review, using-git-worktrees, and finishing-a-development-branch"
+        ],
+        "changes": "Folded the final-review reference into the entry point and routed the review template to the installed sibling skill. Mapped plugin-qualified skill names to standalone names. Retained standalone registry entry point. Replaced unconditional workspace deletion with host-approved cleanup and evidence retention. Retained the original final-review reference as an archival text resource.",
+        "validation": "Compared upstream tree and MIT license at v7.0.2; checked packaged files, registry metadata and link resolution. Helper source was reviewed separately; live agent or browser behavior was not exercised.",
+        "review": "Reviewed packaged regular Git blobs and local instructions. Plugin hooks and installers are kept upstream; opt-in helpers inherit host authorization and task-scoped access.",
+        "sourceKind": "tree"
+      }
+    },
+    {
+      "kind": "skill",
+      "description": "Use when encountering any bug, test failure, or unexpected behavior, before proposing fixes",
+      "capabilities": [
+        "failure reproduction",
+        "root cause analysis",
+        "diagnostics"
+      ],
+      "compatibility": [
+        "Codex"
+      ],
+      "entryPoints": [
+        "SKILL.md"
+      ],
+      "resources": [
+        {
+          "path": "LICENSE",
+          "type": "license",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "LICENSE",
+            "mode": "100644",
+            "sha256": "a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400"
+          }
+        },
+        {
+          "path": "SKILL.md",
+          "type": "instructions",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/systematic-debugging/SKILL.md",
+            "mode": "100644",
+            "sha256": "51c6435d98c83c42c96ba7c35725a0b2c376cd487fb1a4e6bd0ddbe7e33ef202"
+          }
+        },
+        {
+          "path": "condition-based-waiting-example.ts",
+          "type": "script",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/systematic-debugging/condition-based-waiting-example.ts",
+            "mode": "100644",
+            "sha256": "40ae5ebe497fdf310200e43fe986552546d0a22837c0d39e855db1cfd33eb88e"
+          }
+        },
+        {
+          "path": "condition-based-waiting.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/systematic-debugging/condition-based-waiting.md",
+            "mode": "100644",
+            "sha256": "e89fec8400d6cd50f43407cec9fab50976ba4d55d0ec2eb51c0bd68036b54c26"
+          }
+        },
+        {
+          "path": "defense-in-depth.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/systematic-debugging/defense-in-depth.md",
+            "mode": "100644",
+            "sha256": "1e175fb86fc357e58c6aebf5441e481e1b7868b4380c0456b63a17eefbd18ba7"
+          }
+        },
+        {
+          "path": "find-polluter.sh",
+          "type": "script",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/systematic-debugging/find-polluter.sh",
+            "mode": "100755",
+            "sha256": "dd7b8f13c4cc2a24b33ff87b18da9248f3e1c80a085c3316224f69ff0fa5c43c"
+          }
+        },
+        {
+          "path": "root-cause-tracing.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/systematic-debugging/root-cause-tracing.md",
+            "mode": "100644",
+            "sha256": "75b933b6a8c40bdb2031b10f21654395b56ec6ab6bc7b018c18d3fe57aeb7fb8"
+          }
+        }
+      ],
+      "resourceTypes": [
+        "documentation",
+        "instructions",
+        "license",
+        "script"
+      ],
+      "verification": {
+        "status": "static",
+        "registry": "passed",
+        "summary": "Compared upstream tree and MIT license at v7.0.2; checked packaged files, registry metadata and link resolution. Helper source was reviewed separately; live agent or browser behavior was not exercised."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": true,
+      "name": "systematic-debugging",
+      "path": "skills/systematic-debugging/SKILL.md",
+      "dependencies": [
+        "Sibling skill test-driven-development",
+        "Sibling skill verification-before-completion",
+        "Bash for shell helpers; Node.js for JavaScript helpers where applicable"
+      ],
+      "upstream": {
+        "kind": "vendored",
+        "repository": "https://github.com/obra/superpowers",
+        "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+        "sourcePath": "skills/systematic-debugging",
+        "licenses": [
+          "MIT"
+        ],
+        "licenseFiles": [
+          "LICENSE"
+        ],
+        "dependencies": [
+          "Sibling skill test-driven-development",
+          "Sibling skill verification-before-completion",
+          "Bash for shell helpers; Node.js for JavaScript helpers where applicable"
+        ],
+        "changes": "Mapped plugin-qualified names to registry names and clarified host precedence and optional plugin hooks. Retained standalone registry entry point.",
+        "validation": "Compared upstream tree and MIT license at v7.0.2; checked packaged files, registry metadata and link resolution. Helper source was reviewed separately; live agent or browser behavior was not exercised.",
+        "review": "Reviewed packaged regular Git blobs and local instructions. Plugin hooks and installers are kept upstream; opt-in helpers inherit host authorization and task-scoped access.",
+        "sourceKind": "tree"
+      }
+    },
+    {
+      "kind": "skill",
+      "description": "Use when implementing any feature or bugfix, before writing implementation code",
+      "capabilities": [
+        "TDD",
+        "red green refactor",
+        "regression tests"
+      ],
+      "compatibility": [
+        "Codex"
+      ],
+      "entryPoints": [
+        "SKILL.md"
+      ],
+      "resources": [
+        {
+          "path": "LICENSE",
+          "type": "license",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "LICENSE",
+            "mode": "100644",
+            "sha256": "a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400"
+          }
+        },
+        {
+          "path": "SKILL.md",
+          "type": "instructions",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/test-driven-development/SKILL.md",
+            "mode": "100644",
+            "sha256": "64b03fce4aee5a97a93160cea8111f3ba13a17b7c001db4bd5836d67fd10705d"
+          }
+        },
+        {
+          "path": "writing-good-tests.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/test-driven-development/writing-good-tests.md",
+            "mode": "100644",
+            "sha256": "51471c853306ff92ca8bb41dcaea05f31c0e46b03651f8f3c99754b7172f4ae1"
+          }
+        }
+      ],
+      "resourceTypes": [
+        "documentation",
+        "instructions",
+        "license"
+      ],
+      "verification": {
+        "status": "static",
+        "registry": "passed",
+        "summary": "Compared upstream tree and MIT license at v7.0.2; checked packaged files, registry metadata and link resolution. Helper source was reviewed separately; live agent or browser behavior was not exercised."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": true,
+      "name": "test-driven-development",
+      "path": "skills/test-driven-development/SKILL.md",
+      "dependencies": [],
+      "upstream": {
+        "kind": "vendored",
+        "repository": "https://github.com/obra/superpowers",
+        "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+        "sourcePath": "skills/test-driven-development",
+        "licenses": [
+          "MIT"
+        ],
+        "licenseFiles": [
+          "LICENSE"
+        ],
+        "dependencies": [],
+        "changes": "Mapped plugin-qualified names to registry names and clarified host precedence and optional plugin hooks. Retained standalone registry entry point.",
+        "validation": "Compared upstream tree and MIT license at v7.0.2; checked packaged files, registry metadata and link resolution. Helper source was reviewed separately; live agent or browser behavior was not exercised.",
+        "review": "Reviewed packaged regular Git blobs and local instructions. Plugin hooks and installers are kept upstream; opt-in helpers inherit host authorization and task-scoped access.",
+        "sourceKind": "tree"
+      }
+    },
+    {
+      "kind": "project",
+      "description": "Select KiCad, ngspice, CircuitJS1 and SKiDL for fixture schematics, analog hypotheses and reproducible netlist workflows.",
+      "capabilities": [
+        "KiCad",
+        "ngspice",
+        "CircuitJS1",
+        "SKiDL",
+        "PCB design",
+        "SPICE",
+        "programmable netlists",
+        "circuit simulation"
+      ],
+      "compatibility": [
+        "Codex"
+      ],
+      "entryPoints": [
+        "README.md"
+      ],
+      "resources": [
+        {
+          "path": "README.md",
+          "type": "project",
+          "description": "Annotated pinned source inventory with dependencies, workflow guidance and verification limits.",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        }
+      ],
+      "resourceTypes": [
+        "project"
+      ],
+      "verification": {
+        "status": "static",
+        "registry": "passed",
+        "summary": "Statically checked project identities, selected source paths and available terms; no upstream programs or physical setup ran."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": false,
+      "name": "testgrid-circuit-design-sources",
+      "path": "skills/testgrid-circuit-design-sources/README.md",
+      "dependencies": [
+        "None to read guide",
+        "Chosen CAD or simulation runtime for reproductions",
+        "Versioned symbol and device model libraries"
+      ],
+      "upstream": {
+        "kind": "dependency",
+        "repository": "https://github.com/KiCad/kicad-source-mirror",
+        "commit": "29e507923544a9845dbef6d4acaa2bbbfa542160",
+        "sourcePath": "README.md",
+        "sourceKind": "blob",
+        "licenses": [
+          "GPL-3.0 family (KiCad); separate components and assets have their own terms"
+        ],
+        "licenseFiles": [],
+        "dependencies": [
+          "None to read guide",
+          "Chosen CAD or simulation runtime for reproductions",
+          "Versioned symbol and device model libraries"
+        ],
+        "changes": "Original annotated source guide. Individual references and their revisions are recorded in README.md.",
+        "validation": "Statically checked project identities, selected source paths and available terms; no upstream programs or physical setup ran.",
+        "review": "External links only. No external code or artifacts are redistributed or automatically executed."
+      }
+    },
+    {
+      "kind": "knowledge",
+      "description": "Locate official electronics fundamentals, KiCad implementation guidance, ADC measurement training, and anti-aliasing references for TestGrid bench design.",
+      "capabilities": [
+        "All About Circuits",
+        "electronics textbook",
+        "KiCad Documentation",
+        "ERC DRC PCB review",
+        "TI Precision Labs",
+        "ADCs anti-aliasing",
+        "Analog Devices",
+        "instrumentation"
+      ],
+      "compatibility": [
+        "Windows",
+        "Linux",
+        "macOS",
+        "offline reading"
+      ],
+      "entryPoints": [
+        "README.md"
+      ],
+      "resources": [
+        {
+          "path": "README.md",
+          "type": "documentation",
+          "description": "Locate official electronics fundamentals, KiCad implementation guidance, ADC measurement training, and anti-aliasing references for TestGrid bench design.",
+          "capabilities": [
+            "All About Circuits",
+            "electronics textbook",
+            "KiCad Documentation",
+            "ERC DRC PCB review",
+            "TI Precision Labs",
+            "ADCs anti-aliasing",
+            "Analog Devices",
+            "instrumentation"
+          ],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        }
+      ],
+      "resourceTypes": [
+        "documentation"
+      ],
+      "verification": {
+        "status": "static",
+        "registry": "passed",
+        "summary": "Verified official publisher pages and the live KiCad GitLab source pin. Verified the TI companion article and Analog Devices tutorial bytes."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": false,
+      "name": "testgrid-electronics-sources",
+      "path": "skills/testgrid-electronics-sources/README.md",
+      "dependencies": [
+        "None for the catalog",
+        "KiCad version and documentation build must match the intended design workflow"
+      ],
+      "upstream": {
+        "kind": "dependency",
+        "repository": "https://github.com/KiCad/kicad-doc",
+        "commit": "28032ed940afc8b813c83a852f60482268c4d853",
+        "sourcePath": "src/kicad/kicad.adoc",
+        "sourceKind": "blob",
+        "licenses": [
+          "GPL-3.0-or-later or CC-BY-3.0-or-later (KiCad documentation external reference)"
+        ],
+        "licenseFiles": [],
+        "dependencies": [
+          "None for the catalog",
+          "KiCad version and documentation build must match the intended design workflow"
+        ],
+        "changes": "Authored an electronics-reference selection guide. Technical works and training media remain external.",
+        "validation": "Verified official publisher pages and the live KiCad GitLab source pin. Verified the TI companion article and Analog Devices tutorial bytes.",
+        "review": "Reviewed the catalog as text. Publisher terms apply to external materials. No executable, media, test hardware, or upstream document was copied.",
+        "references": [
+          {
+            "name": "All About Circuits Textbook",
+            "priority": "P0",
+            "url": "https://www.allaboutcircuits.com/textbook",
+            "publisher": "All About Circuits",
+            "license": "Design Science License reported by publisher for the original adaptation. Check individual content notices.",
+            "disposition": "external-reference-live",
+            "verification": "static"
+          },
+          {
+            "name": "Lessons in Electric Circuits, Volume I",
+            "priority": "P0",
+            "url": "https://www.ibiblio.org/kuphaldt/electricCircuits/DC/index.html",
+            "publisher": "Tony R. Kuphaldt",
+            "revision": "5th edition, major revision 2006-10-18, minor revision 2023-02-03 per author index",
+            "license": "CC BY referenced by this edition's volume notice; verify appendix and version before reuse",
+            "disposition": "external-reference-edition",
+            "verification": "static"
+          },
+          {
+            "name": "KiCad Documentation",
+            "priority": "P1",
+            "repository": "https://gitlab.com/kicad/services/kicad-doc",
+            "commit": "996984568a1d41a9dc78e323aefbde7c14f987d8",
+            "sourcePath": "src/eeschema/eeschema.adoc",
+            "licensePath": "LICENSE.adoc",
+            "license": "GPL-3.0-or-later or CC-BY-3.0-or-later",
+            "disposition": "external-reference",
+            "verification": "static"
+          },
+          {
+            "name": "Texas Instruments Precision Labs",
+            "priority": "P1",
+            "url": "https://www.ti.com/en-us/design-development/educational-resources/video/series/precision-labs/ti-precision-labs-analog-to-digital-converters-adcs",
+            "publisher": "Texas Instruments",
+            "artifact": "SSZT111",
+            "sha256": "0c277ed5d38f89f9a1953a369e3e17d85891eee706ce88a1c8546d08445739d3",
+            "license": "Publisher copyright, reference only",
+            "disposition": "external-reference-publisher-artifact",
+            "verification": "static"
+          },
+          {
+            "name": "Analog Devices Technical Resources",
+            "priority": "P1",
+            "url": "https://www.analog.com/media/en/training-seminars/tutorials/mt-002.pdf",
+            "publisher": "Analog Devices",
+            "revision": "MT-002 Rev. A, October 2008",
+            "sha256": "537907138dbf88b4b1c9686518b3c7712c6da24de37856aff5fabc1945582baf",
+            "license": "Publisher copyright, reference only",
+            "disposition": "external-reference-publisher-artifact",
+            "verification": "static"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "knowledge",
+      "description": "Choose pinned ESP-IDF, FreeRTOS, Zephyr, PlatformIO and CMSIS references for embedded firmware build, debugging and verification.",
+      "capabilities": [
+        "ESP-IDF",
+        "Memfault Interrupt",
+        "FreeRTOS",
+        "Zephyr",
+        "PlatformIO",
+        "Arm CMSIS 6",
+        "Awesome Embedded Systems",
+        "Embedded Dev Skill",
+        "Embedded Architecture Skills",
+        "ESP32 Firmware Engineer",
+        "EmbeddedSkills Directory",
+        "embedded diagnostics",
+        "firmware verification"
+      ],
+      "compatibility": [
+        "Codex"
+      ],
+      "entryPoints": [
+        "README.md"
+      ],
+      "resources": [
+        {
+          "path": "README.md",
+          "type": "documentation",
+          "description": "Annotated pinned source inventory with dependencies, workflow guidance and verification limits.",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        }
+      ],
+      "resourceTypes": [
+        "documentation"
+      ],
+      "verification": {
+        "status": "static",
+        "registry": "passed",
+        "summary": "Statically checked project identities, selected source paths and available terms; no upstream programs or physical setup ran."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": false,
+      "name": "testgrid-embedded-sources",
+      "path": "skills/testgrid-embedded-sources/README.md",
+      "dependencies": [
+        "None to read guide",
+        "Target-matched SDK and toolchain for builds"
+      ],
+      "upstream": {
+        "kind": "dependency",
+        "repository": "https://github.com/espressif/esp-idf",
+        "commit": "ea1c174c1cbb7348bd8ba0ff1eb306246938dd80",
+        "sourcePath": "docs/en/api-reference/peripherals/adc_continuous.rst",
+        "sourceKind": "blob",
+        "licenses": [
+          "Apache-2.0 (ESP-IDF repository default; per-file variations may apply)"
+        ],
+        "licenseFiles": [],
+        "dependencies": [
+          "None to read guide",
+          "Target-matched SDK and toolchain for builds"
+        ],
+        "changes": "Original annotated source guide. Individual references and their revisions are recorded in README.md.",
+        "validation": "Statically checked project identities, selected source paths and available terms; no upstream programs or physical setup ran.",
+        "review": "External links only. No external code or artifacts are redistributed or automatically executed."
+      }
+    },
+    {
+      "kind": "knowledge",
+      "description": "Review pinned acquisition, logic analyzer, waveform inspection, serial, CAN, VISA, Modbus and UDS sources against offline TestGrid fixtures.",
+      "capabilities": [
+        "logic analyzer",
+        "data acquisition",
+        "offline decode",
+        "VISA instrument simulation",
+        "UART CAN Modbus RTU",
+        "RS-485",
+        "libsigrok",
+        "libsigrokdecode",
+        "PySerial",
+        "PulseView",
+        "Sigrok Agent Skill",
+        "PyVISA",
+        "python-can",
+        "Pymodbus",
+        "python-udsoncan"
+      ],
+      "compatibility": [
+        "Windows",
+        "Linux",
+        "macOS",
+        "offline"
+      ],
+      "entryPoints": [
+        "README.md"
+      ],
+      "resources": [
+        {
+          "path": "README.md",
+          "type": "documentation",
+          "description": "Review pinned acquisition, logic analyzer, waveform inspection, serial, CAN, VISA, Modbus and UDS sources against offline TestGrid fixtures.",
+          "capabilities": [
+            "logic analyzer",
+            "data acquisition",
+            "offline decode",
+            "VISA instrument simulation",
+            "UART CAN Modbus RTU",
+            "RS-485",
+            "libsigrok",
+            "libsigrokdecode",
+            "PySerial",
+            "PulseView",
+            "Sigrok Agent Skill",
+            "PyVISA",
+            "python-can",
+            "Pymodbus",
+            "python-udsoncan"
+          ],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        }
+      ],
+      "resourceTypes": [
+        "documentation"
+      ],
+      "verification": {
+        "status": "static",
+        "registry": "passed",
+        "summary": "Verified each exact Git commit, named source file, and documented license path. Referenced workloads were not executed."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": false,
+      "name": "testgrid-instrumentation-sources",
+      "path": "skills/testgrid-instrumentation-sources/README.md",
+      "dependencies": [
+        "None for the catalog",
+        "External runtime, adapters, or VISA backends vary by project"
+      ],
+      "upstream": {
+        "kind": "dependency",
+        "repository": "https://github.com/sigrokproject/libsigrok",
+        "commit": "0bc2487778e660f4d3116729b6f4aee2b1996bb0",
+        "sourcePath": "src/session.c",
+        "sourceKind": "blob",
+        "licenses": [
+          "GPL-3.0 family. Check per-file notices. (external reference only)"
+        ],
+        "licenseFiles": [],
+        "dependencies": [
+          "None for the catalog",
+          "External runtime, adapters, or VISA backends vary by project"
+        ],
+        "changes": "Authored an original selection and integration guide. Retained upstream artifacts as pinned external references.",
+        "validation": "Verified each exact Git commit, named source file, and documented license path. Referenced workloads were not executed.",
+        "review": "Read-only inspection of upstream files and dependency manifests. No upstream code, hardware drivers, or installer scripts were copied.",
+        "references": [
+          {
+            "name": "libsigrok",
+            "priority": "P0",
+            "repository": "https://github.com/sigrokproject/libsigrok",
+            "commit": "0bc2487778e660f4d3116729b6f4aee2b1996bb0",
+            "sourcePath": "src/session.c",
+            "licensePath": "COPYING",
+            "license": "GPL-3.0 family. Check per-file notices.",
+            "disposition": "external-reference",
+            "verification": "static"
+          },
+          {
+            "name": "libsigrokdecode",
+            "priority": "P0",
+            "repository": "https://github.com/sigrokproject/libsigrokdecode",
+            "commit": "71f451443029322d57376214c330b518efd84f88",
+            "sourcePath": "decoders/uart/pd.py",
+            "licensePath": "COPYING",
+            "license": "GPL-3.0 family. Check decoder headers.",
+            "disposition": "external-reference",
+            "verification": "static"
+          },
+          {
+            "name": "PySerial",
+            "priority": "P0",
+            "repository": "https://github.com/pyserial/pyserial",
+            "commit": "a5c48d445fbc1943d4fabf8d9090a50fda3172fd",
+            "sourcePath": "documentation/url_handlers.rst",
+            "licensePath": "LICENSE.txt",
+            "license": "BSD-3-Clause",
+            "disposition": "external-reference",
+            "verification": "static"
+          },
+          {
+            "name": "PulseView",
+            "priority": "P1",
+            "repository": "https://github.com/sigrokproject/pulseview",
+            "commit": "af02198741b4e57c9f9b796bd5e6c0f2ae9f2f2b",
+            "sourcePath": "README",
+            "licensePath": "COPYING",
+            "license": "GPL-3.0 family. Check per-file notices.",
+            "disposition": "external-reference",
+            "verification": "static"
+          },
+          {
+            "name": "Sigrok Agent Skill",
+            "priority": "P1",
+            "repository": "https://github.com/jguy/sigrok-skill",
+            "commit": "51f9223935cf29ee3b61799a37a79263d82ba334",
+            "sourcePath": "SKILL.md",
+            "licensePath": "LICENSE",
+            "license": "MIT",
+            "disposition": "reference-native-held",
+            "verification": "static"
+          },
+          {
+            "name": "PyVISA",
+            "priority": "P1",
+            "repository": "https://github.com/pyvisa/pyvisa",
+            "commit": "a2997728d484764fbd13c0157e4a98a74ceba103",
+            "sourcePath": "docs/source/introduction/configuring.rst",
+            "licensePath": "LICENSE",
+            "license": "MIT",
+            "disposition": "external-reference",
+            "verification": "static"
+          },
+          {
+            "name": "python-can",
+            "priority": "P1",
+            "repository": "https://github.com/hardbyte/python-can",
+            "commit": "86e70bc4ba5d3e8b8198cba2aa16b5894158039f",
+            "sourcePath": "can/interfaces/virtual.py",
+            "licensePath": "LICENSE.txt",
+            "license": "LGPL-3.0 family. Check module notices.",
+            "disposition": "external-reference",
+            "verification": "static"
+          },
+          {
+            "name": "Pymodbus",
+            "priority": "P1",
+            "repository": "https://github.com/pymodbus-dev/pymodbus",
+            "commit": "080cf3a87eddc4b946e279c236ff334fbb8cdbde",
+            "sourcePath": "examples/simple_sync_client.py",
+            "licensePath": "LICENSE",
+            "license": "BSD-3-Clause",
+            "disposition": "external-reference",
+            "verification": "static"
+          },
+          {
+            "name": "python-udsoncan",
+            "priority": "P2",
+            "repository": "https://github.com/pylessard/python-udsoncan",
+            "commit": "07d7be1fcfd17e41af9a30f1c5573774e45bcdbd",
+            "sourcePath": "doc/source/index.rst",
+            "licensePath": "LICENSE.txt",
+            "license": "MIT",
+            "disposition": "external-reference",
+            "verification": "static"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "knowledge",
+      "description": "Choose pinned event-ingestion, schema, trace timeline, SQLite, UI, analytics and product verification resources for TestGrid.",
+      "capabilities": [
+        "trace timeline",
+        "event storage",
+        "API validation",
+        "trace processor",
+        "local analytics",
+        "regression verification",
+        "FastAPI",
+        "Pydantic",
+        "Perfetto",
+        "SQLite",
+        "React",
+        "Apache ECharts",
+        "Plotly",
+        "DuckDB",
+        "OpenTelemetry",
+        "Playwright",
+        "Apache Arrow",
+        "OWASP ASVS"
+      ],
+      "compatibility": [
+        "Python",
+        "JavaScript",
+        "SQLite",
+        "offline"
+      ],
+      "entryPoints": [
+        "README.md"
+      ],
+      "resources": [
+        {
+          "path": "README.md",
+          "type": "documentation",
+          "description": "Choose pinned event-ingestion, schema, trace timeline, SQLite, UI, analytics and product verification resources for TestGrid.",
+          "capabilities": [
+            "trace timeline",
+            "event storage",
+            "API validation",
+            "trace processor",
+            "local analytics",
+            "regression verification",
+            "FastAPI",
+            "Pydantic",
+            "Perfetto",
+            "SQLite",
+            "React",
+            "Apache ECharts",
+            "Plotly",
+            "DuckDB",
+            "OpenTelemetry",
+            "Playwright",
+            "Apache Arrow",
+            "OWASP ASVS"
+          ],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        },
+        {
+          "path": "scripts/event-store.mjs",
+          "type": "example",
+          "description": "In-memory SQLite transaction, retry and stable ordering checks.",
+          "capabilities": [
+            "SQLite idempotence and rollback",
+            "replay"
+          ],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        }
+      ],
+      "resourceTypes": [
+        "documentation",
+        "example"
+      ],
+      "verification": {
+        "status": "static",
+        "registry": "passed",
+        "summary": "Verified pinned source and license paths. Exercised the original local event-store fixture against Node.js 24.19.0 in-memory SQLite."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": false,
+      "name": "testgrid-product-sources",
+      "path": "skills/testgrid-product-sources/README.md",
+      "dependencies": [
+        "Node.js 24 for the local SQLite example",
+        "Dependencies of each upstream tool are recorded in the guide"
+      ],
+      "upstream": {
+        "kind": "dependency",
+        "repository": "https://github.com/google/perfetto",
+        "commit": "c9f5d15bc64fa3875e36abaa6fd6f443383b1d6f",
+        "sourcePath": "docs/instrumentation/track-events.md",
+        "sourceKind": "blob",
+        "licenses": [
+          "Apache-2.0 (external reference only)"
+        ],
+        "licenseFiles": [],
+        "dependencies": [
+          "Node.js 24 for the local SQLite example",
+          "Dependencies of each upstream tool are recorded in the guide"
+        ],
+        "changes": "Authored an original selection and integration guide. Retained upstream artifacts as pinned external references.",
+        "validation": "Verified pinned source and license paths. Exercised the original local event-store fixture against Node.js 24.19.0 in-memory SQLite.",
+        "review": "Read-only inspection of upstream files and dependency manifests. No upstream code, hardware drivers, or installer scripts were copied.",
+        "references": [
+          {
+            "name": "FastAPI",
+            "priority": "P0",
+            "repository": "https://github.com/fastapi/fastapi",
+            "commit": "1db4e39e2df369fa6a008c138d20e2052f93086f",
+            "sourcePath": "docs_src/first_steps/tutorial001.py",
+            "licensePath": "LICENSE",
+            "license": "MIT",
+            "disposition": "external-reference",
+            "verification": "static"
+          },
+          {
+            "name": "Pydantic",
+            "priority": "P0",
+            "repository": "https://github.com/pydantic/pydantic",
+            "commit": "fe726a9923f361e52b389a91a506868b0bb21d33",
+            "sourcePath": "docs/concepts/models.md",
+            "licensePath": "LICENSE",
+            "license": "MIT",
+            "disposition": "external-reference",
+            "verification": "static"
+          },
+          {
+            "name": "Perfetto",
+            "priority": "P0",
+            "repository": "https://github.com/google/perfetto",
+            "commit": "c9f5d15bc64fa3875e36abaa6fd6f443383b1d6f",
+            "sourcePath": "docs/instrumentation/track-events.md",
+            "licensePath": "LICENSE",
+            "license": "Apache-2.0",
+            "disposition": "external-reference",
+            "verification": "static"
+          },
+          {
+            "name": "SQLite",
+            "priority": "P0",
+            "repository": "https://github.com/sqlite/sqlite",
+            "commit": "d95803c19c86b05661c747bf07a7d07adc0c6297",
+            "sourcePath": "README.md",
+            "licensePath": "LICENSE.md",
+            "license": "Public domain dedication",
+            "disposition": "external-reference",
+            "verification": "static"
+          },
+          {
+            "name": "React",
+            "priority": "P1",
+            "repository": "https://github.com/facebook/react",
+            "commit": "d27a4db0e22abd379013cf89a465d7d89678b8cb",
+            "sourcePath": "packages/react/package.json",
+            "licensePath": "LICENSE",
+            "license": "MIT",
+            "disposition": "external-reference",
+            "verification": "static"
+          },
+          {
+            "name": "Apache ECharts",
+            "priority": "P1",
+            "repository": "https://github.com/apache/echarts",
+            "commit": "34f4d927eafe251f26f63afd3aeefa30f2feba30",
+            "sourcePath": "package.json",
+            "licensePath": "LICENSE",
+            "license": "Apache-2.0 with NOTICE",
+            "disposition": "external-reference",
+            "verification": "static"
+          },
+          {
+            "name": "Plotly",
+            "priority": "P1",
+            "repository": "https://github.com/plotly/plotly.py",
+            "commit": "2b5fddb50775aa0140ccf641964fb2903b4b078b",
+            "sourcePath": "pyproject.toml",
+            "licensePath": "LICENSE.txt",
+            "license": "MIT",
+            "disposition": "external-reference",
+            "verification": "static"
+          },
+          {
+            "name": "DuckDB",
+            "priority": "P1",
+            "repository": "https://github.com/duckdb/duckdb",
+            "commit": "6121a3134fe79d689e8a9f869fc0e5ba540bb0e7",
+            "sourcePath": "README.md",
+            "licensePath": "LICENSE",
+            "license": "MIT",
+            "disposition": "external-reference",
+            "verification": "static"
+          },
+          {
+            "name": "OpenTelemetry",
+            "priority": "P1",
+            "repository": "https://github.com/open-telemetry/opentelemetry-specification",
+            "commit": "4b225f0f443d2800276f3907e54a7bce9b3c59a9",
+            "sourcePath": "specification/trace/api.md",
+            "licensePath": "LICENSE",
+            "license": "Apache-2.0 repository terms",
+            "disposition": "external-reference",
+            "verification": "static"
+          },
+          {
+            "name": "Playwright",
+            "priority": "P1",
+            "repository": "https://github.com/microsoft/playwright",
+            "commit": "031ea3ec9c405e52849267055b08b612bc456483",
+            "sourcePath": "docs/src/browser-contexts.md",
+            "licensePath": "LICENSE",
+            "license": "Apache-2.0",
+            "disposition": "external-reference",
+            "verification": "static"
+          },
+          {
+            "name": "Apache Arrow",
+            "priority": "P2",
+            "repository": "https://github.com/apache/arrow",
+            "commit": "b46313940c4160f5c088cbcd2ae4518ab6ce9ab5",
+            "sourcePath": "docs/source/format/Columnar.rst",
+            "licensePath": "LICENSE.txt",
+            "license": "Apache-2.0 with NOTICE",
+            "disposition": "external-reference",
+            "verification": "static"
+          },
+          {
+            "name": "OWASP ASVS",
+            "priority": "P2",
+            "repository": "https://github.com/OWASP/ASVS",
+            "commit": "621f8e2cce5c2eabaf626d4f3608585938fa1831",
+            "sourcePath": "5.0/docs_en/OWASP_Application_Security_Verification_Standard_5.0.0_en.json",
+            "licensePath": "LICENSE.md",
+            "license": "CC-BY-SA-4.0",
+            "disposition": "external-reference",
+            "verification": "static"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "example",
+      "description": "Exercise repeatable virtual serial acquisition through pySerial loopback and inspect the upstream handler documentation.",
+      "capabilities": [
+        "PySerial",
+        "serial acquisition",
+        "virtual UART loopback",
+        "serial context manager regression"
+      ],
+      "compatibility": [
+        "Windows",
+        "Python 3.13",
+        "pySerial 3.5"
+      ],
+      "entryPoints": [
+        "examples/test_context.py",
+        "references/url_handlers.rst"
+      ],
+      "resources": [
+        {
+          "path": "LICENSE.txt",
+          "type": "license",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "LICENSE.txt",
+            "mode": "100644",
+            "sha256": "f91cb9813de6a5b142b8f7f2dede630b5134160aedaeaf55f4d6a7e2593ca3f3"
+          }
+        },
+        {
+          "path": "examples/test_context.py",
+          "type": "example",
+          "description": "Exact upstream unittest for reopening the local loopback context.",
+          "capabilities": [
+            "virtual serial loopback"
+          ],
+          "requires": [],
+          "licenses": [
+            "BSD-3-Clause"
+          ],
+          "source": {
+            "sourcePath": "test/test_context.py",
+            "mode": "100755",
+            "sha256": "13eb23539cc7b339c0f50b7ea7522b33dc13bfb7ba37a85d7b208da1fa9a4c88"
+          }
+        },
+        {
+          "path": "references/url_handlers.rst",
+          "type": "documentation",
+          "description": "Exact upstream pySerial handler reference covering loopback and other serial backends.",
+          "capabilities": [
+            "pySerial URL handlers"
+          ],
+          "requires": [],
+          "licenses": [
+            "BSD-3-Clause"
+          ],
+          "source": {
+            "sourcePath": "documentation/url_handlers.rst",
+            "mode": "100644",
+            "sha256": "2b73cdc43fabe1185d1873d4ab177960539aed5ab3d3518661b1650295fb92e7"
+          }
+        }
+      ],
+      "resourceTypes": [
+        "documentation",
+        "example",
+        "license"
+      ],
+      "verification": {
+        "status": "tested",
+        "registry": "passed",
+        "summary": "The exact upstream context-manager test passed on Windows with CPython 3.13.15 using the pinned virtual loopback implementation, isolated imports, and socket and process guards. Physical ports and remote handlers were outside the test."
+      },
+      "omittedResources": [
+        {
+          "sourcePath": "serial",
+          "reason": "Use the separate pinned pySerial runtime."
+        },
+        {
+          "sourcePath": "test/test_rfc2217.py",
+          "reason": "Remote serial behavior is outside this virtual fixture."
+        }
+      ],
+      "omissionsRecorded": true,
+      "name": "testgrid-pyserial-loopback-example",
+      "path": "skills/testgrid-pyserial-loopback-example/examples/test_context.py",
+      "dependencies": [
+        "Python 3.13 checked on Windows",
+        "pySerial 3.5 from its pinned release",
+        "Python unittest standard library"
+      ],
+      "upstream": {
+        "kind": "vendored",
+        "repository": "https://github.com/pyserial/pyserial",
+        "commit": "0e7634747568547b8a7f9fd0c48ed74f16af4b23",
+        "sourcePath": "documentation/url_handlers.rst",
+        "licenses": [
+          "BSD-3-Clause"
+        ],
+        "licenseFiles": [
+          "LICENSE.txt"
+        ],
+        "dependencies": [
+          "Python 3.13 checked on Windows",
+          "pySerial 3.5 from its pinned release",
+          "Python unittest standard library"
+        ],
+        "changes": "Relocated the exact upstream handler documentation, virtual-port test, and license. The runtime remains a separate dependency.",
+        "review": "Checked Git modes, source notices, URL dispatch and the loopback implementation. The selected test hardcodes a virtual port. Documentation covers other handler schemes; it is retained as a reference.",
+        "validation": "The exact upstream context-manager test passed on Windows with CPython 3.13.15 using the pinned virtual loopback implementation, isolated imports, and socket and process guards. Physical ports and remote handlers were outside the test.",
+        "sourceKind": "blob"
+      }
+    },
+    {
+      "kind": "knowledge",
+      "description": "Choose deterministic filters, FFT, wavelet, change-point, matrix-profile and statistical fault diagnosis methods using pinned upstream paths.",
+      "capabilities": [
+        "signal processing",
+        "FFT",
+        "filter frequency response",
+        "anomaly detection",
+        "time series statistics",
+        "matrix profile",
+        "NumPy",
+        "SciPy",
+        "PyWavelets",
+        "River",
+        "ruptures",
+        "scikit-learn",
+        "tsfresh",
+        "STUMPY"
+      ],
+      "compatibility": [
+        "Python",
+        "Windows",
+        "Linux",
+        "macOS",
+        "offline"
+      ],
+      "entryPoints": [
+        "README.md"
+      ],
+      "resources": [
+        {
+          "path": "README.md",
+          "type": "documentation",
+          "description": "Choose deterministic filters, FFT, wavelet, change-point, matrix-profile and statistical fault diagnosis methods using pinned upstream paths.",
+          "capabilities": [
+            "signal processing",
+            "FFT",
+            "filter frequency response",
+            "anomaly detection",
+            "time series statistics",
+            "matrix profile",
+            "NumPy",
+            "SciPy",
+            "PyWavelets",
+            "River",
+            "ruptures",
+            "scikit-learn",
+            "tsfresh",
+            "STUMPY"
+          ],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        }
+      ],
+      "resourceTypes": [
+        "documentation"
+      ],
+      "verification": {
+        "status": "static",
+        "registry": "passed",
+        "summary": "Verified each exact Git commit, named source file, and documented license path. Referenced workloads were not executed."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": false,
+      "name": "testgrid-signal-sources",
+      "path": "skills/testgrid-signal-sources/README.md",
+      "dependencies": [
+        "None for the catalog",
+        "Python and native numeric dependencies vary by pinned project"
+      ],
+      "upstream": {
+        "kind": "dependency",
+        "repository": "https://github.com/scipy/scipy",
+        "commit": "fb0a4b1e3d5b649b827c90ada3d4aae25da66ec5",
+        "sourcePath": "scipy/signal/tests/test_filter_design.py",
+        "sourceKind": "blob",
+        "licenses": [
+          "BSD-3-Clause source with separate bundled notices (external reference only)"
+        ],
+        "licenseFiles": [],
+        "dependencies": [
+          "None for the catalog",
+          "Python and native numeric dependencies vary by pinned project"
+        ],
+        "changes": "Authored an original selection and integration guide. Retained upstream artifacts as pinned external references.",
+        "validation": "Verified each exact Git commit, named source file, and documented license path. Referenced workloads were not executed.",
+        "review": "Read-only inspection of upstream files and dependency manifests. No upstream code, hardware drivers, or installer scripts were copied.",
+        "references": [
+          {
+            "name": "NumPy",
+            "priority": "P0",
+            "repository": "https://github.com/numpy/numpy",
+            "commit": "744cbe9133741f740da7a548d1ef6f873c4b0fcf",
+            "sourcePath": "numpy/fft/__init__.py",
+            "licensePath": "LICENSE.txt",
+            "license": "BSD-3-Clause source with separate bundled notices",
+            "disposition": "external-reference",
+            "verification": "static"
+          },
+          {
+            "name": "SciPy",
+            "priority": "P0",
+            "repository": "https://github.com/scipy/scipy",
+            "commit": "fb0a4b1e3d5b649b827c90ada3d4aae25da66ec5",
+            "sourcePath": "scipy/signal/tests/test_filter_design.py",
+            "licensePath": "LICENSE.txt",
+            "license": "BSD-3-Clause source with separate bundled notices",
+            "disposition": "external-reference",
+            "verification": "static"
+          },
+          {
+            "name": "PyWavelets",
+            "priority": "P1",
+            "repository": "https://github.com/PyWavelets/pywt",
+            "commit": "c3cd0a001c33e345219626b46c43d19e7acc0c22",
+            "sourcePath": "pywt/tests/test_cwt_wavelets.py",
+            "licensePath": "LICENSE",
+            "license": "MIT",
+            "disposition": "external-reference",
+            "verification": "static"
+          },
+          {
+            "name": "River",
+            "priority": "P1",
+            "repository": "https://github.com/online-ml/river",
+            "commit": "ecbd2268c6594652bb9a0203acc64cc92e44ebd9",
+            "sourcePath": "river/anomaly/__init__.py",
+            "licensePath": "LICENSE",
+            "license": "BSD-3-Clause",
+            "disposition": "external-reference",
+            "verification": "static"
+          },
+          {
+            "name": "ruptures",
+            "priority": "P1",
+            "repository": "https://github.com/deepcharles/ruptures",
+            "commit": "ee1c8ff8a548d54c641b2bb471562165931f31c7",
+            "sourcePath": "src/ruptures/detection/pelt.py",
+            "licensePath": "LICENSE",
+            "license": "BSD-2-Clause",
+            "disposition": "external-reference",
+            "verification": "static"
+          },
+          {
+            "name": "scikit-learn",
+            "priority": "P1",
+            "repository": "https://github.com/scikit-learn/scikit-learn",
+            "commit": "e213c56955eb9ca1dd238837f6b3e18cb8586d13",
+            "sourcePath": "sklearn/model_selection/_split.py",
+            "licensePath": "COPYING",
+            "license": "BSD-3-Clause",
+            "disposition": "external-reference",
+            "verification": "static"
+          },
+          {
+            "name": "tsfresh",
+            "priority": "P2",
+            "repository": "https://github.com/blue-yonder/tsfresh",
+            "commit": "655cddf015827ecae1eec0cb6858256e76b6fc11",
+            "sourcePath": "docs/text/quick_start.rst",
+            "licensePath": "LICENSE.txt",
+            "license": "MIT",
+            "disposition": "external-reference",
+            "verification": "static"
+          },
+          {
+            "name": "STUMPY",
+            "priority": "P2",
+            "repository": "https://github.com/stumpy-dev/stumpy",
+            "commit": "9a7083747f51a12e7b65697295587a5133b4e512",
+            "sourcePath": "stumpy/stump.py",
+            "licensePath": "LICENSE.txt",
+            "license": "BSD-3-Clause",
+            "disposition": "external-reference",
+            "verification": "static"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "knowledge",
+      "description": "Select between Renode virtual hardware, QEMU record and replay, rr Linux process debugging, SimPy event modeling, NASA F Prime and Wokwi.",
+      "capabilities": [
+        "Renode",
+        "Renode documentation",
+        "QEMU",
+        "QEMU replay documentation",
+        "rr",
+        "SimPy",
+        "NASA F Prime",
+        "Wokwi Documentation",
+        "deterministic replay",
+        "virtual hardware",
+        "simulation testing"
+      ],
+      "compatibility": [
+        "Codex"
+      ],
+      "entryPoints": [
+        "README.md"
+      ],
+      "resources": [
+        {
+          "path": "README.md",
+          "type": "documentation",
+          "description": "Annotated pinned source inventory with dependencies, workflow guidance and verification limits.",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        }
+      ],
+      "resourceTypes": [
+        "documentation"
+      ],
+      "verification": {
+        "status": "static",
+        "registry": "passed",
+        "summary": "Statically checked project identities, selected source paths and available terms; no upstream programs or physical setup ran."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": false,
+      "name": "testgrid-simulation-sources",
+      "path": "skills/testgrid-simulation-sources/README.md",
+      "dependencies": [
+        "None to read guide",
+        "Selected upstream simulator, pinned firmware or guest image and host toolchain for reproduction"
+      ],
+      "upstream": {
+        "kind": "dependency",
+        "repository": "https://github.com/renode/renode-docs",
+        "commit": "80537fc4de8fb7b41ea42bf66a295940b00d0cc0",
+        "sourcePath": "source/introduction/testing.md",
+        "sourceKind": "blob",
+        "licenses": [
+          "Upstream documentation terms not verified for redistribution; external reference only"
+        ],
+        "licenseFiles": [],
+        "dependencies": [
+          "None to read guide",
+          "Selected upstream simulator, pinned firmware or guest image and host toolchain for reproduction"
+        ],
+        "changes": "Original annotated source guide. Individual references and their revisions are recorded in README.md.",
+        "validation": "Statically checked project identities, selected source paths and available terms; no upstream programs or physical setup ran.",
+        "review": "External links only. No external code or artifacts are redistributed or automatically executed."
+      }
+    },
+    {
+      "kind": "example",
+      "description": "Reproduce event ordering, deduplication, and capture completeness with a local SQLite replay fixture.",
+      "capabilities": [
+        "SQLite event storage",
+        "deterministic replay",
+        "event-triggered capture",
+        "duplicate detection"
+      ],
+      "compatibility": [
+        "Node.js 24",
+        "Windows"
+      ],
+      "entryPoints": [
+        "README.md",
+        "scripts/replay.test.mjs"
+      ],
+      "resources": [
+        {
+          "path": "README.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        },
+        {
+          "path": "scripts/replay.test.mjs",
+          "type": "example",
+          "description": "In-memory event log with a replay order and rollback assertions.",
+          "capabilities": [
+            "event ordering",
+            "duplicate rollback",
+            "truncated capture"
+          ],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        }
+      ],
+      "resourceTypes": [
+        "documentation",
+        "example"
+      ],
+      "verification": {
+        "status": "tested",
+        "registry": "passed",
+        "summary": "Ran three synthetic Node test cases for canonical replay, duplicate transaction rollback, and truncated capture."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": false,
+      "name": "testgrid-sqlite-replay-example",
+      "path": "skills/testgrid-sqlite-replay-example/README.md",
+      "dependencies": [
+        "Node.js 24 with node:sqlite",
+        "SQLite 3.53.3 in the verified runtime"
+      ],
+      "upstream": {
+        "kind": "dependency",
+        "repository": "https://github.com/sqlite/sqlite",
+        "commit": "92a6c5c3636faa021ecc3be5403a00f50f65eda7",
+        "sourcePath": ".",
+        "release": "https://sqlite.org/releaselog/3_53_3.html",
+        "licenses": [
+          "SQLite core public-domain dedication"
+        ],
+        "licenseFiles": [],
+        "dependencies": [
+          "Node.js 24 with node:sqlite",
+          "SQLite 3.53.3 in the verified runtime"
+        ],
+        "changes": "Original offline example using the SQLite engine bundled with Node.js. No upstream files are included.",
+        "validation": "Ran three synthetic Node test cases for canonical replay, duplicate transaction rollback, and truncated capture.",
+        "review": "Uses a transient SQLite database and fixed local data. No external calls, third-party scripts, secrets, or device access."
+      }
+    },
+    {
+      "kind": "knowledge",
+      "description": "Plan layered firmware and system verification using pytest, Hypothesis, pytest-embedded, Unity, Ceedling, CMock, Robot Framework, GoogleTest and NASA guidance.",
+      "capabilities": [
+        "pytest",
+        "Hypothesis",
+        "pytest embedded",
+        "Unity embedded C unit testing",
+        "Ceedling",
+        "CMock",
+        "Robot Framework",
+        "Awesome Embedded Testing",
+        "GoogleTest",
+        "NASA Systems Engineering Handbook",
+        "regression verification",
+        "quality assurance"
+      ],
+      "compatibility": [
+        "Codex"
+      ],
+      "entryPoints": [
+        "README.md"
+      ],
+      "resources": [
+        {
+          "path": "README.md",
+          "type": "documentation",
+          "description": "Annotated pinned source inventory with dependencies, workflow guidance and verification limits.",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        }
+      ],
+      "resourceTypes": [
+        "documentation"
+      ],
+      "verification": {
+        "status": "static",
+        "registry": "passed",
+        "summary": "Statically checked project identities, selected source paths and available terms; no upstream programs or physical setup ran."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": false,
+      "name": "testgrid-verification-sources",
+      "path": "skills/testgrid-verification-sources/README.md",
+      "dependencies": [
+        "None to read guide",
+        "Pinned language runtime or toolchain for the chosen test framework",
+        "Explicit fixture setup for tests contacting hardware"
+      ],
+      "upstream": {
+        "kind": "dependency",
+        "repository": "https://github.com/espressif/pytest-embedded",
+        "commit": "9a853b2cfa736afd7519ef9d76bfc85376c1e590",
+        "sourcePath": "README.md",
+        "sourceKind": "blob",
+        "licenses": [
+          "Mixed; CC0-1.0 examples and per-package licensing"
+        ],
+        "licenseFiles": [],
+        "dependencies": [
+          "None to read guide",
+          "Pinned language runtime or toolchain for the chosen test framework",
+          "Explicit fixture setup for tests contacting hardware"
+        ],
+        "changes": "Original annotated source guide. Individual references and their revisions are recorded in README.md.",
+        "validation": "Statically checked project identities, selected source paths and available terms; no upstream programs or physical setup ran.",
+        "review": "External links only. No external code or artifacts are redistributed or automatically executed."
+      }
+    },
+    {
+      "kind": "skill",
+      "description": "Detect and investigate transients, level shifts and drift with robust baselines, timestamp uncertainty, and event correlation.",
+      "capabilities": [
+        "anomaly detection",
+        "median absolute deviation",
+        "persistent shift",
+        "fault correlation",
+        "time series diagnosis"
+      ],
+      "compatibility": [
+        "Windows",
+        "Linux",
+        "macOS",
+        "Node.js",
+        "offline"
+      ],
+      "entryPoints": [
+        "SKILL.md"
+      ],
+      "resources": [
+        {
+          "path": "SKILL.md",
+          "type": "instructions",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        },
+        {
+          "path": "scripts/example.mjs",
+          "type": "example",
+          "description": "Deterministic offline assertions for the documented engineering method.",
+          "capabilities": [
+            "anomaly detection",
+            "median absolute deviation",
+            "persistent shift",
+            "fault correlation",
+            "time series diagnosis"
+          ],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        }
+      ],
+      "resourceTypes": [
+        "example",
+        "instructions"
+      ],
+      "verification": {
+        "status": "tested",
+        "registry": "passed",
+        "summary": "Node.js 24.19.0 offline assertions checked level shift persistence, isolated spikes, missing samples, and alternating excursion signs."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": false,
+      "name": "time-series-fault-diagnosis",
+      "path": "skills/time-series-fault-diagnosis/SKILL.md",
+      "dependencies": [
+        "Node.js 22+ for the offline assertion fixture"
+      ],
+      "upstream": {
+        "kind": "dependency",
+        "repository": "https://github.com/scipy/scipy",
+        "commit": "fb0a4b1e3d5b649b827c90ada3d4aae25da66ec5",
+        "sourcePath": "scipy/signal/tests/test_filter_design.py",
+        "sourceKind": "blob",
+        "licenses": [
+          "BSD-3-Clause source with separate bundled notices (external reference only)"
+        ],
+        "licenseFiles": [],
+        "dependencies": [
+          "Node.js 22+ for the offline assertion fixture"
+        ],
+        "changes": "Authored original instructions and synthetic fixtures. The pinned source is a technical dependency or design reference.",
+        "validation": "Node.js 24.19.0 offline assertions checked level shift persistence, isolated spikes, missing samples, and alternating excursion signs.",
+        "review": "Reviewed the original fixture as local computation using only built-in Node.js modules and synthetic inputs."
+      }
+    },
+    {
+      "kind": "skill",
+      "description": "Use when starting feature work that needs isolation from current workspace or before executing implementation plans - ensures an isolated workspace exists via native tools or git worktree fallback",
+      "capabilities": [
+        "isolated Git worktrees",
+        "parallel development"
+      ],
+      "compatibility": [
+        "Codex"
+      ],
+      "entryPoints": [
+        "SKILL.md"
+      ],
+      "resources": [
+        {
+          "path": "LICENSE",
+          "type": "license",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "LICENSE",
+            "mode": "100644",
+            "sha256": "a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400"
+          }
+        },
+        {
+          "path": "SKILL.md",
+          "type": "instructions",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/using-git-worktrees/SKILL.md",
+            "mode": "100644",
+            "sha256": "8cfb86f121269e8f7f12361e6795c4f6738828340e28964c9229d365666c9edd"
+          }
+        }
+      ],
+      "resourceTypes": [
+        "instructions",
+        "license"
+      ],
+      "verification": {
+        "status": "static",
+        "registry": "passed",
+        "summary": "Compared upstream tree and MIT license at v7.0.2; checked packaged files, registry metadata and link resolution. Helper source was reviewed separately; live agent or browser behavior was not exercised."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": true,
+      "name": "using-git-worktrees",
+      "path": "skills/using-git-worktrees/SKILL.md",
+      "dependencies": [],
+      "upstream": {
+        "kind": "vendored",
+        "repository": "https://github.com/obra/superpowers",
+        "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+        "sourcePath": "skills/using-git-worktrees",
+        "licenses": [
+          "MIT"
+        ],
+        "licenseFiles": [
+          "LICENSE"
+        ],
+        "dependencies": [],
+        "changes": "Mapped plugin-qualified names to registry names and clarified host precedence and optional plugin hooks. Retained standalone registry entry point.",
+        "validation": "Compared upstream tree and MIT license at v7.0.2; checked packaged files, registry metadata and link resolution. Helper source was reviewed separately; live agent or browser behavior was not exercised.",
+        "review": "Reviewed packaged regular Git blobs and local instructions. Plugin hooks and installers are kept upstream; opt-in helpers inherit host authorization and task-scoped access.",
+        "sourceKind": "tree"
+      }
+    },
+    {
+      "kind": "skill",
+      "description": "Use when about to claim work is complete, fixed, or passing, before committing or creating PRs - requires running verification commands and confirming output before making any success claims; evidence before assertions always",
+      "capabilities": [
+        "completion evidence",
+        "test verification"
+      ],
+      "compatibility": [
+        "Codex"
+      ],
+      "entryPoints": [
+        "SKILL.md"
+      ],
+      "resources": [
+        {
+          "path": "LICENSE",
+          "type": "license",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "LICENSE",
+            "mode": "100644",
+            "sha256": "a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400"
+          }
+        },
+        {
+          "path": "SKILL.md",
+          "type": "instructions",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/verification-before-completion/SKILL.md",
+            "mode": "100644",
+            "sha256": "2befe7fc55bcadaa3d97dd9e8efeb633d2561c0ebe74c5a8b17c4d9e7e4520b3"
+          }
+        }
+      ],
+      "resourceTypes": [
+        "instructions",
+        "license"
+      ],
+      "verification": {
+        "status": "static",
+        "registry": "passed",
+        "summary": "Compared upstream tree and MIT license at v7.0.2; checked packaged files, registry metadata and link resolution. Helper source was reviewed separately; live agent or browser behavior was not exercised."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": true,
+      "name": "verification-before-completion",
+      "path": "skills/verification-before-completion/SKILL.md",
+      "dependencies": [],
+      "upstream": {
+        "kind": "vendored",
+        "repository": "https://github.com/obra/superpowers",
+        "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+        "sourcePath": "skills/verification-before-completion",
+        "licenses": [
+          "MIT"
+        ],
+        "licenseFiles": [
+          "LICENSE"
+        ],
+        "dependencies": [],
+        "changes": "Mapped plugin-qualified names to registry names and clarified host precedence and optional plugin hooks. Retained standalone registry entry point.",
+        "validation": "Compared upstream tree and MIT license at v7.0.2; checked packaged files, registry metadata and link resolution. Helper source was reviewed separately; live agent or browser behavior was not exercised.",
+        "review": "Reviewed packaged regular Git blobs and local instructions. Plugin hooks and installers are kept upstream; opt-in helpers inherit host authorization and task-scoped access.",
+        "sourceKind": "tree"
+      }
+    },
+    {
+      "kind": "skill",
+      "description": "Use when you have a spec or requirements for a multi-step task, before touching code",
+      "capabilities": [
+        "implementation plans",
+        "test steps",
+        "review criteria"
+      ],
+      "compatibility": [
+        "Codex"
+      ],
+      "entryPoints": [
+        "SKILL.md"
+      ],
+      "resources": [
+        {
+          "path": "LICENSE",
+          "type": "license",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "LICENSE",
+            "mode": "100644",
+            "sha256": "a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400"
+          }
+        },
+        {
+          "path": "SKILL.md",
+          "type": "instructions",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/writing-plans/SKILL.md",
+            "mode": "100644",
+            "sha256": "a6c67c1900064347c2a329990dd3c555657c51c3ec53b259a08aa01a2c26139a"
+          }
+        }
+      ],
+      "resourceTypes": [
+        "instructions",
+        "license"
+      ],
+      "verification": {
+        "status": "static",
+        "registry": "passed",
+        "summary": "Compared upstream tree and MIT license at v7.0.2; checked packaged files, registry metadata and link resolution. Helper source was reviewed separately; live agent or browser behavior was not exercised."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": true,
+      "name": "writing-plans",
+      "path": "skills/writing-plans/SKILL.md",
+      "dependencies": [
+        "Sibling skill executing-plans",
+        "Sibling skill subagent-driven-development",
+        "Sibling skill using-git-worktrees"
+      ],
+      "upstream": {
+        "kind": "vendored",
+        "repository": "https://github.com/obra/superpowers",
+        "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+        "sourcePath": "skills/writing-plans",
+        "licenses": [
+          "MIT"
+        ],
+        "licenseFiles": [
+          "LICENSE"
+        ],
+        "dependencies": [
+          "Sibling skill executing-plans",
+          "Sibling skill subagent-driven-development",
+          "Sibling skill using-git-worktrees"
+        ],
+        "changes": "Mapped plugin-qualified names to registry names and clarified host precedence and optional plugin hooks. Retained standalone registry entry point.",
+        "validation": "Compared upstream tree and MIT license at v7.0.2; checked packaged files, registry metadata and link resolution. Helper source was reviewed separately; live agent or browser behavior was not exercised.",
+        "review": "Reviewed packaged regular Git blobs and local instructions. Plugin hooks and installers are kept upstream; opt-in helpers inherit host authorization and task-scoped access.",
+        "sourceKind": "tree"
+      }
+    },
+    {
+      "kind": "skill",
+      "description": "Use when creating new skills, editing existing skills, or verifying skills work before deployment",
+      "capabilities": [
+        "native Codex skills",
+        "behavioral skill tests",
+        "progressive disclosure"
+      ],
+      "compatibility": [
+        "Codex"
+      ],
+      "entryPoints": [
+        "SKILL.md"
+      ],
+      "resources": [
+        {
+          "path": "LICENSE",
+          "type": "license",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "LICENSE",
+            "mode": "100644",
+            "sha256": "a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400"
+          }
+        },
+        {
+          "path": "SKILL.md",
+          "type": "instructions",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/writing-skills/SKILL.md",
+            "mode": "100644",
+            "sha256": "8cb3ac68c6d8c4bb46886b998b09af7989643cab8bd0e46ee86dd62e64546bbe"
+          }
+        },
+        {
+          "path": "references/CLAUDE_MD_TESTING.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/writing-skills/references/CLAUDE_MD_TESTING.md",
+            "mode": "100644",
+            "sha256": "0b379a3415e185d3c434b3ad283d8aa132f3022c2a4f210f168865b5986bcef0"
+          }
+        },
+        {
+          "path": "references/anthropic-best-practices.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/writing-skills/references/anthropic-best-practices.md",
+            "mode": "100644",
+            "sha256": "217629b356c09c9bd11017c9788e8fc654ca1b32c92d4a51cd490e16dd65e59a"
+          }
+        },
+        {
+          "path": "references/bulletproofing.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/writing-skills/references/bulletproofing.md",
+            "mode": "100644",
+            "sha256": "9397023e6bc85b556a57f3097371363bf03e28e755c57f403f470bcda90e0a23"
+          }
+        },
+        {
+          "path": "references/discovery.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/writing-skills/references/discovery.md",
+            "mode": "100644",
+            "sha256": "c6bbc74af3be90f693f7cbc986af6fa94e8df75f65109b52e96032587f5b92af"
+          }
+        },
+        {
+          "path": "references/flowcharts.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/writing-skills/references/flowcharts.md",
+            "mode": "100644",
+            "sha256": "8b1f542391f274f0d33f3457ac099a3d317d6877eaa3b8d3b1ebef151b55fda7"
+          }
+        },
+        {
+          "path": "references/graphviz-conventions.dot",
+          "type": "asset",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/writing-skills/references/graphviz-conventions.dot",
+            "mode": "100644",
+            "sha256": "e2890a593c91370e384b42f2f67b1a6232c9e69dddea7891a0c1c46d7b20b694"
+          }
+        },
+        {
+          "path": "references/persuasion-principles.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/writing-skills/references/persuasion-principles.md",
+            "mode": "100644",
+            "sha256": "a51bc9bf75189ea73a27b3fb504a2fdfdb966fb1f7f1cdf03203230a216ccc03"
+          }
+        },
+        {
+          "path": "references/testing-skills-with-subagents.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/writing-skills/references/testing-skills-with-subagents.md",
+            "mode": "100644",
+            "sha256": "ed8a6862c085900135962390530d9dc7637ad6d650b4324ce3b051287a5c3f22"
+          }
+        },
+        {
+          "path": "render-graphs.js",
+          "type": "script",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": {
+            "sourcePath": "skills/writing-skills/render-graphs.js",
+            "mode": "100755",
+            "sha256": "c7f412cc629461c4d10287e668731874c0497707023e3e3f74a5355eb2cee196"
+          }
+        }
+      ],
+      "resourceTypes": [
+        "asset",
+        "documentation",
+        "instructions",
+        "license",
+        "script"
+      ],
+      "verification": {
+        "status": "static",
+        "registry": "passed",
+        "summary": "Compared upstream tree and MIT license at v7.0.2; checked packaged files, registry metadata and link resolution. Helper source was reviewed separately; live agent or browser behavior was not exercised."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": true,
+      "name": "writing-skills",
+      "path": "skills/writing-skills/SKILL.md",
+      "dependencies": [
+        "Sibling skill test-driven-development"
+      ],
+      "upstream": {
+        "kind": "vendored",
+        "repository": "https://github.com/obra/superpowers",
+        "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+        "sourcePath": "skills/writing-skills",
+        "licenses": [
+          "MIT"
+        ],
+        "licenseFiles": [
+          "LICENSE"
+        ],
+        "dependencies": [
+          "Sibling skill test-driven-development"
+        ],
+        "changes": "Mapped plugin-qualified names to registry names and clarified host precedence and optional plugin hooks. Linked repository-level references at the pinned upstream commit. Retained standalone registry entry point.",
+        "validation": "Compared upstream tree and MIT license at v7.0.2; checked packaged files, registry metadata and link resolution. Helper source was reviewed separately; live agent or browser behavior was not exercised.",
+        "review": "Reviewed packaged regular Git blobs and local instructions. Plugin hooks and installers are kept upstream; opt-in helpers inherit host authorization and task-scoped access.",
+        "sourceKind": "tree"
+      }
+    },
+    {
+      "kind": "skill",
       "description": "Inspect available formats and save authorized video, audio, or subtitles from a supported media URL using the yt-dlp CLI. Use for individual items the user owns, has permission to download, or can download under an applicable license.",
       "capabilities": [
         "preview media formats",
