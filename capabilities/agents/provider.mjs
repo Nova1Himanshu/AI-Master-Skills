@@ -1,6 +1,6 @@
 // Ollama local chat adapter. No remote URLs, credentials, tools or automatic downloads.
 export function localProvider(model,fetcher=globalThis.fetch){
- if(typeof model!=='string'||!/^[-a-zA-Z0-9_.:/]{1,100}$/.test(model)||model.includes('..')||model.includes('@')||model.includes(':cloud')||model.endsWith('-cloud'))throw Error('Invalid or cloud model name');
+ if(typeof model!=='string'||!/^[-a-zA-Z0-9_.:/]{1,100}$/.test(model)||model.includes('://')||model.includes('..')||model.includes('@')||model.includes(':cloud')||model.endsWith('-cloud'))throw Error('Invalid or cloud model name');
  const endpoint='http://127.0.0.1:11434/api/chat';
  return async function complete(role,context){
   const messages=[{role:'system',content:role},{role:'user',content:JSON.stringify(context)}];
