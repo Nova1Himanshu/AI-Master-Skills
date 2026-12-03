@@ -146,3 +146,43 @@ test('adaptive early stop, no hidden-reference selection and best candidate rete
  assert.equal(retained.accepted,false);
  assert.equal(retained.score,0);
 });
+
+test('V4 direct route executes all five fixtures without a model',async()=>{
+ const {benchmarkDirect,HYBRID_FIXTURES,directTrial}=await import('./hybrid.mjs');
+ const result=benchmarkDirect();
+ assert.deepEqual(result.summary,{planned:5,completed:5,passed:5,accepted:5,attempts:0,inputTokens:0,outputTokens:0});
+ const offset=result.rows.find(r=>r.id==='offset-bench').direct;
+ assert.deepEqual(offset.boxes,[[-2,0,2,4,3,3],[-2,0,0,-1,3,2],[3,0,0,4,3,2]]);
+ assert.equal(offset.metrics.boundsError,0);
+ assert.equal(offset.metrics.triangles,44);
+ assert.equal(directTrial({...HYBRID_FIXTURES[0],contractType:undefined}).accepted,false);
+ assert.equal(directTrial({...HYBRID_FIXTURES[0],prompt:'Make a chair'}).accepted,false);
+ const disconnected={contractType:'explicit-box-pairs-v1',prompt:'(0,0,0) to (1,1,1), (3,0,0) to (4,1,1)',reference:[[0,0,0,1,1,1],[3,0,0,4,1,1]]};
+ assert.equal(directTrial(disconnected).accepted,false);
+ const inconsistent={...HYBRID_FIXTURES[0],reference:[[0,0,0,1,1,1]]};
+ const blind=directTrial(inconsistent);
+ assert.equal(blind.accepted,true);
+ assert.equal(blind.score,0);
+});
+test('exact offset-bench failure replay and deterministic recovery',async()=>{
+ const {repairWithFallback,HYBRID_FIXTURES}=await import('./hybrid.mjs');
+ const {adaptiveTrial}=await import('./adaptive.mjs');
+ const f=HYBRID_FIXTURES.find(f=>f.id==='offset-bench');
+ const first=[[0,0,0,2,3,2],[1,3,0,3,3,2],[2,0,0,4,3,2],[3,0,0,4,3,2],[4,3,0,4,3,2],[0,0,2,4,3,3]];
+ const repeated=[[0,0,0,2,3,3],[1,3,0,4,3,2]];
+ let calls=0;
+ const provider=async()=>({value:{boxes:[first,repeated,repeated][calls++]}});
+ const old=await adaptiveTrial(provider,f);
+ assert.equal(old.status,'error');
+ assert.equal(old.attempts,3);
+ calls=0;
+ const repaired=await repairWithFallback(provider,f);
+ assert.equal(calls,3);
+ assert.equal(repaired.initial.status,'error');
+ assert.equal(repaired.route,'deterministic-fallback');
+ assert.equal(repaired.accepted,true);
+ assert.equal(repaired.score,100);
+ const offline=await repairWithFallback(async()=>{throw Error('offline');},f);
+ assert.equal(offline.attempts,1);
+ assert.equal(offline.score,100);
+});
