@@ -4,7 +4,7 @@ import os from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 const root=fileURLToPath(new URL('../..',import.meta.url));
-const usage='AI Brain V1: doctor | demo NEW_DIR | mesh INPUT STORE NEW_DIR | agents MODEL STORE NEW_DIR | agents-v2 MODEL STORE NEW_DIR | proposals STORE NEW_JSON | memory STORE | verify';
+const usage='AI Brain V1: doctor | demo NEW_DIR | mesh INPUT STORE NEW_DIR | agents MODEL STORE NEW_DIR | agents-v2 MODEL STORE NEW_DIR | agents-v3 MODEL STORE NEW_DIR | proposals STORE NEW_JSON | memory STORE | verify';
 const run=(file,args=[],timeout=60000)=>{
  const child=spawnSync(process.execPath,[path.join(root,file),...args],{stdio:'inherit',timeout,windowsHide:true,shell:false});
  if(child.error)throw child.error;
@@ -20,6 +20,7 @@ function main(args){
  }
  if(cmd==='verify'&&!rest.length)return run('capabilities/brain/verify.mjs',[],180000);
  if(cmd==='mesh'&&rest.length===3)return run('capabilities/coordinator/cli.mjs',rest);
+ if(cmd==='agents-v3'&&rest.length===3)return run('capabilities/agents/cli.mjs',[...rest,'--adaptive'],65*60*1000);
  if(cmd==='agents-v2'&&rest.length===3)return run('capabilities/agents/cli.mjs',[...rest,'--reliable'],40*60*1000);
  if(cmd==='agents'&&rest.length===3)return run('capabilities/agents/cli.mjs',rest,40*60*1000);
  if(cmd==='proposals'&&rest.length===2)return run('capabilities/learning/cli.mjs',['propose',...rest]);

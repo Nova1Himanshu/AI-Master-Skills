@@ -98,3 +98,51 @@ test('valid shape is not enough; geometry feedback and final validation stay bou
  const wrong=await reliableTrial(async()=>({value:{boxes:[[0,0,0,1,1,1]]}}),'single',FIXTURES[1]);
  assert.equal(wrong.score,0);
 });
+
+test('adaptive contract rejects truncated beam and verifies all explicit coordinate pairs',async()=>{
+ const {contractFromPrompt,checkContract,adaptiveTrial,ADAPTIVE_FIXTURES}=await import('./adaptive.mjs');
+ for(const f of ADAPTIVE_FIXTURES)assert.deepEqual(contractFromPrompt(f.prompt),f.reference);
+ assert.throws(()=>contractFromPrompt('Make a nice chair'));
+ const tee=FIXTURES[2];
+ const invalid=[[-100,-100,-100,2,0,0],[3,2,3,5,2,4]];
+ const truncated=[[0,0,3,2,2,4],[2,0,0,3,2,3]];
+ assert.deepEqual(checkContract(truncated,tee.reference),{missing:1,extra:1,passed:false});
+ let calls=0;
+ const replay=await adaptiveTrial(async()=>({value:{boxes:[invalid,truncated,truncated][calls++]}}),tee);
+ assert.equal(replay.score,0);
+ assert.equal(replay.accepted,false);
+ assert.equal(replay.selectedCall,2);
+ assert.equal(calls,3);
+ calls=0;
+ const repaired=await adaptiveTrial(async(role,ctx)=>{
+  calls++;
+  if(calls===2)assert.ok(ctx.feedback.error.includes('positive'));
+  if(calls===3)assert.equal(ctx.feedback.contract.missing,1);
+  return {value:{boxes:[invalid,truncated,tee.reference][calls-1]}};
+ },tee);
+ assert.equal(repaired.score,100);
+ assert.equal(repaired.accepted,true);
+ assert.equal(repaired.selectedCall,3);
+});
+test('adaptive early stop, no hidden-reference selection and best candidate retention',async()=>{
+ const {adaptiveTrial}=await import('./adaptive.mjs');
+ const tee=FIXTURES[2];
+ let calls=0;
+ const first=await adaptiveTrial(async(role,ctx)=>{
+  calls++;assert.equal(ctx.reference,undefined);return {value:{boxes:tee.reference}};
+ },tee);
+ assert.equal(calls,1);
+ assert.equal(first.accepted,true);
+ assert.equal(first.score,100);
+ const wrongReference={...tee,reference:[[0,0,0,1,1,1]]};
+ const blind=await adaptiveTrial(async()=>({value:{boxes:tee.reference}}),wrongReference);
+ assert.equal(blind.accepted,true);
+ assert.equal(blind.score,0);
+ const near=[[0,0,3,2,2,4],[2,0,0,3,2,3]];
+ const worse=[[0,0,0,1,1,1],[4,4,4,5,5,5]];
+ calls=0;
+ const retained=await adaptiveTrial(async()=>({value:{boxes:[near,worse,[]][calls++]}}),tee);
+ assert.equal(retained.selectedCall,1);
+ assert.equal(retained.accepted,false);
+ assert.equal(retained.score,0);
+});
