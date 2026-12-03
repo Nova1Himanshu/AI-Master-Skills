@@ -2,7 +2,7 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../..',import.meta.url));
 const checks=[
- ['--test','tests/registry.test.mjs','tests/capability-3d.test.mjs','capabilities/experience/store.test.mjs','capabilities/coordinator/coordinator.test.mjs','capabilities/agents/agents.test.mjs','capabilities/brain/brain.test.mjs'],
+ ['--test','tests/registry.test.mjs','tests/capability-3d.test.mjs','capabilities/experience/store.test.mjs','capabilities/coordinator/coordinator.test.mjs','capabilities/agents/agents.test.mjs','capabilities/brain/brain.test.mjs','capabilities/code/code.test.mjs'],
  ['capabilities/router/cli.mjs','--self-test'],
  ['capabilities/learning/cli.mjs','--self-test']
 ];
