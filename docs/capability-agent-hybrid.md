@@ -19,7 +19,17 @@ npm run brain -- agents-v4 capability-runs/llama-test-4
 
 No Ollama server or GPU is required for this command. Use a fresh output directory. The result records all five original V3 tasks, OBJ meshes and SHA-256 values, metrics and acceptance checks. The target is 5/5 accepted and passing at zero model calls. The V3 results above are historical user-reported measurements rather than a newly paired run; the direct run has no model tokens but still uses CPU and elapsed time. This experiment does not measure AI reasoning improvement, and the public fixtures are not independent holdouts.
 
-Tests cover all five real procedural fixtures, exact offset-bench failure replay, deterministic recovery, a simulated provider outage, missing declaration, unsupported prompt, disconnected geometry and reference-blind selection. Live V4 benchmark and cross-platform CI verification are pending at submission. No automatic promotion or changes to main.
+Tests cover all five real procedural fixtures, exact offset-bench failure replay, deterministic recovery, a simulated provider outage, missing declaration, unsupported prompt, disconnected geometry and reference-blind selection. The V4 implementation commit d4cef5b872388770d18fd089be10f6916431dadf passed [agent CI](https://github.com/Nova1Himanshu/AI-Master-Skills/actions/runs/47196553246) and [general capability CI](https://github.com/Nova1Himanshu/AI-Master-Skills/actions/runs/47196553170). No automatic promotion or changes to main.
+
+## V4 local result (user-reported)
+
+The user supplied the PowerShell summary for run `llama-test-4`:
+
+```json
+{"planned":5,"completed":5,"passed":5,"accepted":5,"attempts":0,"inputTokens":0,"outputTokens":0}
+```
+
+All predefined acceptance targets were met on the five public fixtures. Compared with the historical fixed single-agent run, model calls fell from 15 to zero and recorded model tokens from 7716 to zero, with the same five passing tasks. Compared with V3 adaptive, passing tasks increased from four to five and calls fell from seven to zero. These are user-reported summary values; local raw artifacts and wall-clock timing have not been independently inspected. This supports the deterministic route for the declared explicit-coordinate contract only; it does not establish generalized AI intelligence improvement. Recommendation: retain the direct strategy for this narrow contract, preserve model-based workflows for research, and seek review before merging or enabling it as a default.
 
 ## Next research
 
