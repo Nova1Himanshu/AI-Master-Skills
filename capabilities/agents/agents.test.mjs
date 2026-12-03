@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {localProvider} from './provider.mjs';
-import {trial,compare,FIXTURES} from './experiment.mjs';
+import {trial,compare,FIXTURES,reliableTrial,BOX_SCHEMA} from './experiment.mjs';
 const box=FIXTURES[0].reference;
 const response=(patch={})=>new Response(JSON.stringify({done:true,model:'test',message:{content:JSON.stringify({boxes:box})},eval_count:10,prompt_eval_count:20,...patch}));
 test('local provider request and bounded response',async()=>{
@@ -50,4 +50,51 @@ test('invalid output and actual wrong geometry cannot pass',async()=>{
  const incomplete=await compare(async()=>{throw Error('offline');},[FIXTURES[0]]);
  assert.equal(incomplete.summary.meanGain,null);
  assert.equal(incomplete.summary.pairs,0);
+});
+
+test('schema is transmitted to local server without changing baseline default',async()=>{
+ const p=localProvider('test',async(url,opts)=>{
+  const format=JSON.parse(opts.body).format;
+  assert.deepEqual(format,BOX_SCHEMA);
+  assert.equal(format.properties.boxes.items.minItems,6);
+  assert.equal(format.properties.boxes.items.maxItems,6);
+  return response();
+ },BOX_SCHEMA);
+ await p('role',{});
+});
+test('observed failure class: invalid coordinate array can be corrected in remaining calls',async()=>{
+ const invalid={boxes:[[0,0,0],[1,2,3]]};
+ let baselineCalls=0;
+ const old=await trial(async()=>{baselineCalls++;return {value:invalid};},'single',FIXTURES[0]);
+ assert.equal(old.status,'error');
+ assert.equal(baselineCalls,1);
+ for(const mode of ['single','multi']){
+  let calls=0;
+  const candidate=await reliableTrial(async(role,ctx)=>{
+   calls++;
+   assert.equal(ctx.reference,undefined);
+   if(calls===1)return {value:invalid};
+   if(calls===2)assert.match(ctx.feedback[0],/six bounded integer/);
+   return {value:{boxes:box}};
+  },mode,FIXTURES[0]);
+  assert.equal(calls,3);
+  assert.equal(candidate.status,'complete');
+  assert.equal(candidate.score,100);
+  assert.equal(candidate.trace[0].validation.valid,false);
+ }
+});
+test('valid shape is not enough; geometry feedback and final validation stay bounded',async()=>{
+ let calls=0;
+ const disconnected={boxes:[[0,0,0,1,1,1],[3,0,0,4,1,1]]};
+ const corrected=await reliableTrial(async(role,ctx)=>{
+  calls++;
+  if(calls===2)assert.ok(ctx.feedback.includes('Expected one edge-connected component'));
+  return {value:calls===1?disconnected:{boxes:box}};
+ },'multi',FIXTURES[0]);
+ assert.equal(corrected.score,100);
+ const allInvalid=await reliableTrial(async()=>({value:{boxes:[[0,0,0,0,1,1]]}}),'multi',FIXTURES[0]);
+ assert.equal(allInvalid.status,'error');
+ assert.equal(allInvalid.trace.length,3);
+ const wrong=await reliableTrial(async()=>({value:{boxes:[[0,0,0,1,1,1]]}}),'single',FIXTURES[1]);
+ assert.equal(wrong.score,0);
 });
