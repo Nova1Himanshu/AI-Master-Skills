@@ -1,0 +1,28 @@
+name: Capability router checks
+on:
+  pull_request:
+    paths:
+      - 'capabilities/router/**'
+      - '.github/workflows/capability-router.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  policy:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - run: node capabilities/router/cli.mjs --self-test
+      - run: node capabilities/router/cli.mjs capabilities/router/example.json router-decision.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: router-decision-${{ matrix.os }}
+          path: router-decision.json
