@@ -1,0 +1,32 @@
+# Software product and trace architecture sources
+
+## Choose a source
+
+Keep event identity, provenance and trace time explicit from API ingestion to UI. Validate the event envelope, transact storage atomically, and query with stable ordering. Use Perfetto track events and Trace Processor as design and analysis references for timeline investigation. Keep data export, telemetry and live dashboards separate from capture so the base product can operate offline. Use local synthetic fixtures for restart, duplicate, missing packet and conflicting replay checks.
+
+### Reproducible local event store
+
+Run `node scripts/event-store.mjs` from this catalog entry. The [in-memory SQLite experiment](scripts/event-store.mjs) proves idempotent re-ingestion, deterministic per-stream ordering for tied clock ticks, and transaction rollback on identity conflict. It uses the SQLite library bundled with Node.js, not the upstream development commit.
+
+## Product architecture and verification roles
+
+The linked files were checked at exact Git commits. Upstream projects, native scripts, and hardware dependencies stay upstream. The table records static source review; it makes no claim that the referenced snapshots were installed or run.
+
+| Priority | Source at its commit | Upstream terms | Compatibility and use |
+| --- | --- | --- | --- |
+| P0 | [FastAPI](https://github.com/fastapi/fastapi/blob/1db4e39e2df369fa6a008c138d20e2052f93086f/docs_src/first_steps/tutorial001.py) | [MIT](https://github.com/fastapi/fastapi/blob/1db4e39e2df369fa6a008c138d20e2052f93086f/LICENSE) | ASGI backend for event ingress and bounded queries. The dev snapshot requires Python 3.11+, Starlette, and Pydantic. |
+| P0 | [Pydantic](https://github.com/pydantic/pydantic/blob/fe726a9923f361e52b389a91a506868b0bb21d33/docs/concepts/models.md) | [MIT](https://github.com/pydantic/pydantic/blob/fe726a9923f361e52b389a91a506868b0bb21d33/LICENSE) | Capture contracts with schema version, declared units, strict identifiers and explicit unknowns. Python 3.11+ and matching pydantic-core at this pin. |
+| P0 | [Perfetto](https://github.com/google/perfetto/blob/c9f5d15bc64fa3875e36abaa6fd6f443383b1d6f/docs/instrumentation/track-events.md) | [Apache-2.0](https://github.com/google/perfetto/blob/c9f5d15bc64fa3875e36abaa6fd6f443383b1d6f/LICENSE) | Track Event and timeline analysis. Retain timestamp domain, clock snapshots, tracks, event identity, and loss evidence. Trace Processor reads supported trace formats. The pinned launcher can fetch binaries, so review before running. |
+| P0 | [SQLite](https://github.com/sqlite/sqlite/blob/d95803c19c86b05661c747bf07a7d07adc0c6297/README.md) | [Public domain dedication](https://github.com/sqlite/sqlite/blob/d95803c19c86b05661c747bf07a7d07adc0c6297/LICENSE.md) | Small local event store with primary-key identity and transactions. GitHub mirrors the official SQLite Fossil history. A local in-memory smoke check uses the runtime's bundled version. |
+| P1 | [React](https://github.com/facebook/react/blob/d27a4db0e22abd379013cf89a465d7d89678b8cb/packages/react/package.json) | [MIT](https://github.com/facebook/react/blob/d27a4db0e22abd379013cf89a465d7d89678b8cb/LICENSE) | Trace investigation UI. Pair React with a matching renderer and pinned JavaScript build tooling. Keep chart sampling and query policies outside components. |
+| P1 | [Apache ECharts](https://github.com/apache/echarts/blob/34f4d927eafe251f26f63afd3aeefa30f2feba30/package.json) | [Apache-2.0 with NOTICE](https://github.com/apache/echarts/blob/34f4d927eafe251f26f63afd3aeefa30f2feba30/LICENSE) | Interactive timeline, zoom and large-series views, with a browser/JavaScript build and ZRender. Preserve the original capture and explain lossy rendering. |
+| P1 | [Plotly](https://github.com/plotly/plotly.py/blob/2b5fddb50775aa0140ccf641964fb2903b4b078b/pyproject.toml) | [MIT](https://github.com/plotly/plotly.py/blob/2b5fddb50775aa0140ccf641964fb2903b4b078b/LICENSE.txt) | Scientific waveform and feature inspection. Python 3.10+ at this pin. Optional visualization extras and export backends have separate requirements. |
+| P1 | [DuckDB](https://github.com/duckdb/duckdb/blob/6121a3134fe79d689e8a9f869fc0e5ba540bb0e7/README.md) | [MIT](https://github.com/duckdb/duckdb/blob/6121a3134fe79d689e8a9f869fc0e5ba540bb0e7/LICENSE) | Read-only failure analytics over local extracts. Pick a pinned CLI/library and treat extension installation or network reads as separate authorization. |
+| P1 | [OpenTelemetry](https://github.com/open-telemetry/opentelemetry-specification/blob/4b225f0f443d2800276f3907e54a7bce9b3c59a9/specification/trace/api.md) | [Apache-2.0 repository terms](https://github.com/open-telemetry/opentelemetry-specification/blob/4b225f0f443d2800276f3907e54a7bce9b3c59a9/LICENSE) | Trace concepts and API contracts. Actual runtime requires an appropriate SDK and any intended collector/exporter. Bound attribute cardinality and keep sensitive capture payloads out of telemetry. |
+| P1 | [Playwright](https://github.com/microsoft/playwright/blob/031ea3ec9c405e52849267055b08b612bc456483/docs/src/browser-contexts.md) | [Apache-2.0](https://github.com/microsoft/playwright/blob/031ea3ec9c405e52849267055b08b612bc456483/LICENSE) | Browser isolation and trace UI regressions. Requires a compatible package/runtime and browser binaries. Use a local fixture server and mock uncontrolled endpoints. |
+| P2 | [Apache Arrow](https://github.com/apache/arrow/blob/b46313940c4160f5c088cbcd2ae4518ab6ce9ab5/docs/source/format/Columnar.rst) | [Apache-2.0 with NOTICE](https://github.com/apache/arrow/blob/b46313940c4160f5c088cbcd2ae4518ab6ce9ab5/LICENSE.txt) | Portable columnar batches. Specify schema evolution, units, nullability and timestamp timezone. Choose bindings and separate package dependencies per platform. |
+| P2 | [OWASP ASVS](https://github.com/OWASP/ASVS/blob/621f8e2cce5c2eabaf626d4f3608585938fa1831/5.0/docs_en/OWASP_Application_Security_Verification_Standard_5.0.0_en.json) | [CC-BY-SA-4.0](https://github.com/OWASP/ASVS/blob/621f8e2cce5c2eabaf626d4f3608585938fa1831/LICENSE.md) | Use version 5.0.0 requirement identifiers to trace defensive application verification. Requires no runtime for reading. Preserve applicable attribution and share-alike conditions if redistributing. |
+
+## Verification boundary
+
+Python and JavaScript or platform-appropriate native builds according to selected pinned projects. The local SQLite fixture was tested offline. Referenced apps, tools, browser binaries and network services were not executed.
