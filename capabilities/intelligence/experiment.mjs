@@ -17,6 +17,15 @@ const arms = ['baseline', 'candidate'];
 const request = {task: 'engineering.advisory', budgetMicroUsd: 0, allowNetwork: false, allowExperimental: true};
 const environment = {ramGiB: 0, vramGiB: 0, readyAdapters: ['native-advisory-plan']};
 
+async function readTrialFile(filename) {
+  try {
+    return await readFile(filename, 'utf8');
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    return null;
+  }
+}
+
 async function skillContext(skills) {
   return Promise.all(skills.map(async skill => {
     const entry = skill.entryPoints.find(path => path === 'skills/' + skill.name + '/SKILL.md');
@@ -71,14 +80,19 @@ async function summarize(out) {
       const prefix = join(out, item.id + '.' + arm);
       const prompt = await readFile(prefix + '.prompt.txt', 'utf8');
       if (sha(prompt) !== saved.promptSha256[arm]) throw Error('Prompt hash mismatch');
-      const answer = await readFile(prefix + '.response.txt', 'utf8');
-      const metadata = await readJson(prefix + '.metadata.json');
+      const capturedAnswer = await readTrialFile(prefix + '.response.txt');
+      const capturedMetadata = await readTrialFile(prefix + '.metadata.json');
+      const answer = capturedAnswer ?? '';
+      const metadata = capturedMetadata === null ? null : JSON.parse(capturedMetadata);
       const scored = scoreResponse(plan, item.id, answer, metadata);
       observation[arm] = {
         ...scored, ...metadata, promptBytes: Buffer.byteLength(prompt), responseBytes: Buffer.byteLength(answer),
         providerTokens: null, directExternalApiCalls: 0,
         regressionChecksFailed: scored.checks.filter(check => check.kind === 'standard' && !check.pass).length,
-        responseSha256: sha(answer)
+        responseSha256: capturedAnswer === null ? null : sha(answer),
+        ...(capturedAnswer === null || capturedMetadata === null ? {
+          missingFiles: [capturedAnswer === null ? 'response' : '', capturedMetadata === null ? 'metadata' : ''].filter(Boolean)
+        } : {})
       };
       row[arm] = {revision: policies[arm], rubricSha256, environmentSha256, inputSha256,
         evidenceSha256: sha(json({arm, promptSha256: saved.promptSha256[arm], answer, metadata})),
