@@ -18,3 +18,21 @@ npm run brain -- code-replay capability-runs/code-llama-1 capability-runs/code-r
 From the supplied trace, seven repairs appear logically correct after these limited changes (baseline 3, skill 2, transfer 2). This is a prediction, not a verified local replay result. Long replies shown in PowerShell need not be transcribed; the command reads the original stored values. The original strict result remains the record of protocol compliance. Do not interpret replay improvements as improved model capability. A prospective test of a revised protocol would be a separate experiment.
 
 Previous CAP-CODE-001 implementation CI completed successfully: https://github.com/Nova1Himanshu/AI-Master-Skills/actions/runs/47197916004. New replay CI and the actual local replay are pending at submission. No automatic promotion or memory writes.
+
+## Local replay result (user-reported)
+
+Run `code-replay-1`: zero new model calls. Predicted seven recovered repairs confirmed by the user-provided summary.
+
+| Arm | Completed / 6 | Passed / 6 | Mean test score | Historical input tokens | Historical output tokens | Development passes / 2 | Public retest passes / 4 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Baseline | 5 | 3 | 69.78760393046107 | 1126 | 136 | 1 | 2 |
+| Skill | 4 | 2 | 53.12093726379441 | 1510 | 291 | 1 | 1 |
+| Transfer | 3 | 2 | 42.819349962207106 | 1822 | 306 | 0 | 2 |
+
+The format-only replay recovered 12 completed evaluations, of which seven passed all tests. Six remained invalid or otherwise incomplete. The baseline leads on aggregate passes and mean score with lower historical token consumption. This is evidence against enabling the tested guidance by default for this model and workload, not evidence that all skills or experience retrieval are harmful. The replay is post-hoc; the six tasks are synthetic public fixtures. Raw local result and hashes were not independently inspected. Do not promote or write automatic lessons.
+
+Implementation CI for commit d572505f3ea11b7fc8b85a2c014d3689b3ed0c7c completed successfully: https://github.com/Nova1Himanshu/AI-Master-Skills/actions/runs/47305294854.
+
+## Proposed next experiment
+
+Predeclare format normalization for all arms; compare concise no-guidance control with narrowly task-relevant guidance on new, independently authored cases. Separately test bounded repair using only public-example feedback against an equally budgeted self-review control; never expose evaluation tests during repair. Count fully passing tasks, invalid outputs, attempts and all recorded tokens. Maintain the original baseline and avoid claiming generalized improvement from this pilot.
