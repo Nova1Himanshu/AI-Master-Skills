@@ -1,0 +1,101 @@
+{
+  "id": "catalog-aliases",
+  "checks": [
+    {
+      "id": "reject-conflicting-new-key",
+      "kind": "core",
+      "input": {
+        "entries": [
+          {
+            "id": "i",
+            "collection": "N",
+            "label": "Field Kit"
+          }
+        ],
+        "edits": [
+          {
+            "id": "j",
+            "collection": "N",
+            "label": " Field   kit "
+          }
+        ]
+      },
+      "expected": {
+        "entries": [
+          {
+            "id": "i",
+            "collection": "N",
+            "label": "Field Kit"
+          }
+        ],
+        "results": [
+          "conflict"
+        ]
+      }
+    },
+    {
+      "id": "scan-mixed-width-and-label-characters",
+      "kind": "core",
+      "input": {
+        "entries": [],
+        "edits": [
+          {
+            "id": "i",
+            "collection": "c",
+            "label": " ２Ｂ "
+          },
+          {
+            "id": "j",
+            "collection": "c",
+            "label": "***"
+          }
+        ]
+      },
+      "expected": {
+        "entries": [
+          {
+            "id": "i",
+            "collection": "c",
+            "label": "2B"
+          }
+        ],
+        "results": [
+          "applied",
+          "invalid"
+        ]
+      }
+    },
+    {
+      "id": "keep-case-for-same-id",
+      "kind": "regression",
+      "input": {
+        "entries": [
+          {
+            "id": "i",
+            "collection": "N",
+            "label": "Field Kit"
+          }
+        ],
+        "edits": [
+          {
+            "id": "i",
+            "collection": "N",
+            "label": " FIELD KIT "
+          }
+        ]
+      },
+      "expected": {
+        "entries": [
+          {
+            "id": "i",
+            "collection": "N",
+            "label": "FIELD KIT"
+          }
+        ],
+        "results": [
+          "applied"
+        ]
+      }
+    }
+  ]
+}

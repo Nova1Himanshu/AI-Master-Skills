@@ -1,0 +1,6 @@
+{
+  "id": "telemetry-handoff",
+  "domain": "lab-sensor-sync",
+  "concern": "stale-state",
+  "prompt": "Reconcile a sensor cache from a virtual-time ingestion trace. Input {epoch,revision,readings,events}. Epochs and revisions are nonnegative safe integers; readings are [sensor,value] pairs, with case-sensitive arbitrary string sensor IDs and integer values. Events are snapshots {type:'snapshot',epoch,revision,readings}, or patches {type:'patch',epoch,revision,remove,put} where remove lists sensor IDs and put lists readings. Starting and snapshot readings, and each put, use last occurrence of each sensor. Ignore snapshots from an older epoch and same-epoch snapshots at or below the applied revision. An accepted snapshot is authoritative: replace the entire reading map. A newer epoch clears all pending patches and can reset revision downward; a newer same-epoch snapshot drops pending revisions at or below it. Ignore patches from any epoch other than the current epoch, and revisions at or below the applied revision. Buffer the first patch for each future revision. After an accepted patch or snapshot, drain contiguous buffered revisions; for each patch apply removals first then puts. Return {epoch,revision,readings,gap}, with readings sorted by JS default order of sensor IDs and gap true exactly when any patch remains buffered. Do not mutate input."
+}

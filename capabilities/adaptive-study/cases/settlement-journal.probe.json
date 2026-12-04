@@ -1,0 +1,203 @@
+{
+  "id": "settlement-journal",
+  "checks": [
+    {
+      "id": "available-does-not-include-holds",
+      "kind": "regression",
+      "input": {
+        "accounts": [
+          {
+            "id": "cash",
+            "cents": 30
+          },
+          {
+            "id": "reserve",
+            "cents": 10
+          },
+          {
+            "id": "fee",
+            "cents": 0
+          }
+        ],
+        "events": [
+          {
+            "type": "stage",
+            "id": "x",
+            "from": "cash",
+            "to": "reserve",
+            "cents": 20
+          },
+          {
+            "type": "reserve",
+            "id": "x"
+          },
+          {
+            "type": "stage",
+            "id": "y",
+            "from": "cash",
+            "to": "fee",
+            "cents": 15
+          },
+          {
+            "type": "reserve",
+            "id": "y"
+          }
+        ]
+      },
+      "expected": {
+        "accounts": [
+          {
+            "id": "cash",
+            "cents": 30
+          },
+          {
+            "id": "reserve",
+            "cents": 10
+          },
+          {
+            "id": "fee",
+            "cents": 0
+          }
+        ],
+        "operations": [
+          {
+            "id": "x",
+            "status": "held"
+          },
+          {
+            "id": "y",
+            "status": "rejected"
+          }
+        ],
+        "cleanupFaults": []
+      }
+    },
+    {
+      "id": "commit-independent-of-cleanup",
+      "kind": "regression",
+      "input": {
+        "accounts": [
+          {
+            "id": "cash",
+            "cents": 7
+          },
+          {
+            "id": "reserve",
+            "cents": 2
+          },
+          {
+            "id": "fee",
+            "cents": 0
+          }
+        ],
+        "events": [
+          {
+            "type": "stage",
+            "id": "x",
+            "from": "cash",
+            "to": "reserve",
+            "cents": 2
+          },
+          {
+            "type": "reserve",
+            "id": "x"
+          },
+          {
+            "type": "commit",
+            "id": "x"
+          },
+          {
+            "type": "cleanup",
+            "id": "x",
+            "ok": false
+          }
+        ]
+      },
+      "expected": {
+        "accounts": [
+          {
+            "id": "cash",
+            "cents": 5
+          },
+          {
+            "id": "reserve",
+            "cents": 4
+          },
+          {
+            "id": "fee",
+            "cents": 0
+          }
+        ],
+        "operations": [
+          {
+            "id": "x",
+            "status": "committed"
+          }
+        ],
+        "cleanupFaults": [
+          "x"
+        ]
+      }
+    },
+    {
+      "id": "basic-transfer",
+      "kind": "core",
+      "input": {
+        "accounts": [
+          {
+            "id": "cash",
+            "cents": 12
+          },
+          {
+            "id": "reserve",
+            "cents": 2
+          },
+          {
+            "id": "fee",
+            "cents": 0
+          }
+        ],
+        "events": [
+          {
+            "type": "stage",
+            "id": "x",
+            "from": "cash",
+            "to": "reserve",
+            "cents": 3
+          },
+          {
+            "type": "reserve",
+            "id": "x"
+          },
+          {
+            "type": "commit",
+            "id": "x"
+          }
+        ]
+      },
+      "expected": {
+        "accounts": [
+          {
+            "id": "cash",
+            "cents": 9
+          },
+          {
+            "id": "reserve",
+            "cents": 5
+          },
+          {
+            "id": "fee",
+            "cents": 0
+          }
+        ],
+        "operations": [
+          {
+            "id": "x",
+            "status": "committed"
+          }
+        ],
+        "cleanupFaults": []
+      }
+    }
+  ]
+}
