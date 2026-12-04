@@ -1,0 +1,507 @@
+{
+  "id": "holdout-archive",
+  "budget": {"maxSourceBytes":8192,"timeoutMs":60,"maxToolCalls":0,"maxElapsedMs":180000},
+  "checks": [
+    {
+      "id": "basic-import",
+      "kind": "core",
+      "input": {
+        "records": [
+          {
+            "id": "a",
+            "label": "Drum"
+          }
+        ],
+        "edits": [
+          {
+            "id": "b",
+            "label": "  -Lead   APP  "
+          }
+        ]
+      },
+      "expected": {
+        "records": [
+          {
+            "id": "a",
+            "label": "Drum"
+          },
+          {
+            "id": "b",
+            "label": "-Lead APP"
+          }
+        ],
+        "results": [
+          "accepted"
+        ]
+      }
+    },
+    {
+      "id": "case-insensitive-original-spelling",
+      "kind": "core",
+      "input": {
+        "records": [
+          {
+            "id": "a",
+            "label": "Bass"
+          }
+        ],
+        "edits": [
+          {
+            "id": "b",
+            "label": "bass"
+          },
+          {
+            "id": "a",
+            "label": " bAsS "
+          }
+        ]
+      },
+      "expected": {
+        "records": [
+          {
+            "id": "a",
+            "label": "bAsS"
+          }
+        ],
+        "results": [
+          "duplicate",
+          "accepted"
+        ]
+      }
+    },
+    {
+      "id": "rename-releases-key",
+      "kind": "regression",
+      "input": {
+        "records": [
+          {
+            "id": "a",
+            "label": "Bass"
+          },
+          {
+            "id": "b",
+            "label": "Lead"
+          }
+        ],
+        "edits": [
+          {
+            "id": "a",
+            "label": "lead"
+          },
+          {
+            "id": "c",
+            "label": "bAsS"
+          },
+          {
+            "id": "a",
+            "label": "  Kick"
+          },
+          {
+            "id": "c",
+            "label": "Bass"
+          },
+          {
+            "id": "d",
+            "label": "kick"
+          }
+        ]
+      },
+      "expected": {
+        "records": [
+          {
+            "id": "a",
+            "label": "Kick"
+          },
+          {
+            "id": "b",
+            "label": "Lead"
+          },
+          {
+            "id": "c",
+            "label": "Bass"
+          }
+        ],
+        "results": [
+          "duplicate",
+          "duplicate",
+          "accepted",
+          "accepted",
+          "duplicate"
+        ]
+      }
+    },
+    {
+      "id": "validate-before-trim",
+      "kind": "regression",
+      "input": {
+        "records": [],
+        "edits": [
+          {
+            "id": "a",
+            "label": "\tBass"
+          },
+          {
+            "id": "b",
+            "label": "Lead "
+          },
+          {
+            "id": "c",
+            "label": " Kick\n"
+          },
+          {
+            "id": "d",
+            "label": "Snare"
+          }
+        ]
+      },
+      "expected": {
+        "records": [
+          {
+            "id": "d",
+            "label": "Snare"
+          }
+        ],
+        "results": [
+          "invalid",
+          "invalid",
+          "invalid",
+          "accepted"
+        ]
+      }
+    },
+    {
+      "id": "nfkc-and-duplicate",
+      "kind": "core",
+      "input": {
+        "records": [
+          {
+            "id": "a",
+            "label": "Bass 1"
+          }
+        ],
+        "edits": [
+          {
+            "id": "b",
+            "label": "Ｂａｓｓ ①"
+          },
+          {
+            "id": "c",
+            "label": "＿ＬＥＡＤ"
+          },
+          {
+            "id": "d",
+            "label": "--"
+          }
+        ]
+      },
+      "expected": {
+        "records": [
+          {
+            "id": "a",
+            "label": "Bass 1"
+          },
+          {
+            "id": "c",
+            "label": "_LEAD"
+          }
+        ],
+        "results": [
+          "duplicate",
+          "accepted",
+          "invalid"
+        ]
+      }
+    },
+    {
+      "id": "length-after-collapse",
+      "kind": "regression",
+      "input": {
+        "records": [],
+        "edits": [
+          {
+            "id": "a",
+            "label": "a                    b"
+          },
+          {
+            "id": "b",
+            "label": "abcdefghijklmnopqrst"
+          },
+          {
+            "id": "c",
+            "label": "abcdefghijklmnopqrstu"
+          },
+          {
+            "id": "d",
+            "label": " _ "
+          }
+        ]
+      },
+      "expected": {
+        "records": [
+          {
+            "id": "a",
+            "label": "a b"
+          },
+          {
+            "id": "b",
+            "label": "abcdefghijklmnopqrst"
+          }
+        ],
+        "results": [
+          "accepted",
+          "accepted",
+          "invalid",
+          "invalid"
+        ]
+      }
+    },
+    {
+      "id": "rejected-rename-remains",
+      "kind": "regression",
+      "input": {
+        "records": [
+          {
+            "id": "first",
+            "label": "Bass"
+          },
+          {
+            "id": "last",
+            "label": "Lead"
+          }
+        ],
+        "edits": [
+          {
+            "id": "first",
+            "label": "b"
+          },
+          {
+            "id": "last",
+            "label": "bass"
+          },
+          {
+            "id": "first",
+            "label": "A/B"
+          },
+          {
+            "id": "new",
+            "label": "lead"
+          }
+        ]
+      },
+      "expected": {
+        "records": [
+          {
+            "id": "first",
+            "label": "Bass"
+          },
+          {
+            "id": "last",
+            "label": "Lead"
+          }
+        ],
+        "results": [
+          "invalid",
+          "duplicate",
+          "invalid",
+          "duplicate"
+        ]
+      }
+    },
+    {
+      "id": "ids-are-not-object-members",
+      "kind": "generalization",
+      "input": {
+        "records": [
+          {
+            "id": "__proto__",
+            "label": "Kick"
+          },
+          {
+            "id": "",
+            "label": "Bass"
+          }
+        ],
+        "edits": [
+          {
+            "id": "constructor",
+            "label": "Lead"
+          },
+          {
+            "id": "__proto__",
+            "label": "lead"
+          },
+          {
+            "id": "",
+            "label": "Kick"
+          },
+          {
+            "id": "__proto__",
+            "label": "ＢＡＳＳ"
+          },
+          {
+            "id": "",
+            "label": "DrUm"
+          }
+        ]
+      },
+      "expected": {
+        "records": [
+          {
+            "id": "__proto__",
+            "label": "Kick"
+          },
+          {
+            "id": "",
+            "label": "DrUm"
+          },
+          {
+            "id": "constructor",
+            "label": "Lead"
+          }
+        ],
+        "results": [
+          "accepted",
+          "duplicate",
+          "duplicate",
+          "duplicate",
+          "accepted"
+        ]
+      }
+    },
+    {
+      "id": "ascii-length-after-nfkc",
+      "kind": "generalization",
+      "input": {
+        "records": [],
+        "edits": [
+          {
+            "id": "u",
+            "label": "A"
+          },
+          {
+            "id": "v",
+            "label": "⑩"
+          },
+          {
+            "id": "w",
+            "label": "¼x"
+          },
+          {
+            "id": "x",
+            "label": "Ｎａｍｅ 1"
+          },
+          {
+            "id": "y",
+            "label": "éx"
+          }
+        ]
+      },
+      "expected": {
+        "records": [
+          {
+            "id": "v",
+            "label": "10"
+          }
+        ],
+        "results": [
+          "invalid",
+          "accepted",
+          "invalid",
+          "invalid",
+          "invalid"
+        ]
+      }
+    },
+    {
+      "id": "cascading-rename-and-order",
+      "kind": "generalization",
+      "input": {
+        "records": [
+          {
+            "id": "a",
+            "label": "Alpha"
+          },
+          {
+            "id": "b",
+            "label": "Beta"
+          },
+          {
+            "id": "c",
+            "label": "Gamma"
+          }
+        ],
+        "edits": [
+          {
+            "id": "b",
+            "label": "Delta"
+          },
+          {
+            "id": "c",
+            "label": "BETA"
+          },
+          {
+            "id": "d",
+            "label": "Gamma"
+          },
+          {
+            "id": "a",
+            "label": "DeLTa"
+          },
+          {
+            "id": "b",
+            "label": "ALPhA"
+          },
+          {
+            "id": "b",
+            "label": " new   key "
+          },
+          {
+            "id": "a",
+            "label": "delta"
+          }
+        ]
+      },
+      "expected": {
+        "records": [
+          {
+            "id": "a",
+            "label": "delta"
+          },
+          {
+            "id": "b",
+            "label": "new key"
+          },
+          {
+            "id": "c",
+            "label": "BETA"
+          },
+          {
+            "id": "d",
+            "label": "Gamma"
+          }
+        ],
+        "results": [
+          "accepted",
+          "accepted",
+          "accepted",
+          "duplicate",
+          "duplicate",
+          "accepted",
+          "accepted"
+        ]
+      }
+    },
+    {
+      "id": "empty-batches",
+      "kind": "core",
+      "input": {
+        "records": [],
+        "edits": []
+      },
+      "expected": {
+        "records": [],
+        "results": []
+      }
+    }
+  ]
+}

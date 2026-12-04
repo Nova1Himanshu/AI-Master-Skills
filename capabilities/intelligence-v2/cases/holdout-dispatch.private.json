@@ -1,0 +1,509 @@
+{
+  "id": "holdout-dispatch",
+  "budget": {"maxSourceBytes":8192,"timeoutMs":60,"maxToolCalls":0,"maxElapsedMs":180000},
+  "checks": [
+    {
+      "id": "contiguous",
+      "kind": "core",
+      "input": {
+        "rev": 1,
+        "lanes": [
+          "b",
+          "a",
+          "b"
+        ],
+        "selected": "a",
+        "events": [
+          {
+            "type": "delta",
+            "rev": 2,
+            "add": [
+              "c",
+              "c"
+            ],
+            "remove": [
+              "b"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "rev": 2,
+        "lanes": [
+          "a",
+          "c"
+        ],
+        "selected": "a",
+        "stale": false
+      }
+    },
+    {
+      "id": "buffer-gap",
+      "kind": "regression",
+      "input": {
+        "rev": 5,
+        "lanes": [
+          "a"
+        ],
+        "selected": "a",
+        "events": [
+          {
+            "type": "delta",
+            "rev": 7,
+            "add": [
+              "z"
+            ],
+            "remove": [
+              "a"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "rev": 5,
+        "lanes": [
+          "a"
+        ],
+        "selected": "a",
+        "stale": true
+      }
+    },
+    {
+      "id": "reverse-arrival",
+      "kind": "core",
+      "input": {
+        "rev": 0,
+        "lanes": [
+          "a",
+          "z"
+        ],
+        "selected": "a",
+        "events": [
+          {
+            "type": "delta",
+            "rev": 3,
+            "add": [
+              "d"
+            ],
+            "remove": [
+              "c"
+            ]
+          },
+          {
+            "type": "delta",
+            "rev": 2,
+            "add": [
+              "c"
+            ],
+            "remove": []
+          },
+          {
+            "type": "delta",
+            "rev": 1,
+            "add": [
+              "b"
+            ],
+            "remove": [
+              "a"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "rev": 3,
+        "lanes": [
+          "b",
+          "d",
+          "z"
+        ],
+        "selected": null,
+        "stale": false
+      }
+    },
+    {
+      "id": "snapshot-supersedes-and-drains",
+      "kind": "regression",
+      "input": {
+        "rev": 7,
+        "lanes": [
+          "a",
+          "b"
+        ],
+        "selected": "a",
+        "events": [
+          {
+            "type": "delta",
+            "rev": 9,
+            "add": [
+              "bad"
+            ],
+            "remove": []
+          },
+          {
+            "type": "delta",
+            "rev": 11,
+            "add": [
+              "k"
+            ],
+            "remove": [
+              "s"
+            ]
+          },
+          {
+            "type": "delta",
+            "rev": 12,
+            "add": [
+              "q"
+            ],
+            "remove": []
+          },
+          {
+            "type": "snapshot",
+            "rev": 10,
+            "lanes": [
+              "s",
+              "z"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "rev": 12,
+        "lanes": [
+          "k",
+          "q",
+          "z"
+        ],
+        "selected": null,
+        "stale": false
+      }
+    },
+    {
+      "id": "duplicate-future-first-wins",
+      "kind": "regression",
+      "input": {
+        "rev": 2,
+        "lanes": [
+          "A",
+          "r"
+        ],
+        "selected": "r",
+        "events": [
+          {
+            "type": "delta",
+            "rev": 4,
+            "add": [
+              "x"
+            ],
+            "remove": [
+              "A"
+            ]
+          },
+          {
+            "type": "delta",
+            "rev": 4,
+            "add": [
+              "wrong"
+            ],
+            "remove": [
+              "r"
+            ]
+          },
+          {
+            "type": "delta",
+            "rev": 3,
+            "add": [],
+            "remove": []
+          }
+        ]
+      },
+      "expected": {
+        "rev": 4,
+        "lanes": [
+          "r",
+          "x"
+        ],
+        "selected": "r",
+        "stale": false
+      }
+    },
+    {
+      "id": "pick-and-selection",
+      "kind": "core",
+      "input": {
+        "rev": 4,
+        "lanes": [
+          "a",
+          "b"
+        ],
+        "selected": "a",
+        "events": [
+          {
+            "type": "pick",
+            "lane": "invalid"
+          },
+          {
+            "type": "pick",
+            "lane": "b"
+          },
+          {
+            "type": "delta",
+            "rev": 5,
+            "add": [
+              "a"
+            ],
+            "remove": [
+              "b"
+            ]
+          },
+          {
+            "type": "delta",
+            "rev": 6,
+            "add": [
+              "b"
+            ],
+            "remove": []
+          },
+          {
+            "type": "pick",
+            "lane": "b"
+          }
+        ]
+      },
+      "expected": {
+        "rev": 6,
+        "lanes": [
+          "a",
+          "b"
+        ],
+        "selected": "b",
+        "stale": false
+      }
+    },
+    {
+      "id": "selection-never-restored",
+      "kind": "regression",
+      "input": {
+        "rev": 1,
+        "lanes": [
+          "a"
+        ],
+        "selected": "a",
+        "events": [
+          {
+            "type": "delta",
+            "rev": 3,
+            "add": [
+              "a"
+            ],
+            "remove": []
+          },
+          {
+            "type": "delta",
+            "rev": 2,
+            "add": [],
+            "remove": [
+              "a"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "rev": 3,
+        "lanes": [
+          "a"
+        ],
+        "selected": null,
+        "stale": false
+      }
+    },
+    {
+      "id": "snapshots-at-current-ignored",
+      "kind": "regression",
+      "input": {
+        "rev": 3,
+        "lanes": [
+          "a"
+        ],
+        "selected": "a",
+        "events": [
+          {
+            "type": "snapshot",
+            "rev": 3,
+            "lanes": []
+          },
+          {
+            "type": "delta",
+            "rev": 2,
+            "add": [
+              "older"
+            ],
+            "remove": []
+          },
+          {
+            "type": "delta",
+            "rev": 4,
+            "add": [
+              "b"
+            ],
+            "remove": []
+          }
+        ]
+      },
+      "expected": {
+        "rev": 4,
+        "lanes": [
+          "a",
+          "b"
+        ],
+        "selected": "a",
+        "stale": false
+      }
+    },
+    {
+      "id": "remove-before-add-special-keys",
+      "kind": "generalization",
+      "input": {
+        "rev": 0,
+        "lanes": [
+          "__proto__",
+          "a"
+        ],
+        "selected": "__proto__",
+        "events": [
+          {
+            "type": "delta",
+            "rev": 1,
+            "add": [
+              "__proto__",
+              "constructor"
+            ],
+            "remove": [
+              "__proto__",
+              "a"
+            ]
+          },
+          {
+            "type": "pick",
+            "lane": null
+          },
+          {
+            "type": "pick",
+            "lane": "constructor"
+          }
+        ]
+      },
+      "expected": {
+        "rev": 1,
+        "lanes": [
+          "__proto__",
+          "constructor"
+        ],
+        "selected": "constructor",
+        "stale": false
+      }
+    },
+    {
+      "id": "surviving-gap-across-snapshots",
+      "kind": "generalization",
+      "input": {
+        "rev": 20,
+        "lanes": [
+          "X"
+        ],
+        "selected": "X",
+        "events": [
+          {
+            "type": "delta",
+            "rev": 28,
+            "add": [
+              "z"
+            ],
+            "remove": []
+          },
+          {
+            "type": "delta",
+            "rev": 24,
+            "add": [
+              "b"
+            ],
+            "remove": []
+          },
+          {
+            "type": "snapshot",
+            "rev": 23,
+            "lanes": [
+              "A",
+              "X"
+            ]
+          },
+          {
+            "type": "snapshot",
+            "rev": 22,
+            "lanes": [
+              "wrong"
+            ]
+          },
+          {
+            "type": "delta",
+            "rev": 27,
+            "add": [
+              "y"
+            ],
+            "remove": []
+          }
+        ]
+      },
+      "expected": {
+        "rev": 24,
+        "lanes": [
+          "A",
+          "X",
+          "b"
+        ],
+        "selected": "X",
+        "stale": true
+      }
+    },
+    {
+      "id": "large-revisions",
+      "kind": "generalization",
+      "input": {
+        "rev": 9007199254740989,
+        "lanes": [
+          "7"
+        ],
+        "selected": "7",
+        "events": [
+          {
+            "type": "delta",
+            "rev": 9007199254740991,
+            "add": [
+              "10"
+            ],
+            "remove": []
+          },
+          {
+            "type": "delta",
+            "rev": 9007199254740990,
+            "add": [
+              "2"
+            ],
+            "remove": [
+              "7"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "rev": 9007199254740991,
+        "lanes": [
+          "10",
+          "2"
+        ],
+        "selected": null,
+        "stale": false
+      }
+    }
+  ]
+}

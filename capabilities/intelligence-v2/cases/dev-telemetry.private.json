@@ -1,0 +1,194 @@
+{
+  "id": "dev-telemetry",
+  "checks": [
+    {
+      "id": "normal-order",
+      "kind": "core",
+      "input": {
+        "cursor": 4,
+        "events": [
+          {
+            "seq": 5,
+            "value": "a"
+          },
+          {
+            "seq": 6,
+            "value": "b"
+          }
+        ]
+      },
+      "expected": {
+        "cursor": 6,
+        "values": [
+          "a",
+          "b"
+        ],
+        "pending": []
+      }
+    },
+    {
+      "id": "out-of-order",
+      "kind": "core",
+      "input": {
+        "cursor": 0,
+        "events": [
+          {
+            "seq": 3,
+            "value": "c"
+          },
+          {
+            "seq": 1,
+            "value": "a"
+          },
+          {
+            "seq": 2,
+            "value": "b"
+          }
+        ]
+      },
+      "expected": {
+        "cursor": 3,
+        "values": [
+          "a",
+          "b",
+          "c"
+        ],
+        "pending": []
+      }
+    },
+    {
+      "id": "distinct-duplicates",
+      "kind": "regression",
+      "input": {
+        "cursor": 2,
+        "events": [
+          {
+            "seq": 4,
+            "value": "first"
+          },
+          {
+            "seq": 3,
+            "value": "a"
+          },
+          {
+            "seq": 4,
+            "value": "later"
+          }
+        ]
+      },
+      "expected": {
+        "cursor": 4,
+        "values": [
+          "a",
+          "first"
+        ],
+        "pending": []
+      }
+    },
+    {
+      "id": "gap-preserved",
+      "kind": "regression",
+      "input": {
+        "cursor": 4,
+        "events": [
+          {
+            "seq": 7,
+            "value": "c"
+          },
+          {
+            "seq": 5,
+            "value": "a"
+          },
+          {
+            "seq": 8,
+            "value": "d"
+          },
+          {
+            "seq": 7,
+            "value": "later"
+          }
+        ]
+      },
+      "expected": {
+        "cursor": 5,
+        "values": [
+          "a"
+        ],
+        "pending": [
+          {
+            "seq": 7,
+            "value": "c"
+          },
+          {
+            "seq": 8,
+            "value": "d"
+          }
+        ]
+      }
+    },
+    {
+      "id": "old-events",
+      "kind": "regression",
+      "input": {
+        "cursor": 8,
+        "events": [
+          {
+            "seq": 7,
+            "value": "old"
+          },
+          {
+            "seq": 8,
+            "value": "old"
+          },
+          {
+            "seq": 10,
+            "value": "future"
+          }
+        ]
+      },
+      "expected": {
+        "cursor": 8,
+        "values": [],
+        "pending": [
+          {
+            "seq": 10,
+            "value": "future"
+          }
+        ]
+      }
+    },
+    {
+      "id": "checkpoint-alone",
+      "kind": "generalization",
+      "input": {
+        "cursor": 1500,
+        "events": []
+      },
+      "expected": {
+        "cursor": 1500,
+        "values": [],
+        "pending": []
+      }
+    },
+    {
+      "id": "large-cursor",
+      "kind": "generalization",
+      "input": {
+        "cursor": 9007199254740990,
+        "events": [
+          {
+            "seq": 9007199254740991,
+            "value": "terminal"
+          }
+        ]
+      },
+      "expected": {
+        "cursor": 9007199254740991,
+        "values": [
+          "terminal"
+        ],
+        "pending": []
+      }
+    }
+  ]
+}

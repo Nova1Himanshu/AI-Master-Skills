@@ -1,0 +1,6 @@
+{
+  "id": "holdout-archive",
+  "domain": "media-archive-import",
+  "concern": "normalization",
+  "prompt": "Import archive label edits in input {records,edits}. Both lists contain {id,label} strings. Existing ids and duplicate keys are unique and existing labels are normalized. Process edits in order. Reject raw label if any JS /\\s/u character other than ASCII space occurs. Otherwise NFKC-normalize, trim leading/trailing ASCII spaces and collapse internal ASCII space runs to one. Result must be 2–20 characters from ASCII letters, digits, hyphen, underscore and space, with at least one letter or digit. Preserve normalized display case, and use lowercase normalized label as the duplicate key. If key belongs to a different id, reject. An accepted update replaces its same-id row in place, frees its old key, and may be case-only. An accepted new id appends a row. Rejected edits leave records untouched. IDs are unrestricted case-sensitive strings, including empty and object-property names. Return {records,results}, where results is one string per edit: 'invalid', 'duplicate', or 'accepted'. Do not mutate input."
+}

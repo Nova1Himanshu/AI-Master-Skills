@@ -1,0 +1,6 @@
+{
+  "id": "dev-telemetry",
+  "domain": "offline-telemetry",
+  "concern": "stale-state",
+  "prompt": "A field logger restores {cursor,events} from a saved checkpoint. Each event is {seq,value}; seq and cursor are nonnegative safe integers, value is a string. Ignore events at or below the original cursor. The first event with a sequence wins, even when later duplicates disagree. After reading the batch, emit a value for each contiguous sequence strictly above cursor until the first gap. Return {cursor,values,pending}; cursor is the final applied sequence, values is the emitted string array in sequence order, and pending is the still-unapplied array of original event objects sorted by ascending seq. Do not mutate input."
+}

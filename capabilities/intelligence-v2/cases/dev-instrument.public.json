@@ -1,0 +1,6 @@
+{
+  "id": "dev-instrument",
+  "domain": "instrument-console",
+  "concern": "focus-continuity",
+  "prompt": "Reduce {focus,events} for an instrument console. focus is 'run', 'chart' or 'other'. Events are {type:'start',id}, {type:'focus',to} or {type:'finish',id,ok}; IDs are strings, ok is boolean, and to is any valid focus. Start succeeds only when focus is 'run' and nothing is active. Ignore any finish whose id is not active. Manual focus events always update focus. If any manual event moves focus away from run during an active job, subsequent completion must not move focus, even if the user later returns to run. An accepted completion clears the job, appends 'ready' or 'error' to messages, and focuses chart on success only when focus was never moved away. Return {focus,active,messages}; active is an ID or null."
+}

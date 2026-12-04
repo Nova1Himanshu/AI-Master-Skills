@@ -1,0 +1,6 @@
+{
+  "id": "holdout-dispatch",
+  "domain": "logistics-dispatch",
+  "concern": "stale-state",
+  "prompt": "Build a dock-lane cache reducer. Input {rev,lanes,selected,events}; rev is a nonnegative safe integer, lanes is a string array, selected is null or a lane initially present. Events are {type:'delta',rev,add,remove}, {type:'snapshot',rev,lanes}, or {type:'pick',lane} (lane is string or null). Ignore deltas and snapshots at or below applied rev. Buffer the first delta per future rev. After every accepted delta or snapshot, apply buffered consecutive rev+1 deltas until the first gap. Remove then add within each delta. A newer snapshot fully replaces state, advances rev and drops every buffered delta at or below that rev before draining. Each authoritative transition clears selected if it is absent; a later re-add never silently restores selection. A pick sets selected only if present, or clears it for null; ignore invalid picks. Return {rev,lanes,selected,stale}; lanes are unique and sorted by JS default sort, and stale is true exactly when any future buffered delta remains. Input arrays may contain duplicates. Do not mutate input."
+}
