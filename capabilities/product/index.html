@@ -1,48 +1,105 @@
 <!doctype html>
 <html lang="en">
 <head>
- <meta charset="utf-8">
- <meta name="viewport" content="width=device-width, initial-scale=1">
- <meta name="color-scheme" content="light">
- <title>Admissions Studio | Northfield Academy Demo</title>
- <link rel="stylesheet" href="/styles.css">
- <script type="module" src="/app.mjs"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Admissions Studio | Northfield Academy Demo</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.mjs"></script>
 </head>
 <body>
- <a class="skip" href="#main">Skip to content</a>
- <header class="top"><div class="shell top-inner">
-  <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">N</span><span>Northfield <strong>Academy</strong><small>ADMISSIONS STUDIO</small></span></a>
-  <span class="demo-tag">LOCAL DEMO</span>
- </div></header>
- <main class="shell" id="main">
-  <section class="hero" aria-labelledby="hero-title">
-   <div><p class="eyebrow">A SIMPLER FIRST STEP</p><h1 id="hero-title">Start a new<br><em>school journey.</em></h1><p>Explore the admissions experience: request a campus appointment, receive an application reference and manage its progress in one place.</p><a class="button light" href="#application">Request a visit <span aria-hidden="true">↗</span></a></div>
-   <aside class="hero-note"><span class="number">01 / 03</span><div class="hero-symbol" aria-hidden="true">✳</div><h2>From enquiry<br>to opportunity.</h2><p>Choose a time. Submit a demo request. Follow its status.</p></aside>
-  </section>
-  <p class="privacy"><strong>Demonstration only.</strong> Use fictional aliases, not real student or parent information. No messages are sent. Staff controls are simulated.</p>
-  <section class="metrics" aria-label="Application overview">
-   <article><span>Total requests</span><strong id="total">—</strong></article><article><span>Pending review</span><strong id="pending">—</strong></article><article><span>Confirmed visits</span><strong id="confirmed">—</strong></article><article><span>Available places</span><strong id="available">—</strong></article>
-  </section>
-  <div class="workspace">
-   <section class="panel" id="application" aria-labelledby="application-title">
-    <p class="eyebrow ink">01 / PARENT EXPERIENCE</p><h2 id="application-title">Request an appointment</h2><p class="muted">Complete the three fields to create a fictional enquiry.</p>
-    <form id="enquiry">
-     <label for="alias">Demo student alias</label><input id="alias" name="alias" required minlength="2" maxlength="40" placeholder="e.g. Demo Student A" autocomplete="off" aria-describedby="alias-help"><small id="alias-help">Use letters, digits, spaces or hyphens only.</small>
-     <label for="grade">Applying for grade</label><select id="grade" name="grade" required disabled><option value="">Select grade</option></select>
-     <label for="slot">Preferred appointment</label><select id="slot" name="slot" required disabled><option value="">Select a demo slot</option></select><small>Illustrative weekly time slots, not actual calendar bookings.</small>
-     <button class="button primary" id="submit" disabled type="submit">Submit demo request <span aria-hidden="true">→</span></button>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <div class="shell top-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">N</span>
+        <span class="brand-name">Northfield Academy<small>Admissions Studio</small></span>
+      </a>
+      <nav aria-label="Admissions">
+        <a href="#application">Visit request</a>
+        <a href="#staff">Staff desk</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="shell hero-inner">
+        <div class="intro">
+          <p class="kicker">Northfield admissions</p>
+          <h1 id="hero-title">Your first visit to <em>Northfield.</em></h1>
+          <p>Choose a campus visit time, get a request reference, and follow its status at the simulated staff desk.</p>
+          <a class="button hero-button" href="#application">Request a visit <span aria-hidden="true">↘</span></a>
+        </div>
+        <section class="visit-board" aria-labelledby="board-title">
+          <div class="board-heading">
+            <h2 id="board-title">Visit schedule</h2>
+            <span>Demo times</span>
+          </div>
+          <div id="visit-schedule"><p class="schedule-empty">Loading visit times…</p></div>
+        </section>
+      </div>
+    </section>
+    <div class="shell content">
+      <p class="privacy"><strong>Fictional school demo.</strong> Use made-up aliases only. Visits and staff actions are simulated. The demo sends no messages.</p>
+      <div class="workspace">
+        <section class="panel parent" id="application" tabindex="-1" aria-labelledby="application-title">
+          <p class="kicker">For families</p>
+          <h2 id="application-title">Request an appointment</h2>
+          <p class="muted">A request starts as pending until the simulated staff desk confirms it.</p>
+          <form id="enquiry">
+            <div class="field">
+              <label for="alias">Demo student alias</label>
+              <input id="alias" name="alias" required minlength="2" maxlength="40" placeholder="e.g. Demo Student A" autocomplete="off" aria-describedby="alias-help">
+              <small id="alias-help">Use 2–40 characters with at least one letter or number. You can also use spaces and hyphens.</small>
+            </div>
+            <div class="field">
+              <label for="grade">Applying for grade</label>
+              <select id="grade" name="grade" required disabled><option value="">Select grade</option></select>
+            </div>
+            <div class="field">
+              <label for="slot">Preferred appointment</label>
+              <select id="slot" name="slot" required disabled aria-describedby="slot-help"><option value="">Select a demo slot</option></select>
+              <small id="slot-help">Times are illustrative. A full slot can reopen after a cancellation.</small>
+            </div>
+            <button class="button primary" id="submit" disabled type="submit">Submit demo request <span aria-hidden="true">→</span></button>
+          </form>
+          <p id="form-state" class="form-state" role="status" aria-live="polite">Loading appointment options…</p>
+          <div id="receipt" class="receipt" tabindex="-1" role="region" aria-labelledby="receipt-title" aria-describedby="receipt-detail" hidden>
+            <h3 id="receipt-title"></h3>
+            <p id="receipt-detail"></p>
+          </div>
+        </section>
+        <section class="panel staff" id="staff" tabindex="-1" aria-labelledby="staff-title">
+          <p class="kicker">Simulated staff desk</p>
+          <h2 id="staff-title">Applications</h2>
+          <dl class="metrics" aria-label="Application overview">
+            <div><dt>Total requests</dt><dd id="total">—</dd></div>
+            <div><dt>Pending review</dt><dd id="pending">—</dd></div>
+            <div><dt>Confirmed visits</dt><dd id="confirmed">—</dd></div>
+            <div><dt>Open places</dt><dd id="available">—</dd></div>
+          </dl>
+          <div class="staff-controls">
+            <div class="field">
+              <label for="filter">Filter by status</label>
+              <select id="filter"><option value="all">All applications</option><option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="cancelled">Cancelled</option></select>
+            </div>
+            <button class="action" type="button" id="refresh">Refresh requests</button>
+          </div>
+          <p id="message" class="message" role="status" aria-live="polite" aria-atomic="true"></p>
+          <div id="applications" class="applications" aria-busy="true"><p class="empty">Loading demo requests…</p></div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <dialog id="cancel-dialog" role="alertdialog" aria-labelledby="cancel-title" aria-describedby="cancel-detail">
+    <h2 id="cancel-title">Cancel this request?</h2>
+    <p id="cancel-detail"></p>
+    <form method="dialog">
+      <button class="action" type="submit" value="keep" autofocus>Keep request</button>
+      <button class="action confirm" type="submit" value="cancel">Cancel request</button>
     </form>
-    <div id="receipt" class="receipt" role="status" aria-live="polite" hidden></div>
-   </section>
-   <section class="panel staff" aria-labelledby="staff-title">
-    <div class="staff-heading"><div><p class="eyebrow ink">02 / SIMULATED STAFF DESK</p><h2 id="staff-title">Applications</h2></div><span class="pill">DEMO ACCESS</span></div>
-    <p class="muted">Review requests and confirm or cancel appointments. Changes are saved locally.</p>
-    <label for="filter">Filter by status</label><select id="filter"><option value="all">All applications</option><option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="cancelled">Cancelled</option></select>
-    <div id="applications" class="applications"><p class="empty">Loading demo requests…</p></div>
-   </section>
-  </div>
-  <p id="message" class="message" role="status" aria-live="polite" aria-atomic="true"></p>
- </main>
- <footer class="shell foot"><span>Northfield Academy · Fictional school</span><span>Admissions Studio / Product capability pilot</span></footer>
+  </dialog>
+  <footer class="shell foot">Northfield Academy · Fictional school</footer>
 </body>
 </html>
