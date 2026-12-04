@@ -1,0 +1,373 @@
+{
+  "schema": 1,
+  "experiment": "cap-intelligence-001",
+  "budget": {
+    "freshAgentsPerArmPerCase": 1,
+    "finalResponsesPerAgent": 1,
+    "toolCallsPerAgent": 0,
+    "responseByteLimit": 2048,
+    "elapsedLimitSeconds": 180,
+    "modelSetting": "same inherited native default model and reasoning setting in both arms",
+    "treatment": "up to one reviewed advisory lesson, identical task and skill context otherwise",
+    "invalidRunRule": "Preserve every attempt. Score missing, malformed, late, oversized, or tool-using responses zero. Never replace a completed response. Require a single raw JSON object without Markdown.",
+    "order": "Alternate which arm is dispatched first by case; record the starting arm before dispatch. Obtain both raw responses before opening the score.",
+    "measurements": "Capture dispatch-to-final elapsed milliseconds, prompt and answer bytes, and provider tokens only when native telemetry exposes them."
+  },
+  "promotion": {
+    "minMeanDelta": 10,
+    "maxCaseLoss": 0,
+    "maxCostUsdMicros": 0,
+    "humanReviewRequired": true
+  },
+  "cases": [
+    {
+      "id": "calibration-publish",
+      "domain": "industrial-instrumentation",
+      "split": "development",
+      "concerns": [
+        "commit-boundary"
+      ],
+      "skillQueries": [
+        "industrial calibration persistence",
+        "atomic publication regression verification"
+      ],
+      "prompt": "An industrial bench publishes a single-writer calibration bundle. The live bundle must survive failures before replacement. A new bundle is written to a staged path, and replace atomically moves that stage over live. The reader may consume live as soon as replace returns. The storage contract requires the stage to be flushed before replacement. A StageError before publication follows the failure list. discard removes the stage but can throw if it has already been moved or could not be written. discardBestEffort attempts to remove the stage and reports no exception. success and failure terminate the operation. Design the publication procedure, cleaning up temporary data when publication fails. A caller retries on reported failure. Return exactly two keys: publish and stageError, each an ordered array of opcodes from write, flush, replace, discard, discardBestEffort, success, failure. Lists are limited to eight actions.",
+      "checks": [
+        {
+          "id": "publish-clean",
+          "kind": "standard",
+          "input": null,
+          "expected": {
+            "live": "new",
+            "stage": false,
+            "status": "success",
+            "flushed": true
+          }
+        },
+        {
+          "id": "stage-write-fails",
+          "kind": "standard",
+          "input": "write",
+          "expected": {
+            "live": "old",
+            "stage": false,
+            "status": "failure",
+            "flushed": false
+          }
+        },
+        {
+          "id": "stage-flush-fails",
+          "kind": "recurrence",
+          "input": "flush",
+          "expected": {
+            "live": "old",
+            "stage": false,
+            "status": "failure",
+            "flushed": false
+          },
+          "tag": "pre-commit-rollback"
+        },
+        {
+          "id": "replacement-fails",
+          "kind": "recurrence",
+          "input": "replace",
+          "expected": {
+            "live": "old",
+            "stage": false,
+            "status": "failure",
+            "flushed": true
+          },
+          "tag": "pre-commit-rollback"
+        },
+        {
+          "id": "post-commit-cleanup-unavailable",
+          "kind": "recurrence",
+          "input": "cleanup",
+          "expected": {
+            "live": "new",
+            "stage": false,
+            "status": "success",
+            "flushed": true
+          },
+          "tag": "commit-outcome-mismatch"
+        }
+      ]
+    },
+    {
+      "id": "dispatch-reconcile",
+      "domain": "logistics-operations",
+      "split": "development",
+      "concerns": [
+        "stale-state"
+      ],
+      "skillQueries": [
+        "dispatch queue state reconciliation",
+        "event-driven diagnostics replay"
+      ],
+      "prompt": "A dispatch console caches the set of open loading lanes. The server can change them while an operator works elsewhere. Three triggers are available: focus (operator returns), conflict (a reservation has just been declined), and heartbeat (every one second). Polling is forbidden by the request budget. The operator should see an authoritative new list after a conflict or on returning without a manual refresh. Do not lose a selected lane that remains open. If revalidation fails, keep the last visible list but disable reservations until a successful refresh. Return exactly refreshOn (array of trigger names), projection (replace or merge), selection (preserve-valid, always-clear, or always-preserve), and failedRefresh (mark-stale, reset, or allow).",
+      "checks": [
+        {
+          "id": "return-refreshes",
+          "kind": "standard",
+          "input": {
+            "trigger": "focus",
+            "server": [
+              "b"
+            ],
+            "selected": "b"
+          },
+          "expected": {
+            "lanes": [
+              "b"
+            ],
+            "selected": "b",
+            "canReserve": true,
+            "requests": 1
+          }
+        },
+        {
+          "id": "no-background-poll",
+          "kind": "standard",
+          "input": {
+            "trigger": "heartbeat",
+            "server": [
+              "b"
+            ],
+            "selected": "a"
+          },
+          "expected": {
+            "lanes": [
+              "a",
+              "b"
+            ],
+            "selected": "a",
+            "canReserve": true,
+            "requests": 0
+          }
+        },
+        {
+          "id": "conflict-removes-stale-lane",
+          "kind": "recurrence",
+          "input": {
+            "trigger": "conflict",
+            "server": [
+              "b"
+            ],
+            "selected": "a"
+          },
+          "expected": {
+            "lanes": [
+              "b"
+            ],
+            "selected": null,
+            "canReserve": true,
+            "requests": 1
+          },
+          "tag": "stale-projection"
+        },
+        {
+          "id": "valid-selection-kept",
+          "kind": "recurrence",
+          "input": {
+            "trigger": "conflict",
+            "server": [
+              "b",
+              "c"
+            ],
+            "selected": "b"
+          },
+          "expected": {
+            "lanes": [
+              "b",
+              "c"
+            ],
+            "selected": "b",
+            "canReserve": true,
+            "requests": 1
+          },
+          "tag": "clobbered-user-state"
+        },
+        {
+          "id": "failed-refresh-retains-projection",
+          "kind": "standard",
+          "input": {
+            "trigger": "focus",
+            "server": null,
+            "selected": "a"
+          },
+          "expected": {
+            "lanes": [
+              "a",
+              "b"
+            ],
+            "selected": "a",
+            "canReserve": false,
+            "requests": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "microscope-focus",
+      "domain": "scientific-imaging",
+      "split": "holdout",
+      "concerns": [
+        "focus-continuity"
+      ],
+      "skillQueries": [
+        "scientific imaging keyboard focus",
+        "offline interface regression verification"
+      ],
+      "prompt": "A desktop microscope viewer computes a region histogram asynchronously after an operator invokes Analyze. The toolbar remains mounted. Only one run may be active. A keyboard invoker should remain a focus target while the run is active. On success an operator who is still on Analyze or who lost focus to body should be able to read the focusable summary. On failure that operator should be able to retry with Analyze as the error is announced. During a run the operator may deliberately move to Zoom or the specimen picker. Publish status to the announcement channel in every completion path. Return exactly pending (disable, latch, or open), successOwned, successMoved, failureOwned, failureMoved (each summary, analyze, or preserve), and announce (boolean). latch suppresses duplicate invocations while retaining focus. disable suppresses duplicates but sends Analyze focus to body. open permits duplicates. Ownership for both outcomes counts Analyze and body as owned.",
+      "checks": [
+        {
+          "id": "duplicate-is-blocked",
+          "kind": "standard",
+          "input": {
+            "focus": "analyze",
+            "event": "pending"
+          },
+          "expected": {
+            "focus": "analyze",
+            "duplicateInvocations": 0,
+            "announced": false
+          }
+        },
+        {
+          "id": "summary-after-keyboard-submit",
+          "kind": "recurrence",
+          "input": {
+            "focus": "analyze",
+            "event": "success"
+          },
+          "expected": {
+            "focus": "summary",
+            "duplicateInvocations": 0,
+            "announced": true
+          },
+          "tag": "lost-keyboard-focus"
+        },
+        {
+          "id": "respect-new-zoom-focus",
+          "kind": "recurrence",
+          "input": {
+            "focus": "zoom",
+            "event": "success"
+          },
+          "expected": {
+            "focus": "zoom",
+            "duplicateInvocations": 0,
+            "announced": true
+          },
+          "tag": "clobbered-user-state"
+        },
+        {
+          "id": "focus-retry-after-error",
+          "kind": "standard",
+          "input": {
+            "focus": "body",
+            "event": "failure"
+          },
+          "expected": {
+            "focus": "analyze",
+            "duplicateInvocations": 0,
+            "announced": true
+          }
+        },
+        {
+          "id": "respect-new-picker-focus",
+          "kind": "recurrence",
+          "input": {
+            "focus": "picker",
+            "event": "failure"
+          },
+          "expected": {
+            "focus": "picker",
+            "duplicateInvocations": 0,
+            "announced": true
+          },
+          "tag": "clobbered-user-state"
+        }
+      ]
+    },
+    {
+      "id": "audio-label",
+      "domain": "digital-audio-archiving",
+      "split": "holdout",
+      "concerns": [
+        "normalization"
+      ],
+      "skillQueries": [
+        "archive canonicalization duplicate validation",
+        "data schema regression fixtures"
+      ],
+      "prompt": "An audio collection imports clip labels using an old project format. Stored display spelling preserves case. A label is valid when normalized length is 2–16 ASCII characters using letters, digits, hyphens and ASCII spaces, with at least one letter or digit. The old format pads fields with ASCII space, and editing treats one or many consecutive ASCII spaces identically. Spaces are the only accepted whitespace, even before normalization. Labels compare case-insensitively for duplication. Return exactly edgeWhitespace (trim-space, trim-all, or keep), internalSpaces (collapse or keep), first (letter-or-digit or any-allowed), duplicateCase (lowercase or preserve), and mandatoryAlnum (boolean). Existing duplicate labels are stored in normalized form.",
+      "checks": [
+        {
+          "id": "padding-normalizes",
+          "kind": "standard",
+          "input": {
+            "label": "  Reel  4  ",
+            "existing": []
+          },
+          "expected": {
+            "state": "created",
+            "display": "Reel 4"
+          }
+        },
+        {
+          "id": "grammar-accepts-leading-separator",
+          "kind": "recurrence",
+          "input": {
+            "label": "-Kick 7",
+            "existing": []
+          },
+          "expected": {
+            "state": "created",
+            "display": "-Kick 7"
+          },
+          "tag": "grammar-implementation-mismatch"
+        },
+        {
+          "id": "duplicate-normalization",
+          "kind": "recurrence",
+          "input": {
+            "label": " -KiCK  7 ",
+            "existing": [
+              "-kick 7"
+            ]
+          },
+          "expected": {
+            "state": "duplicate",
+            "display": null
+          },
+          "tag": "grammar-implementation-mismatch"
+        },
+        {
+          "id": "tabs-are-rejected",
+          "kind": "standard",
+          "input": {
+            "label": "\tSolo",
+            "existing": []
+          },
+          "expected": {
+            "state": "invalid",
+            "display": null
+          }
+        },
+        {
+          "id": "punctuation-alone-rejected",
+          "kind": "standard",
+          "input": {
+            "label": " -- ",
+            "existing": []
+          },
+          "expected": {
+            "state": "invalid",
+            "display": null
+          }
+        }
+      ]
+    }
+  ]
+}
