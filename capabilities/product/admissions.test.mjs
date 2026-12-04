@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,rm,writeFile,mkdir} from 'node:fs/promises';
+import fs from 'node:fs';
+import {mkdtemp,rm,writeFile,mkdir,readdir,rmdir} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {createApp} from './server.mjs';
@@ -13,7 +14,7 @@ async function harness(t){
   const server=createApp(file);servers.push(server);
   await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
   const base='http://127.0.0.1:'+server.address().port;
-  return {server,req:async(url,method='GET',body,headers={})=>{
+  return {server,base,req:async(url,method='GET',body,headers={})=>{
    const response=await fetch(base+url,{method,headers:{...(body===undefined?{}:{'content-type':'application/json'}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)})});
    return {status:response.status,data:response.headers.get('content-type')?.includes('json')?await response.json():await response.text(),headers:response.headers};
   }};
@@ -68,10 +69,62 @@ test('storage failure never reports or exposes a successful request',async t=>{
  await mkdir(h.file);
  assert.equal((await req('/api/applications','POST',input())).status,500);
  assert.equal((await req('/api/applications')).data.length,0);
+ assert.deepEqual(await readdir(path.dirname(h.file)),['state.json']);
+ await rmdir(h.file);
+ const retried=await req('/api/applications','POST',input());
+ assert.equal(retried.status,201);
+ assert.deepEqual((await req('/api/applications')).data,[retried.data]);
 });
 test('simultaneous duplicate submissions cannot create two active requests',async t=>{
  const {req}=await (await harness(t)).start();
  const responses=await Promise.all([req('/api/applications','POST',input()),req('/api/applications','POST',input())]);
  assert.deepEqual(responses.map(r=>r.status).sort(),[201,409]);
  assert.equal((await req('/api/applications')).data.length,1);
+});
+
+test('the JSON size limit returns a readable response and preserves service',async t=>{
+ const {base,req}=await (await harness(t)).start();
+ const json=JSON.stringify(input('Demo Bound'));
+ const atLimit=json.padEnd(4096);
+ const endpoint=base+'/api/applications';
+ const options={method:'POST',headers:{'content-type':'application/json'}};
+ const oversized=await fetch(endpoint,{...options,body:atLimit+' '});
+ assert.equal(oversized.status,413);
+ assert.equal(typeof (await oversized.json()).error,'string');
+ assert.deepEqual((await req('/api/applications')).data,[]);
+ const accepted=await fetch(endpoint,{...options,body:atLimit});
+ assert.equal(accepted.status,201);
+ assert.equal((await accepted.json()).alias,'Demo Bound');
+});
+
+test('a documented hyphenated alias can start with a hyphen',async t=>{
+ const {req}=await (await harness(t)).start();
+ const created=await req('/api/applications','POST',input(' -Demo 7 '));
+ assert.equal(created.status,201);
+ assert.equal(created.data.alias,'-Demo 7');
+ assert.equal((await req('/api/applications','POST',input('-demo  7'))).status,409);
+ assert.equal((await req('/api/applications','POST',input('--'))).status,400);
+ assert.deepEqual((await req('/api/applications')).data,[created.data]);
+});
+
+test('a successful atomic save does not depend on deleting the moved temp file',async t=>{
+ const h=await harness(t);
+ const {server,req}=await h.start();
+ const unlink=fs.unlinkSync;
+ const cleanup=t.mock.method(fs,'unlinkSync',filename=>{
+  if(typeof filename==='string'&&filename.startsWith(h.file+'.')&&!fs.existsSync(filename)){
+   throw Object.assign(new Error('Simulated filesystem cleanup failure'),{code:'EACCES'});
+  }
+  return unlink(filename);
+ });
+ const created=await req('/api/applications','POST',input('Demo Durable'));
+ const persisted=JSON.parse(fs.readFileSync(h.file,'utf8')).applications;
+ assert.equal(persisted.length,1);
+ assert.equal(persisted[0].alias,'Demo Durable');
+ assert.equal(created.status,201);
+ assert.equal(cleanup.mock.callCount(),0);
+ assert.deepEqual((await req('/api/applications')).data,[created.data]);
+ await new Promise(resolve=>server.close(resolve));
+ const reopened=await h.start();
+ assert.deepEqual((await reopened.req('/api/applications')).data,[created.data]);
 });
