@@ -16,7 +16,8 @@ const active=a=>a.status!=='cancelled';
 function validateInput(o){
  if(!exact(o,['alias','grade','slot'])||typeof o.alias!=='string'||o.alias.length>80)return null;
  const alias=o.alias.trim().replace(/ +/g,' ');
- if(!/^[A-Za-z0-9][A-Za-z0-9 -]{1,39}$/.test(alias)||!GRADES.includes(o.grade)||!SLOTS.some(s=>s.id===o.slot))return null;
+ if(!/^[A-Za-z0-9 -]{2,40}$/.test(alias)||!/[A-Za-z0-9]/.test(alias)||
+    !GRADES.includes(o.grade)||!SLOTS.some(s=>s.id===o.slot))return null;
  return {alias,grade:o.grade,slot:o.slot};
 }
 function validateState(v){
@@ -46,9 +47,17 @@ function saveState(file,state){
  fs.mkdirSync(path.dirname(file),{recursive:true});
  const temp=file+'.'+randomBytes(8).toString('hex')+'.tmp';
  try{
-  fs.writeFileSync(temp,JSON.stringify(state,null,2)+'\n',{flag:'wx',mode:0o600});
+  fs.writeFileSync(temp,JSON.stringify(state,null,2)+'\n',{flag:'wx',mode:0o600,flush:true});
   fs.renameSync(temp,file);
- }finally{try{fs.unlinkSync(temp);}catch(e){if(e.code!=='ENOENT')throw e;}}
+ }catch(error){
+  try{fs.unlinkSync(temp);}
+  catch(cleanupError){
+   if(cleanupError.code!=='ENOENT'){
+    throw new AggregateError([error,cleanupError],'Could not save demo state or clean up its temporary file.');
+   }
+  }
+  throw error;
+ }
 }
 function json(res,status,data){
  res.writeHead(status,{'content-type':'application/json; charset=utf-8','cache-control':'no-store'});res.end(JSON.stringify(data));
