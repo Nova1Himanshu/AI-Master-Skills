@@ -19,4 +19,6 @@ Before using the score command, retain each original answer as `response.js` and
 
 The frozen manifest binds task specs, acceptance fixtures, route, skill context, lessons, prompt hashes, budget, and order. The report records all scores and preserves negative cases. The active strategy is never changed by these commands. The exploratory promotion gate requires at least a ten-point mean advantage over both controls without case, regression or shifted-input loss. A passing gate still requires replication and approval.
 
+To replay a preserved run across checkouts, set `CAP_INTELLIGENCE_CASE_ROOT` to the archived directory of exact frozen case JSON files. Different Git line-ending settings can change raw file hashes. The study deliberately refuses to score or report when the fixture bytes differ from the manifest.
+
 The measurements expose source and prompt bytes, observed agent wall bounds, and local evaluator CPU usage. Native token and billing telemetry are not available from the experiment runner.

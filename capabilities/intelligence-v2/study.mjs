@@ -23,6 +23,17 @@ const budget = {finals:1,toolCalls:0,maxSourceBytes:8192,maxObservedWallMs:18000
 const scorerBudget = {maxSourceBytes:budget.maxSourceBytes,timeoutMs:budget.vmTimeoutMsPerCheck,
   maxToolCalls:budget.toolCalls,maxElapsedMs:budget.maxObservedWallMs};
 
+async function readObservation(folder) {
+  let raw;
+  try {raw=await readFile(join(folder,'metadata.json'),'utf8');}
+  catch(error){if(error.code==='ENOENT') return {metadata:null,state:'metadata-file-missing'};throw error;}
+  try {
+    const metadata=JSON.parse(raw);
+    if(!metadata || typeof metadata!=='object' || Array.isArray(metadata)) throw Error('Expected metadata object');
+    return {metadata,state:'recorded'};
+  } catch {return {metadata:null,state:'metadata-file-invalid'};}
+}
+
 async function prepare(out, productEvidence) {
   const publicFiles = (await readdir(caseRoot)).filter(file => file.endsWith('.public.json') && !file.startsWith('dev-')).sort();
   if (publicFiles.length !== 3) throw Error('Expected three final case files');
@@ -76,12 +87,14 @@ async function score(out) {
     if(sha(fixture)!==c.privateSha256) throw Error('Acceptance fixture drift: '+c.id);
     for (const arm of arms) {
       const folder=join(out,c.id,arm);
-      const metadata=await readJson(join(folder,'metadata.json'));
+      const {metadata,state}=await readObservation(folder);
       let source=null;
       try {source=await readFile(join(folder,'response.js'),'utf8');}
       catch(error){if(error.code!=='ENOENT') throw error;}
-      const reviewed=source!==null&&sha(source)===metadata.reviewedSourceSha256;
+      // Retain source bytes when metadata is missing, but keep execution disabled.
+      const reviewed=source!==null&&sha(source)===metadata?.reviewedSourceSha256;
       const scored=scoreTrial(JSON.parse(fixture),source,{reviewed,metadata});
+      if(state!=='recorded') scored.metadataState=state;
       await save(join(folder,'score.json'),json(scored));
     }
   }
@@ -98,7 +111,8 @@ async function report(out) {
       const prompt=await readFile(join(folder,'prompt.txt'));
       if(sha(prompt)!==c.prompts[arm].sha256) throw Error('Prompt drift: '+c.id+'/'+arm);
       const scored=await readJson(join(folder,'score.json'));
-      const {agent,elapsedMs,toolCalls,nativeStatus}=await readJson(join(folder,'metadata.json'));
+      const {metadata}=await readObservation(folder);
+      const {agent=null,elapsedMs=null,toolCalls=null,nativeStatus='metadata-unavailable'}=metadata??{};
       rows.push({case:c.id,domain:c.domain,arm,agent,elapsedMs,toolCalls,nativeStatus,promptBytes:prompt.length,
         nativeTokens:null, lesson:arm==='A'?null:arm==='B'?c.relevantLesson:c.irrelevantLesson,scored});
     }
