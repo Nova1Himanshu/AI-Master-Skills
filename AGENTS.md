@@ -14,3 +14,7 @@ Workers commit only their assigned `skills/<skill-name>/` paths. Give each worke
 Use the [import commands and manifest](README.md#importing-a-skill) for pinned file selection, review, and copying.
 
 Use [catalog discovery](README.md#find-and-load-resources) to find and open only the resources needed for a task. Retain useful shared resources through explicit Git-path mappings. Record exact provenance, dependency links, verification and omissions. Store upstream workflows and nested agent instructions as inspectable resources under ordinary paths.
+
+## Coordinated project work
+
+When a user requests CAP-ORCHESTRATION-001 or explicitly asks for native multi-agent coordination, follow the [coordinator workflow](docs/cap-orchestration-001.md). The lead owns the run ledger and prepares the verified candidate on an isolated branch. Each writer owns defined paths in a separate worktree. Integration into a target branch requires the project owner's approval for the exact candidate and target tip. For skill imports within a CAP run, apply the batch import requirements above and use this approval gate for any shared branch update, including a push to main.
