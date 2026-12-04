@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,rm,writeFile} from 'node:fs/promises';
+import {mkdtemp,rm,writeFile,mkdir} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {createApp} from './server.mjs';
@@ -61,4 +61,17 @@ test('validation, origin and static route protections',async t=>{
 test('corrupt state is not silently discarded',async t=>{
  const h=await harness(t);await writeFile(h.file,'{bad');
  await assert.rejects(h.start());
+});
+
+test('storage failure never reports or exposes a successful request',async t=>{
+ const h=await harness(t);const {req}=await h.start();
+ await mkdir(h.file);
+ assert.equal((await req('/api/applications','POST',input())).status,500);
+ assert.equal((await req('/api/applications')).data.length,0);
+});
+test('simultaneous duplicate submissions cannot create two active requests',async t=>{
+ const {req}=await (await harness(t)).start();
+ const responses=await Promise.all([req('/api/applications','POST',input()),req('/api/applications','POST',input())]);
+ assert.deepEqual(responses.map(r=>r.status).sort(),[201,409]);
+ assert.equal((await req('/api/applications')).data.length,1);
 });
