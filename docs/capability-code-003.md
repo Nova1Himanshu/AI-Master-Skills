@@ -30,3 +30,19 @@ Compare feedback versus selfReview to assess feedback usefulness; selective vers
 ## Verification
 
 Tests specify faulty and trusted corrected expressions, disjoint public/evaluation inputs, bounded calls, feedback isolation, early exit, no private-score selection, candidate retention and invalid/provider-error controls. Tests were committed before implementation but the red run was not observed. CI and local inference remain to be verified at submission.
+
+## Local result (user-reported)
+
+Run `code-selective-1`, llama3.2:3b:
+
+| Arm | Completed / 4 | Passed / 4 | Public passes / 4 | Mean test score | Calls | Input tokens | Output tokens | Guidance calls | Provider errors |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Self-review | 3 | 2 | 2 | 64.8936170212766 | 6 | 1212 | 141 | 0 | 0 |
+| Feedback | 3 | 2 | 2 | 64.8936170212766 | 6 | 1257 | 141 | 0 | 0 |
+| Selective | 4 | 2 | 2 | 67.18953538862354 | 6 | 1305 | 113 | 2 | 0 |
+
+Selective completed one more evaluation and improved mean test score by 2.2959 percentage points relative to self-review, with 65 more recorded tokens (4.8%). Full passes remained 2/4 in every arm. Feedback alone added 45 recorded tokens without aggregate quality improvement. These are user-reported aggregate results; individual rows and raw local artifacts have not been independently inspected. Equal aggregate public and final pass counts do not establish that the same cases passed.
+
+Decision: do not promote either guidance strategy as the default on this evidence. Retain the safe evaluation and bounded execution tools, and move beyond repeated synthetic expression-repair experiments. A practical next milestone should use a scoped real application with independently defined functional and accessibility tests, model/tool selection, and reviewed changes. This is a recommendation, not an implemented application. No automatic memory writes or promotion.
+
+Implementation CI for commit 9da96521cb8458659ad6297addc38bb1765d4f03 passed: https://github.com/Nova1Himanshu/AI-Master-Skills/actions/runs/47306774199.
