@@ -50,7 +50,9 @@ function calibration(policy, fault) {
   let flushedAtPublication;
   let status = 'no-response';
   let faultOccurred = false;
-  function run(list) {
+  let replacements = 0;
+  const violations = new Set();
+  function run(list, recovering) {
     for (const action of list) {
       if (!faultOccurred && action === fault) {
         faultOccurred = true;
@@ -67,6 +69,12 @@ function calibration(policy, fault) {
           break;
         case 'replace':
           if (!stage) return false;
+          // Check transition invariants where a reader can observe each publication.
+          // A later replacement can change the final state but cannot erase this event.
+          if (!flushed) violations.add('unflushed-replacement');
+          if (replacements > 0) violations.add('multiple-replacements');
+          if (recovering) violations.add('replacement-from-error-handler');
+          replacements++;
           live = 'new';
           flushedAtPublication = flushed;
           stage = false;
@@ -86,8 +94,11 @@ function calibration(policy, fault) {
     }
     return true;
   }
-  if (!run(policy.publish) && !run(policy.stageError)) status = 'unhandled-failure';
-  return {live, stage, status, flushed: flushedAtPublication ?? flushed};
+  if (!run(policy.publish, false) && !run(policy.stageError, true)) status = 'unhandled-failure';
+  return {
+    live, stage, status, flushed: flushedAtPublication ?? flushed,
+    ...(violations.size > 0 && {violations: [...violations]})
+  };
 }
 
 function dispatch(policy, {trigger, server, selected}) {

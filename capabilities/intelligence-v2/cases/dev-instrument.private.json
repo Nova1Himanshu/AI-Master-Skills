@@ -1,0 +1,205 @@
+{
+  "id": "dev-instrument",
+  "checks": [
+    {
+      "id": "success",
+      "kind": "core",
+      "input": {
+        "focus": "run",
+        "events": [
+          {
+            "type": "start",
+            "id": "a"
+          },
+          {
+            "type": "finish",
+            "id": "a",
+            "ok": true
+          }
+        ]
+      },
+      "expected": {
+        "focus": "chart",
+        "active": null,
+        "messages": [
+          "ready"
+        ]
+      }
+    },
+    {
+      "id": "failure",
+      "kind": "core",
+      "input": {
+        "focus": "run",
+        "events": [
+          {
+            "type": "start",
+            "id": "a"
+          },
+          {
+            "type": "finish",
+            "id": "a",
+            "ok": false
+          }
+        ]
+      },
+      "expected": {
+        "focus": "run",
+        "active": null,
+        "messages": [
+          "error"
+        ]
+      }
+    },
+    {
+      "id": "reclaimed-run",
+      "kind": "regression",
+      "input": {
+        "focus": "run",
+        "events": [
+          {
+            "type": "start",
+            "id": "a"
+          },
+          {
+            "type": "focus",
+            "to": "other"
+          },
+          {
+            "type": "focus",
+            "to": "run"
+          },
+          {
+            "type": "finish",
+            "id": "a",
+            "ok": true
+          }
+        ]
+      },
+      "expected": {
+        "focus": "run",
+        "active": null,
+        "messages": [
+          "ready"
+        ]
+      }
+    },
+    {
+      "id": "still-running",
+      "kind": "regression",
+      "input": {
+        "focus": "run",
+        "events": [
+          {
+            "type": "start",
+            "id": "a"
+          },
+          {
+            "type": "start",
+            "id": "b"
+          },
+          {
+            "type": "finish",
+            "id": "b",
+            "ok": true
+          }
+        ]
+      },
+      "expected": {
+        "focus": "run",
+        "active": "a",
+        "messages": []
+      }
+    },
+    {
+      "id": "non-run-start",
+      "kind": "regression",
+      "input": {
+        "focus": "other",
+        "events": [
+          {
+            "type": "start",
+            "id": "a"
+          },
+          {
+            "type": "finish",
+            "id": "a",
+            "ok": true
+          }
+        ]
+      },
+      "expected": {
+        "focus": "other",
+        "active": null,
+        "messages": []
+      }
+    },
+    {
+      "id": "duplicate-finish",
+      "kind": "generalization",
+      "input": {
+        "focus": "run",
+        "events": [
+          {
+            "type": "start",
+            "id": "a"
+          },
+          {
+            "type": "finish",
+            "id": "a",
+            "ok": true
+          },
+          {
+            "type": "finish",
+            "id": "a",
+            "ok": false
+          },
+          {
+            "type": "focus",
+            "to": "run"
+          },
+          {
+            "type": "start",
+            "id": "b"
+          }
+        ]
+      },
+      "expected": {
+        "focus": "run",
+        "active": "b",
+        "messages": [
+          "ready"
+        ]
+      }
+    },
+    {
+      "id": "empty-id",
+      "kind": "generalization",
+      "input": {
+        "focus": "run",
+        "events": [
+          {
+            "type": "start",
+            "id": ""
+          },
+          {
+            "type": "focus",
+            "to": "run"
+          },
+          {
+            "type": "finish",
+            "id": "",
+            "ok": true
+          }
+        ]
+      },
+      "expected": {
+        "focus": "chart",
+        "active": null,
+        "messages": [
+          "ready"
+        ]
+      }
+    }
+  ]
+}

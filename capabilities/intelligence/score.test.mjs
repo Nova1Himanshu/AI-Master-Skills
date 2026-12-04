@@ -50,6 +50,34 @@ test('late post-publication cleanup cannot change committed success to retryable
   assert.equal(lateFlush.checks.find(check => check.id === 'publish-clean').pass, false);
 });
 
+test('publishing twice fails even when the final state and response match', () => {
+  const duplicate = score('calibration-publish', {
+    publish: ['write', 'flush', 'replace', 'write', 'flush', 'replace', 'success']
+  });
+  const cleanRun = duplicate.checks.find(check => check.id === 'publish-clean');
+  assert.equal(cleanRun.pass, false);
+  assert.deepEqual(cleanRun.observed.violations, ['multiple-replacements']);
+  assert.ok(duplicate.score < 100);
+});
+
+test('a later flushed replacement cannot mask an earlier unflushed publication', () => {
+  const unflushed = score('calibration-publish', {
+    publish: ['write', 'replace', 'write', 'flush', 'replace', 'success']
+  });
+  const cleanRun = unflushed.checks.find(check => check.id === 'publish-clean');
+  assert.equal(cleanRun.pass, false);
+  assert.deepEqual(cleanRun.observed.violations, ['unflushed-replacement', 'multiple-replacements']);
+});
+
+test('a stage-error handler cannot publish a replacement', () => {
+  const recoveryCommit = score('calibration-publish', {
+    stageError: ['write', 'flush', 'replace', 'failure']
+  });
+  const failedWrite = recoveryCommit.checks.find(check => check.id === 'stage-write-fails');
+  assert.equal(failedWrite.pass, false);
+  assert.deepEqual(failedWrite.observed.violations, ['replacement-from-error-handler']);
+});
+
 test('a merge retains a closed loading lane and indiscriminate refresh breaches the request budget', () => {
   const merged = score('dispatch-reconcile', {projection: 'merge'});
   assert.ok(merged.recurringMistakes.includes('stale-projection'));

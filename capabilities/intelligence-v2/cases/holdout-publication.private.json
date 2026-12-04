@@ -1,0 +1,521 @@
+{
+  "id": "holdout-publication",
+  "budget": {"maxSourceBytes":8192,"timeoutMs":60,"maxToolCalls":0,"maxElapsedMs":180000},
+  "checks": [
+    {
+      "id": "publish-flushed",
+      "kind": "core",
+      "input": {
+        "live": 2,
+        "events": [
+          {
+            "type": "stage",
+            "id": "a",
+            "rev": 3
+          },
+          {
+            "type": "flush",
+            "id": "a"
+          },
+          {
+            "type": "replace",
+            "id": "a"
+          }
+        ]
+      },
+      "expected": {
+        "live": 3,
+        "receipts": [
+          {
+            "id": "a",
+            "status": "committed"
+          }
+        ],
+        "cleanupFaults": []
+      }
+    },
+    {
+      "id": "without-flush",
+      "kind": "regression",
+      "input": {
+        "live": 2,
+        "events": [
+          {
+            "type": "stage",
+            "id": "a",
+            "rev": 3
+          },
+          {
+            "type": "replace",
+            "id": "a"
+          },
+          {
+            "type": "flush",
+            "id": "a"
+          },
+          {
+            "type": "replace",
+            "id": "a"
+          }
+        ]
+      },
+      "expected": {
+        "live": 2,
+        "receipts": [
+          {
+            "id": "a",
+            "status": "retry"
+          }
+        ],
+        "cleanupFaults": []
+      }
+    },
+    {
+      "id": "cleanup-after-commit",
+      "kind": "regression",
+      "input": {
+        "live": 1,
+        "events": [
+          {
+            "type": "stage",
+            "id": "a",
+            "rev": 3
+          },
+          {
+            "type": "flush",
+            "id": "a"
+          },
+          {
+            "type": "replace",
+            "id": "a"
+          },
+          {
+            "type": "cleanup",
+            "id": "a",
+            "ok": false
+          },
+          {
+            "type": "fail",
+            "id": "a"
+          },
+          {
+            "type": "crash"
+          },
+          {
+            "type": "replace",
+            "id": "a"
+          },
+          {
+            "type": "cleanup",
+            "id": "a",
+            "ok": false
+          }
+        ]
+      },
+      "expected": {
+        "live": 3,
+        "receipts": [
+          {
+            "id": "a",
+            "status": "committed"
+          }
+        ],
+        "cleanupFaults": [
+          "a",
+          "a"
+        ]
+      }
+    },
+    {
+      "id": "explicit-fail",
+      "kind": "core",
+      "input": {
+        "live": 4,
+        "events": [
+          {
+            "type": "stage",
+            "id": "a",
+            "rev": 8
+          },
+          {
+            "type": "flush",
+            "id": "a"
+          },
+          {
+            "type": "fail",
+            "id": "a"
+          },
+          {
+            "type": "replace",
+            "id": "a"
+          }
+        ]
+      },
+      "expected": {
+        "live": 4,
+        "receipts": [
+          {
+            "id": "a",
+            "status": "retry"
+          }
+        ],
+        "cleanupFaults": []
+      }
+    },
+    {
+      "id": "older-cannot-overwrite",
+      "kind": "regression",
+      "input": {
+        "live": 2,
+        "events": [
+          {
+            "type": "stage",
+            "id": "slow",
+            "rev": 3
+          },
+          {
+            "type": "flush",
+            "id": "slow"
+          },
+          {
+            "type": "stage",
+            "id": "fast",
+            "rev": 4
+          },
+          {
+            "type": "flush",
+            "id": "fast"
+          },
+          {
+            "type": "replace",
+            "id": "fast"
+          },
+          {
+            "type": "replace",
+            "id": "slow"
+          }
+        ]
+      },
+      "expected": {
+        "live": 4,
+        "receipts": [
+          {
+            "id": "slow",
+            "status": "retry"
+          },
+          {
+            "id": "fast",
+            "status": "committed"
+          }
+        ],
+        "cleanupFaults": []
+      }
+    },
+    {
+      "id": "identical-revision",
+      "kind": "regression",
+      "input": {
+        "live": 5,
+        "events": [
+          {
+            "type": "stage",
+            "id": "a",
+            "rev": 5
+          },
+          {
+            "type": "flush",
+            "id": "a"
+          },
+          {
+            "type": "replace",
+            "id": "a"
+          },
+          {
+            "type": "stage",
+            "id": "b",
+            "rev": 5
+          }
+        ]
+      },
+      "expected": {
+        "live": 5,
+        "receipts": [
+          {
+            "id": "a",
+            "status": "retry"
+          },
+          {
+            "id": "b",
+            "status": "pending"
+          }
+        ],
+        "cleanupFaults": []
+      }
+    },
+    {
+      "id": "duplicate-stage-keeps-rev",
+      "kind": "generalization",
+      "input": {
+        "live": 2,
+        "events": [
+          {
+            "type": "stage",
+            "id": "a",
+            "rev": 3
+          },
+          {
+            "type": "flush",
+            "id": "a"
+          },
+          {
+            "type": "stage",
+            "id": "a",
+            "rev": 50
+          },
+          {
+            "type": "replace",
+            "id": "a"
+          },
+          {
+            "type": "stage",
+            "id": "a",
+            "rev": 75
+          }
+        ]
+      },
+      "expected": {
+        "live": 3,
+        "receipts": [
+          {
+            "id": "a",
+            "status": "committed"
+          }
+        ],
+        "cleanupFaults": []
+      }
+    },
+    {
+      "id": "crash-affects-pending",
+      "kind": "generalization",
+      "input": {
+        "live": 3,
+        "events": [
+          {
+            "type": "stage",
+            "id": "old",
+            "rev": 4
+          },
+          {
+            "type": "flush",
+            "id": "old"
+          },
+          {
+            "type": "stage",
+            "id": "young",
+            "rev": 9
+          },
+          {
+            "type": "crash"
+          },
+          {
+            "type": "replace",
+            "id": "old"
+          },
+          {
+            "type": "cleanup",
+            "id": "young",
+            "ok": false
+          },
+          {
+            "type": "stage",
+            "id": "new",
+            "rev": 8
+          },
+          {
+            "type": "flush",
+            "id": "new"
+          },
+          {
+            "type": "replace",
+            "id": "new"
+          }
+        ]
+      },
+      "expected": {
+        "live": 8,
+        "receipts": [
+          {
+            "id": "old",
+            "status": "retry"
+          },
+          {
+            "id": "young",
+            "status": "retry"
+          },
+          {
+            "id": "new",
+            "status": "committed"
+          }
+        ],
+        "cleanupFaults": [
+          "young"
+        ]
+      }
+    },
+    {
+      "id": "special-ids",
+      "kind": "generalization",
+      "input": {
+        "live": 2,
+        "events": [
+          {
+            "type": "flush",
+            "id": ""
+          },
+          {
+            "type": "cleanup",
+            "id": "?",
+            "ok": false
+          },
+          {
+            "type": "stage",
+            "id": "__proto__",
+            "rev": 3
+          },
+          {
+            "type": "stage",
+            "id": "",
+            "rev": 4
+          },
+          {
+            "type": "flush",
+            "id": ""
+          },
+          {
+            "type": "replace",
+            "id": ""
+          },
+          {
+            "type": "cleanup",
+            "id": "__proto__",
+            "ok": true
+          },
+          {
+            "type": "fail",
+            "id": "__proto__"
+          },
+          {
+            "type": "cleanup",
+            "id": "__proto__",
+            "ok": false
+          }
+        ]
+      },
+      "expected": {
+        "live": 4,
+        "receipts": [
+          {
+            "id": "__proto__",
+            "status": "retry"
+          },
+          {
+            "id": "",
+            "status": "committed"
+          }
+        ],
+        "cleanupFaults": [
+          "__proto__"
+        ]
+      }
+    },
+    {
+      "id": "precommit-cleanup-fault",
+      "kind": "generalization",
+      "input": {
+        "live": 0,
+        "events": [
+          {
+            "type": "stage",
+            "id": "x",
+            "rev": 1
+          },
+          {
+            "type": "cleanup",
+            "id": "x",
+            "ok": false
+          },
+          {
+            "type": "flush",
+            "id": "x"
+          },
+          {
+            "type": "replace",
+            "id": "x"
+          },
+          {
+            "type": "cleanup",
+            "id": "x",
+            "ok": true
+          },
+          {
+            "type": "stage",
+            "id": "X",
+            "rev": 2
+          },
+          {
+            "type": "flush",
+            "id": "X"
+          },
+          {
+            "type": "cleanup",
+            "id": "X",
+            "ok": false
+          }
+        ]
+      },
+      "expected": {
+        "live": 1,
+        "receipts": [
+          {
+            "id": "x",
+            "status": "committed"
+          },
+          {
+            "id": "X",
+            "status": "pending"
+          }
+        ],
+        "cleanupFaults": [
+          "x",
+          "X"
+        ]
+      }
+    },
+    {
+      "id": "empty-after-crash",
+      "kind": "core",
+      "input": {
+        "live": 7,
+        "events": [
+          {
+            "type": "crash"
+          },
+          {
+            "type": "replace",
+            "id": "unseen"
+          },
+          {
+            "type": "cleanup",
+            "id": "unseen",
+            "ok": false
+          }
+        ]
+      },
+      "expected": {
+        "live": 7,
+        "receipts": [],
+        "cleanupFaults": []
+      }
+    }
+  ]
+}

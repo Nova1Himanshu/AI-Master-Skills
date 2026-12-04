@@ -1,0 +1,6 @@
+{
+  "id": "holdout-publication",
+  "domain": "manufacturing-release",
+  "concern": "commit-boundary",
+  "prompt": "Replay a factory firmware-release journal. Input {live,events}; live and revisions are nonnegative integers. Events are {type:'stage',id,rev}, {type:'flush'|'replace'|'fail',id}, {type:'cleanup',id,ok} or {type:'crash'}. IDs are case-sensitive strings. First stage for an id binds its revision permanently and creates a pending transaction. Ignore unknown IDs and subsequent stages with an existing ID. Flush marks a pending transaction durable. Replace only handles pending transactions: commit and update live if flushed and rev > current live; otherwise mark retry. An explicit fail changes only pending transactions to retry. Crash changes every pending transaction to retry. Neither fail nor crash can undo a commit. Cleanup with ok=false on any known id appends that id to cleanupFaults without changing outcomes. Return {live,receipts,cleanupFaults} where receipts is [{id,status}] in first-stage order, status is 'pending', 'committed' or 'retry', and cleanupFaults is in observation order. Do not mutate input."
+}
