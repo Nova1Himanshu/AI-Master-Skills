@@ -1,7 +1,9 @@
 {
   "name": "ai-master-skills",
   "private": true,
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "validate": "node scripts/skills.mjs validate",
     "index:generate": "node scripts/skills.mjs index",
@@ -11,7 +13,10 @@
     "skill:inspect": "node scripts/skills.mjs inspect",
     "skill:sync": "node scripts/skills.mjs sync",
     "capability": "node capabilities/cap-3d-001/cli.mjs",
-    "test": "node --test tests/registry.test.mjs tests/capability-3d.test.mjs"
+    "test": "node capabilities/brain/verify.mjs",
+    "brain": "node capabilities/brain/cli.mjs"
   },
-  "dependencies": { "yaml": "2.9.1" }
+  "dependencies": {
+    "yaml": "2.9.1"
+  }
 }
