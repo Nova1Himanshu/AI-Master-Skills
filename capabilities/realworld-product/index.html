@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Repair Café · Workshop console</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to workshop</a>
+  <header class="masthead">
+    <div class="wrap masthead-content">
+      <p class="brand"><span class="brand-mark" aria-hidden="true">✳</span> Repair Café</p>
+      <nav aria-label="Workshop sections">
+        <a href="#queue">Queue</a>
+        <a href="#intake">Intake</a>
+        <a href="#schedule">Capacity</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap" tabindex="-1">
+    <div class="page-heading">
+      <h1>Workshop console</h1>
+      <p>Log repairs and manage Saturday appointments.</p>
+    </div>
+
+    <div class="refresh-error" id="refresh-error" hidden>
+      <p id="refresh-message" role="alert"></p>
+      <button type="button" id="retry">Retry loading</button>
+    </div>
+    <div class="workspace">
+      <section id="queue" class="panel queue-panel" tabindex="-1" aria-labelledby="queue-title">
+        <div class="queue-heading">
+          <div>
+            <h2 id="queue-title">Repair queue</h2>
+            <p class="muted" id="queue-summary">Loading current workload…</p>
+          </div>
+          <div class="filter">
+            <label for="status-filter">Filter by status</label>
+            <select id="status-filter" disabled>
+              <option value="all">All statuses</option>
+              <option value="queued">Queued</option>
+              <option value="in-progress">In progress</option>
+              <option value="completed">Completed</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+          </div>
+        </div>
+        <p id="queue-update" class="notice" role="status" aria-atomic="true"></p>
+        <p id="queue-state" class="empty" role="status">Loading tickets…</p>
+        <ul id="ticket-list" class="ticket-list" aria-label="Repair tickets" hidden></ul>
+      </section>
+
+      <div class="sidebar">
+        <form id="intake" class="panel intake-panel" tabindex="-1" aria-labelledby="intake-title">
+          <h2 id="intake-title">New repair</h2>
+          <p class="muted" id="intake-hint">Use a fictional alias. All fields except notes are required.</p>
+          <div class="intake-fields">
+            <div class="field">
+              <label for="alias">Fictional alias</label>
+              <input id="alias" name="alias" autocomplete="off" required>
+            </div>
+            <div class="field">
+              <label for="item">Item name</label>
+              <input id="item" name="item" autocomplete="off" required>
+            </div>
+            <div class="paired-fields">
+              <div class="field">
+                <label for="category">Category</label>
+                <select id="category" name="category" required>
+                  <option value="">Select category</option>
+                  <option value="electronics">Electronics</option>
+                  <option value="textiles">Textiles</option>
+                  <option value="household">Household</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="slot">Appointment slot</label>
+                <select id="slot" name="slot" required>
+                  <option value="">Select time</option>
+                  <option value="sat-0900">Saturday 09:00</option>
+                  <option value="sat-1000">Saturday 10:00</option>
+                  <option value="sat-1100">Saturday 11:00</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="notes">Repair notes <span class="optional">(optional)</span></label>
+              <textarea id="notes" name="notes" rows="3" aria-describedby="notes-hint"></textarea>
+              <p class="field-hint" id="notes-hint">Up to 240 characters.</p>
+            </div>
+          </div>
+          <button class="primary" type="submit" id="submit-ticket">Create ticket</button>
+          <p class="notice" id="receipt" tabindex="-1" role="status" aria-atomic="true"></p>
+        </form>
+
+        <section id="schedule" class="panel capacity-panel" tabindex="-1" aria-labelledby="schedule-title">
+          <h2 id="schedule-title">Appointment capacity</h2>
+          <p class="muted" id="capacity-summary" role="status" aria-atomic="true">Loading available spaces…</p>
+          <ul class="slot-list" id="slot-list" aria-label="Saturday availability" hidden></ul>
+        </section>
+      </div>
+    </div>
+  </main>
+</body>
+</html>
