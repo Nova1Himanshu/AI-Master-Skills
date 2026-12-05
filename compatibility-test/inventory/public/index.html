@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Inventory Console</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Operations</p>
+          <h1>Inventory</h1>
+        </div>
+        <button id="open-add" class="button primary" type="button">Add item</button>
+      </header>
+
+      <section class="controls" aria-label="Inventory controls">
+        <label class="search">
+          <span>Search inventory</span>
+          <input id="inventory-search" type="search" placeholder="Name or SKU">
+        </label>
+        <p id="inventory-summary" class="summary" aria-live="polite"></p>
+      </section>
+
+      <p id="app-notice" class="app-notice" role="status" aria-live="polite"></p>
+
+      <section class="table-card" aria-label="Inventory items">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>SKU</th>
+                <th>Quantity</th>
+                <th>Reorder</th>
+                <th>Status</th>
+                <th><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody id="inventory-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <dialog id="item-dialog">
+        <form id="item-form" method="dialog">
+          <header class="dialog-header">
+            <h2 id="dialog-title">Add item</h2>
+            <button id="close-dialog" class="icon-button" type="button" aria-label="Close">×</button>
+          </header>
+          <input id="item-id" type="hidden">
+          <div class="form-grid">
+            <label>
+              <span>Name</span>
+              <input name="name" required maxlength="80">
+            </label>
+            <label>
+              <span>SKU</span>
+              <input name="sku" required maxlength="40">
+            </label>
+            <label>
+              <span>Quantity</span>
+              <input name="quantity" type="number" min="0" step="1" required>
+            </label>
+            <label>
+              <span>Reorder point</span>
+              <input name="reorderPoint" type="number" min="0" step="1" required>
+            </label>
+          </div>
+          <p id="form-error" class="form-error" role="alert"></p>
+          <footer class="dialog-actions">
+            <button id="cancel-dialog" class="button" type="button">Cancel</button>
+            <button class="button primary" type="submit">Save item</button>
+          </footer>
+        </form>
+      </dialog>
+    </main>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

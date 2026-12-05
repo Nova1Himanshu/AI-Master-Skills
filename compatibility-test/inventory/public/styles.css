@@ -1,0 +1,180 @@
+:root {
+  color-scheme: light;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --ink: #17211b;
+  --muted: #667269;
+  --line: #dde5df;
+  --surface: #ffffff;
+  --canvas: #f3f6f3;
+  --green: #1f6a43;
+  --green-dark: #164e33;
+  --danger: #a33a32;
+  --warning: #9a6811;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  color: var(--ink);
+  background: var(--canvas);
+}
+
+button, input { font: inherit; }
+
+.app-shell {
+  width: min(1120px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 40px 0;
+}
+
+.topbar, .controls, .dialog-header, .dialog-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.eyebrow {
+  margin: 0 0 4px;
+  color: var(--green);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+h1, h2, p { margin-top: 0; }
+h1 { margin-bottom: 0; font-size: clamp(32px, 5vw, 48px); letter-spacing: -0.04em; }
+h2 { margin-bottom: 0; }
+
+.button {
+  min-height: 42px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 9px 14px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.button.primary {
+  border-color: var(--green);
+  background: var(--green);
+  color: white;
+  font-weight: 700;
+}
+
+.button.primary:hover { background: var(--green-dark); }
+
+.controls {
+  margin: 28px 0 12px;
+}
+
+.search {
+  display: grid;
+  gap: 6px;
+  width: min(420px, 100%);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.search input, .form-grid input {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 9px 12px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.summary { margin: 0; color: var(--muted); }
+.app-notice {
+  min-height: 20px;
+  margin: 8px 0;
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.table-card {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 10px 30px rgb(31 61 44 / 6%);
+}
+
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 14px 16px; border-bottom: 1px solid var(--line); text-align: left; }
+th { color: var(--muted); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
+tbody tr:last-child td { border-bottom: 0; }
+
+.item-name { font-weight: 800; }
+.sku { color: var(--muted); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+
+.status {
+  display: inline-flex;
+  border-radius: 999px;
+  padding: 5px 9px;
+  background: #edf5ef;
+  color: var(--green);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.status.low { background: #fff4d9; color: var(--warning); }
+.status.out { background: #fdeae7; color: var(--danger); }
+
+.row-actions { display: flex; justify-content: flex-end; gap: 6px; white-space: nowrap; }
+.icon-button {
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 24px;
+  line-height: 1;
+}
+
+.mini-button {
+  min-width: 34px;
+  min-height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: white;
+  cursor: pointer;
+}
+
+.mini-button.danger { color: var(--danger); }
+
+dialog {
+  width: min(560px, calc(100% - 24px));
+  border: 0;
+  border-radius: 12px;
+  padding: 0;
+  box-shadow: 0 24px 80px rgb(17 35 24 / 24%);
+}
+
+dialog::backdrop { background: rgb(23 33 27 / 42%); }
+#item-form { padding: 20px; }
+.dialog-header { margin-bottom: 18px; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.form-grid label { display: grid; gap: 6px; color: var(--muted); font-size: 13px; font-weight: 700; }
+.dialog-actions { justify-content: flex-end; margin-top: 16px; }
+.form-error { min-height: 20px; margin: 10px 0 0; color: var(--danger); font-size: 13px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+
+@media (max-width: 720px) {
+  .app-shell { width: min(100% - 20px, 1120px); padding: 24px 0; }
+  .topbar { align-items: flex-end; }
+  .controls { align-items: flex-end; }
+  .form-grid { grid-template-columns: 1fr; }
+  th:nth-child(4), td:nth-child(4) { display: none; }
+  th, td { padding: 12px 10px; }
+  .row-actions { flex-wrap: wrap; }
+}

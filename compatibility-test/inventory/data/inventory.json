@@ -1,0 +1,23 @@
+[
+  {
+    "id": "2b261e2c-38e2-4da7-9701-a057f196025a",
+    "name": "USB-C Cable",
+    "sku": "CAB-001",
+    "quantity": 18,
+    "reorderPoint": 5
+  },
+  {
+    "id": "fcc1dbc3-f902-4294-8169-0ea53f2b6579",
+    "name": "Wireless Mouse",
+    "sku": "MOU-002",
+    "quantity": 4,
+    "reorderPoint": 6
+  },
+  {
+    "id": "9e59859f-b65b-4400-a3dc-7f725c4fe5c3",
+    "name": "Monitor Stand",
+    "sku": "MON-003",
+    "quantity": 9,
+    "reorderPoint": 3
+  }
+]
