@@ -1,0 +1,746 @@
+{
+  "node": "v24.19.0",
+  "viewportHeight": 900,
+  "fixture": [
+    {
+      "alias": "Workshop Alpha",
+      "item": "Table radio",
+      "category": "electronics",
+      "slot": "sat-0900",
+      "notes": "No sound when switched on."
+    },
+    {
+      "alias": "Workshop Beta",
+      "item": "Canvas bag",
+      "category": "textiles",
+      "slot": "sat-0900",
+      "notes": "Repair a torn handle."
+    },
+    {
+      "alias": "Workshop Gamma",
+      "item": "Desk lamp",
+      "category": "household",
+      "slot": "sat-1000",
+      "notes": "Check the switch."
+    },
+    {
+      "alias": "Workshop Delta",
+      "item": "ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZAB",
+      "category": "household",
+      "slot": "sat-1100",
+      "notes": "Fictional item with a maximum-length label."
+    }
+  ],
+  "measurements": {
+    "cedar-360-fresh": {
+      "width": 360,
+      "documentWidth": 360,
+      "bodyWidth": 360,
+      "fullHeight": 1774,
+      "clippedControls": [],
+      "sections": {
+        "queue": {
+          "left": 16,
+          "right": 344,
+          "top": 728.578125,
+          "bottom": 1034.9375,
+          "width": 328,
+          "height": 306.359375
+        },
+        "schedule": {
+          "left": 16,
+          "right": 344,
+          "top": 300.375,
+          "bottom": 706.984375,
+          "width": 328,
+          "height": 406.609375
+        },
+        "intake": {
+          "left": 33,
+          "right": 327,
+          "top": 1147.390625,
+          "bottom": 1693.296875,
+          "width": 294,
+          "height": 545.90625
+        },
+        "submit-ticket": {
+          "left": 33,
+          "right": 327,
+          "top": 1649.296875,
+          "bottom": 1693.296875,
+          "width": 294,
+          "height": 44
+        }
+      },
+      "queueSummary": "0 queued · 0 in progress",
+      "capacitySummary": "6 spaces available across Saturday"
+    },
+    "cedar-360-populated": {
+      "width": 360,
+      "documentWidth": 360,
+      "bodyWidth": 360,
+      "fullHeight": 2596,
+      "clippedControls": [],
+      "sections": {
+        "queue": {
+          "left": 16,
+          "right": 344,
+          "top": 714.578125,
+          "bottom": 1775.34375,
+          "width": 328,
+          "height": 1060.765625
+        },
+        "schedule": {
+          "left": 16,
+          "right": 344,
+          "top": 300.375,
+          "bottom": 692.984375,
+          "width": 328,
+          "height": 392.609375
+        },
+        "intake": {
+          "left": 33,
+          "right": 327,
+          "top": 1887.796875,
+          "bottom": 2515.28125,
+          "width": 294,
+          "height": 627.484375
+        },
+        "submit-ticket": {
+          "left": 33,
+          "right": 327,
+          "top": 2389.703125,
+          "bottom": 2433.703125,
+          "width": 294,
+          "height": 44
+        }
+      },
+      "queueSummary": "1 queued · 1 in progress",
+      "capacitySummary": "4 spaces available across Saturday",
+      "longBounds": {
+        "left": 33,
+        "right": 327,
+        "top": 1523.984375,
+        "bottom": 1616.796875,
+        "width": 294,
+        "height": 92.8125
+      },
+      "longTextLines": [
+        {
+          "left": 33,
+          "right": 315.671875,
+          "width": 282.671875
+        },
+        {
+          "left": 33,
+          "right": 319.328125,
+          "width": 286.328125
+        },
+        {
+          "left": 33,
+          "right": 326.0625,
+          "width": 293.0625
+        },
+        {
+          "left": 33,
+          "right": 147.96875,
+          "width": 114.96875
+        }
+      ],
+      "longTicketBounds": {
+        "left": 33,
+        "right": 327,
+        "top": 1507.984375,
+        "bottom": 1758.34375,
+        "width": 294,
+        "height": 250.359375
+      }
+    },
+    "cedar-768-fresh": {
+      "width": 768,
+      "documentWidth": 768,
+      "bodyWidth": 768,
+      "fullHeight": 1247,
+      "clippedControls": [],
+      "sections": {
+        "queue": {
+          "left": 24,
+          "right": 744,
+          "top": 422.34375,
+          "bottom": 679.3125,
+          "width": 720,
+          "height": 256.96875
+        },
+        "schedule": {
+          "left": 24,
+          "right": 744,
+          "top": 191.546875,
+          "bottom": 400.75,
+          "width": 720,
+          "height": 209.203125
+        },
+        "intake": {
+          "left": 41,
+          "right": 727,
+          "top": 791.765625,
+          "bottom": 1165.859375,
+          "width": 686,
+          "height": 374.09375
+        },
+        "submit-ticket": {
+          "left": 41,
+          "right": 727,
+          "top": 1121.859375,
+          "bottom": 1165.859375,
+          "width": 686,
+          "height": 44
+        }
+      },
+      "queueSummary": "0 queued · 0 in progress",
+      "capacitySummary": "6 spaces available across Saturday"
+    },
+    "cedar-768-populated": {
+      "width": 768,
+      "documentWidth": 768,
+      "bodyWidth": 768,
+      "fullHeight": 1950,
+      "clippedControls": [],
+      "sections": {
+        "queue": {
+          "left": 24,
+          "right": 744,
+          "top": 422.34375,
+          "bottom": 1325.25,
+          "width": 720,
+          "height": 902.90625
+        },
+        "schedule": {
+          "left": 24,
+          "right": 744,
+          "top": 191.546875,
+          "bottom": 400.75,
+          "width": 720,
+          "height": 209.203125
+        },
+        "intake": {
+          "left": 41,
+          "right": 727,
+          "top": 1437.703125,
+          "bottom": 1869.375,
+          "width": 686,
+          "height": 431.671875
+        },
+        "submit-ticket": {
+          "left": 41,
+          "right": 727,
+          "top": 1767.796875,
+          "bottom": 1811.796875,
+          "width": 686,
+          "height": 44
+        }
+      },
+      "queueSummary": "1 queued · 1 in progress",
+      "capacitySummary": "4 spaces available across Saturday",
+      "longBounds": {
+        "left": 41,
+        "right": 727,
+        "top": 1144.296875,
+        "bottom": 1190.703125,
+        "width": 686,
+        "height": 46.40625
+      },
+      "longTextLines": [
+        {
+          "left": 41,
+          "right": 725.921875,
+          "width": 684.921875
+        },
+        {
+          "left": 41,
+          "right": 333.09375,
+          "width": 292.09375
+        }
+      ],
+      "longTicketBounds": {
+        "left": 41,
+        "right": 727,
+        "top": 1128.296875,
+        "bottom": 1308.25,
+        "width": 686,
+        "height": 179.953125
+      }
+    },
+    "cedar-1440-fresh": {
+      "width": 1440,
+      "documentWidth": 1440,
+      "bodyWidth": 1440,
+      "fullHeight": 1025,
+      "clippedControls": [],
+      "sections": {
+        "queue": {
+          "left": 100,
+          "right": 810.734375,
+          "top": 456.25,
+          "bottom": 745.53125,
+          "width": 710.734375,
+          "height": 289.28125
+        },
+        "schedule": {
+          "left": 100,
+          "right": 1340,
+          "top": 238.5625,
+          "bottom": 434.65625,
+          "width": 1240,
+          "height": 196.09375
+        },
+        "intake": {
+          "left": 856.515625,
+          "right": 1315.796875,
+          "top": 562.65625,
+          "bottom": 936.75,
+          "width": 459.28125,
+          "height": 374.09375
+        },
+        "submit-ticket": {
+          "left": 856.515625,
+          "right": 1315.796875,
+          "top": 892.75,
+          "bottom": 936.75,
+          "width": 459.28125,
+          "height": 44
+        }
+      },
+      "queueSummary": "0 queued · 0 in progress",
+      "capacitySummary": "6 spaces available across Saturday"
+    },
+    "cedar-1440-populated": {
+      "width": 1440,
+      "documentWidth": 1440,
+      "bodyWidth": 1440,
+      "fullHeight": 1438,
+      "clippedControls": [],
+      "sections": {
+        "queue": {
+          "left": 100,
+          "right": 810.734375,
+          "top": 456.25,
+          "bottom": 1373.53125,
+          "width": 710.734375,
+          "height": 917.28125
+        },
+        "schedule": {
+          "left": 100,
+          "right": 1340,
+          "top": 238.5625,
+          "bottom": 434.65625,
+          "width": 1240,
+          "height": 196.09375
+        },
+        "intake": {
+          "left": 856.515625,
+          "right": 1315.796875,
+          "top": 562.65625,
+          "bottom": 994.328125,
+          "width": 459.28125,
+          "height": 431.671875
+        },
+        "submit-ticket": {
+          "left": 856.515625,
+          "right": 1315.796875,
+          "top": 892.75,
+          "bottom": 936.75,
+          "width": 459.28125,
+          "height": 44
+        }
+      },
+      "queueSummary": "1 queued · 1 in progress",
+      "capacitySummary": "4 spaces available across Saturday",
+      "longBounds": {
+        "left": 124.1875,
+        "right": 786.546875,
+        "top": 1185.390625,
+        "bottom": 1231.796875,
+        "width": 662.359375,
+        "height": 46.40625
+      },
+      "longTextLines": [
+        {
+          "left": 124.1875,
+          "right": 783.84375,
+          "width": 659.65625
+        },
+        {
+          "left": 124.1875,
+          "right": 441.546875,
+          "width": 317.359375
+        }
+      ],
+      "longTicketBounds": {
+        "left": 124.1875,
+        "right": 786.546875,
+        "top": 1169.390625,
+        "bottom": 1349.34375,
+        "width": 662.359375,
+        "height": 179.953125
+      }
+    },
+    "maple-360-fresh": {
+      "width": 360,
+      "documentWidth": 360,
+      "bodyWidth": 360,
+      "fullHeight": 1461,
+      "clippedControls": [],
+      "sections": {
+        "queue": {
+          "left": 16,
+          "right": 344,
+          "top": 216.03125,
+          "bottom": 498.375,
+          "width": 328,
+          "height": 282.34375
+        },
+        "schedule": {
+          "left": 16,
+          "right": 344,
+          "top": 1192.46875,
+          "bottom": 1412.96875,
+          "width": 328,
+          "height": 220.5
+        },
+        "intake": {
+          "left": 16,
+          "right": 344,
+          "top": 518.375,
+          "bottom": 1172.46875,
+          "width": 328,
+          "height": 654.09375
+        },
+        "submit-ticket": {
+          "left": 33,
+          "right": 142.46875,
+          "top": 1111.46875,
+          "bottom": 1155.46875,
+          "width": 109.46875,
+          "height": 44
+        }
+      },
+      "queueSummary": "0 queued · 0 in progress",
+      "capacitySummary": "6 of 6 spaces available this Saturday."
+    },
+    "maple-360-populated": {
+      "width": 360,
+      "documentWidth": 360,
+      "bodyWidth": 360,
+      "fullHeight": 2530,
+      "clippedControls": [],
+      "sections": {
+        "queue": {
+          "left": 16,
+          "right": 344,
+          "top": 216.03125,
+          "bottom": 1381.421875,
+          "width": 328,
+          "height": 1165.390625
+        },
+        "schedule": {
+          "left": 16,
+          "right": 344,
+          "top": 2261.515625,
+          "bottom": 2482.015625,
+          "width": 328,
+          "height": 220.5
+        },
+        "intake": {
+          "left": 16,
+          "right": 344,
+          "top": 1401.421875,
+          "bottom": 2241.515625,
+          "width": 328,
+          "height": 840.09375
+        },
+        "submit-ticket": {
+          "left": 33,
+          "right": 142.46875,
+          "top": 1994.515625,
+          "bottom": 2038.515625,
+          "width": 109.46875,
+          "height": 44
+        }
+      },
+      "queueSummary": "1 queued · 1 in progress",
+      "capacitySummary": "4 of 6 spaces available this Saturday.",
+      "longBounds": {
+        "left": 33,
+        "right": 327,
+        "top": 1131.359375,
+        "bottom": 1219.484375,
+        "width": 294,
+        "height": 88.125
+      },
+      "longTextLines": [
+        {
+          "left": 33,
+          "right": 322.828125,
+          "width": 289.828125
+        },
+        {
+          "left": 33,
+          "right": 322.828125,
+          "width": 289.828125
+        },
+        {
+          "left": 33,
+          "right": 322.828125,
+          "width": 289.828125
+        },
+        {
+          "left": 33,
+          "right": 55.796875,
+          "width": 22.796875
+        }
+      ],
+      "longTicketBounds": {
+        "left": 33,
+        "right": 327,
+        "top": 1114.359375,
+        "bottom": 1364.421875,
+        "width": 294,
+        "height": 250.0625
+      }
+    },
+    "maple-768-fresh": {
+      "width": 768,
+      "documentWidth": 768,
+      "bodyWidth": 768,
+      "fullHeight": 1153,
+      "clippedControls": [],
+      "sections": {
+        "queue": {
+          "left": 16,
+          "right": 409.40625,
+          "top": 203.828125,
+          "bottom": 423.578125,
+          "width": 393.40625,
+          "height": 219.75
+        },
+        "schedule": {
+          "left": 429.40625,
+          "right": 752,
+          "top": 881.234375,
+          "bottom": 1105.046875,
+          "width": 322.59375,
+          "height": 223.8125
+        },
+        "intake": {
+          "left": 429.40625,
+          "right": 752,
+          "top": 203.828125,
+          "bottom": 861.234375,
+          "width": 322.59375,
+          "height": 657.40625
+        },
+        "submit-ticket": {
+          "left": 448.0625,
+          "right": 557.53125,
+          "top": 798.578125,
+          "bottom": 842.578125,
+          "width": 109.46875,
+          "height": 44
+        }
+      },
+      "queueSummary": "0 queued · 0 in progress",
+      "capacitySummary": "6 of 6 spaces available this Saturday."
+    },
+    "maple-768-populated": {
+      "width": 768,
+      "documentWidth": 768,
+      "bodyWidth": 768,
+      "fullHeight": 1339,
+      "clippedControls": [],
+      "sections": {
+        "queue": {
+          "left": 16,
+          "right": 409.40625,
+          "top": 203.828125,
+          "bottom": 1195.796875,
+          "width": 393.40625,
+          "height": 991.96875
+        },
+        "schedule": {
+          "left": 429.40625,
+          "right": 752,
+          "top": 1067.234375,
+          "bottom": 1291.046875,
+          "width": 322.59375,
+          "height": 223.8125
+        },
+        "intake": {
+          "left": 429.40625,
+          "right": 752,
+          "top": 203.828125,
+          "bottom": 1047.234375,
+          "width": 322.59375,
+          "height": 843.40625
+        },
+        "submit-ticket": {
+          "left": 448.0625,
+          "right": 557.53125,
+          "top": 798.578125,
+          "bottom": 842.578125,
+          "width": 109.46875,
+          "height": 44
+        }
+      },
+      "queueSummary": "1 queued · 1 in progress",
+      "capacitySummary": "4 of 6 spaces available this Saturday.",
+      "longBounds": {
+        "left": 34.65625,
+        "right": 390.75,
+        "top": 990.109375,
+        "bottom": 1056.203125,
+        "width": 356.09375,
+        "height": 66.09375
+      },
+      "longTextLines": [
+        {
+          "left": 34.65625,
+          "right": 388.1875,
+          "width": 353.53125
+        },
+        {
+          "left": 34.65625,
+          "right": 382.109375,
+          "width": 347.453125
+        },
+        {
+          "left": 34.65625,
+          "right": 225.953125,
+          "width": 191.296875
+        }
+      ],
+      "longTicketBounds": {
+        "left": 34.65625,
+        "right": 390.75,
+        "top": 973.109375,
+        "bottom": 1177.140625,
+        "width": 356.09375,
+        "height": 204.03125
+      }
+    },
+    "maple-1440-fresh": {
+      "width": 1440,
+      "documentWidth": 1440,
+      "bodyWidth": 1440,
+      "fullHeight": 1133,
+      "clippedControls": [],
+      "sections": {
+        "queue": {
+          "left": 104,
+          "right": 843.015625,
+          "top": 246.296875,
+          "bottom": 481.921875,
+          "width": 739.015625,
+          "height": 235.625
+        },
+        "schedule": {
+          "left": 863.015625,
+          "right": 1336,
+          "top": 840.9375,
+          "bottom": 1085.03125,
+          "width": 472.984375,
+          "height": 244.09375
+        },
+        "intake": {
+          "left": 863.015625,
+          "right": 1336,
+          "top": 246.296875,
+          "bottom": 820.9375,
+          "width": 472.984375,
+          "height": 574.640625
+        },
+        "submit-ticket": {
+          "left": 889.609375,
+          "right": 999.078125,
+          "top": 750.34375,
+          "bottom": 794.34375,
+          "width": 109.46875,
+          "height": 44
+        }
+      },
+      "queueSummary": "0 queued · 0 in progress",
+      "capacitySummary": "6 of 6 spaces available this Saturday."
+    },
+    "maple-1440-populated": {
+      "width": 1440,
+      "documentWidth": 1440,
+      "bodyWidth": 1440,
+      "fullHeight": 1295,
+      "clippedControls": [],
+      "sections": {
+        "queue": {
+          "left": 104,
+          "right": 843.015625,
+          "top": 246.296875,
+          "bottom": 1208.109375,
+          "width": 739.015625,
+          "height": 961.8125
+        },
+        "schedule": {
+          "left": 863.015625,
+          "right": 1336,
+          "top": 1002.9375,
+          "bottom": 1247.03125,
+          "width": 472.984375,
+          "height": 244.09375
+        },
+        "intake": {
+          "left": 863.015625,
+          "right": 1336,
+          "top": 246.296875,
+          "bottom": 982.9375,
+          "width": 472.984375,
+          "height": 736.640625
+        },
+        "submit-ticket": {
+          "left": 889.609375,
+          "right": 999.078125,
+          "top": 750.34375,
+          "bottom": 794.34375,
+          "width": 109.46875,
+          "height": 44
+        }
+      },
+      "queueSummary": "1 queued · 1 in progress",
+      "capacitySummary": "4 of 6 spaces available this Saturday.",
+      "longBounds": {
+        "left": 130.59375,
+        "right": 816.421875,
+        "top": 1016.515625,
+        "bottom": 1060.578125,
+        "width": 685.828125,
+        "height": 44.0625
+      },
+      "longTextLines": [
+        {
+          "left": 130.59375,
+          "right": 811.890625,
+          "width": 681.296875
+        },
+        {
+          "left": 130.59375,
+          "right": 341.5625,
+          "width": 210.96875
+        }
+      ],
+      "longTicketBounds": {
+        "left": 130.59375,
+        "right": 816.421875,
+        "top": 999.515625,
+        "bottom": 1181.515625,
+        "width": 685.828125,
+        "height": 182
+      }
+    }
+  },
+  "chrome": "158.0.8127.89"
+}

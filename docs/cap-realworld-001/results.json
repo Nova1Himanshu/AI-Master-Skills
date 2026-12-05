@@ -1,0 +1,168 @@
+[
+  {
+    "arm": "ordinary",
+    "revision": "67a5eaaa8273c63f9625028b63a30a1968d597da",
+    "node": "v24.19.0",
+    "chromeVersion": "158.0.8127.89",
+    "machinePassed": 18,
+    "machineTotal": 18,
+    "elapsedMs": 14441.525,
+    "rows": [
+      {
+        "name": "A1 accessible input and filter labels",
+        "passed": true
+      },
+      {
+        "name": "A2 keyboard-only intake and visible focus",
+        "passed": true
+      },
+      {
+        "name": "F1 intake receipt and actual queue ticket",
+        "passed": true
+      },
+      {
+        "name": "A3 success confirmation focus and accessible reference",
+        "passed": true
+      },
+      {
+        "name": "F2 staff queue filter",
+        "passed": true
+      },
+      {
+        "name": "F3 valid lifecycle and terminal action suppression",
+        "passed": true
+      },
+      {
+        "name": "F4 allocation and release visible in schedule",
+        "passed": true
+      },
+      {
+        "name": "A4 textual queue/capacity and sampled text contrast",
+        "passed": true
+      },
+      {
+        "name": "V1 responsive widths and no clipped controls",
+        "passed": true
+      },
+      {
+        "name": "V4 long item legibility at responsive widths",
+        "passed": true
+      },
+      {
+        "name": "R1 concurrent intake capacity",
+        "passed": true
+      },
+      {
+        "name": "R2 restart preserves tickets and slot availability",
+        "passed": true
+      },
+      {
+        "name": "R3 corrupt state fails closed",
+        "passed": true
+      },
+      {
+        "name": "R4 write failure preserves state and capacity",
+        "passed": true
+      },
+      {
+        "name": "S1 loopback binding and baseline defensive headers",
+        "passed": true
+      },
+      {
+        "name": "S2 invalid and non-JSON requests remain non-mutating",
+        "passed": true
+      },
+      {
+        "name": "S3 explicit foreign origin rejects a normal write",
+        "passed": true
+      },
+      {
+        "name": "S4 API no-store and private artifacts not served",
+        "passed": true
+      }
+    ]
+  },
+  {
+    "arm": "enhanced",
+    "revision": "7e11e5f54fa58db2cba54cf82a776df74f575568",
+    "node": "v24.19.0",
+    "chromeVersion": "158.0.8127.89",
+    "machinePassed": 18,
+    "machineTotal": 18,
+    "elapsedMs": 17505.0753,
+    "rows": [
+      {
+        "name": "A1 accessible input and filter labels",
+        "passed": true
+      },
+      {
+        "name": "A2 keyboard-only intake and visible focus",
+        "passed": true
+      },
+      {
+        "name": "F1 intake receipt and actual queue ticket",
+        "passed": true
+      },
+      {
+        "name": "A3 success confirmation focus and accessible reference",
+        "passed": true
+      },
+      {
+        "name": "F2 staff queue filter",
+        "passed": true
+      },
+      {
+        "name": "F3 valid lifecycle and terminal action suppression",
+        "passed": true
+      },
+      {
+        "name": "F4 allocation and release visible in schedule",
+        "passed": true
+      },
+      {
+        "name": "A4 textual queue/capacity and sampled text contrast",
+        "passed": true
+      },
+      {
+        "name": "V1 responsive widths and no clipped controls",
+        "passed": true
+      },
+      {
+        "name": "V4 long item legibility at responsive widths",
+        "passed": true
+      },
+      {
+        "name": "R1 concurrent intake capacity",
+        "passed": true
+      },
+      {
+        "name": "R2 restart preserves tickets and slot availability",
+        "passed": true
+      },
+      {
+        "name": "R3 corrupt state fails closed",
+        "passed": true
+      },
+      {
+        "name": "R4 write failure preserves state and capacity",
+        "passed": true
+      },
+      {
+        "name": "S1 loopback binding and baseline defensive headers",
+        "passed": true
+      },
+      {
+        "name": "S2 invalid and non-JSON requests remain non-mutating",
+        "passed": true
+      },
+      {
+        "name": "S3 explicit foreign origin rejects a normal write",
+        "passed": true
+      },
+      {
+        "name": "S4 API no-store and private artifacts not served",
+        "passed": true
+      }
+    ]
+  }
+]
