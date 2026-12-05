@@ -214,12 +214,18 @@ export function readSkill(directory, name) {
 export function loadRegistry(root, candidate) {
   const directory = path.join(root, 'skills');
   requireThat(fs.lstatSync(directory).isDirectory(), 'skills must be a real directory');
+  const policyPath = path.join(root, 'catalog-activation.json');
+  const referenceOnly = fs.existsSync(policyPath) ? JSON.parse(fs.readFileSync(policyPath, 'utf8')) : {};
+  requireThat(record(referenceOnly) && Object.entries(referenceOnly).every(([name, reason]) => validName(name) && filled(reason)),
+    'catalog-activation.json must map skill names to review reasons');
   const skills = [];
   const errors = [];
   const sources = new Map();
   const bodies = new Map();
   const existing = fs.readdirSync(directory).sort(compare);
   const names = candidate ? [...existing, candidate.name] : existing;
+  requireThat(Object.keys(referenceOnly).every((name) => names.includes(name)),
+    'catalog-activation.json refers to an absent entry');
   requireThat(!candidate || !existing.some((name) => name.toLowerCase() === candidate.name),
     `Skill already exists: ${candidate?.name}`);
   for (const name of names) {
@@ -231,7 +237,9 @@ export function loadRegistry(root, candidate) {
       requireThat(kind !== 'vendored' || !sources.has(source), `upstream skill path duplicates ${sources.get(source)}`);
       if (bodyHash) bodies.set(bodyHash, name);
       if (kind === 'vendored') sources.set(source, name);
-      skills.push(skill);
+      const reason = Object.hasOwn(referenceOnly, name) ? referenceOnly[name] : undefined;
+      skills.push({ ...skill, activation: skill.kind === 'skill' && !reason ? 'manual' : 'reference',
+        ...(reason ? { activationReason: reason } : {}) });
     } catch (error) {
       errors.push(`${name}: ${error.message}`);
     }

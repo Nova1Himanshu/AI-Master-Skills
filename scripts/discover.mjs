@@ -46,6 +46,7 @@ export function discover(skills, args) {
       name: skill.name, kind: skill.kind, description: skill.description,
       entryPoints: skill.entryPoints.map((point) => `skills/${skill.name}/${point}`),
       verification: skill.verification.status,
+      activation: skill.activation ?? (skill.kind === 'skill' ? 'manual' : 'reference'),
       resources: ranked.slice(0, 3).map(({ resource }) => ({
         path: `skills/${skill.name}/${resource.path}`, type: resource.type, description: resource.description,
       })),

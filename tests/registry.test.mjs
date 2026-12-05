@@ -294,3 +294,22 @@ test('supports non-native catalog entries and syncs only native skills', (t) => 
   assert.deepEqual(fs.readdirSync(target), ['native-skill']);
   assert.match(cli(root, 'sync', 'demo-tool', '--target', target).stderr, /Unknown native skill/);
 });
+
+test('reference-only native skills remain discoverable but cannot be synchronized', (t) => {
+  const { temporary, root } = fixture(t);
+  writeSkill(root, 'active-skill', 'Local guidance for active work.');
+  writeSkill(root, 'archived-skill', 'Example historical guidance for review.');
+  const policy = path.join(root, 'catalog-activation.json');
+  fs.writeFileSync(policy, JSON.stringify({ 'archived-skill': 'Unreviewed executable resources.' }));
+  success(cli(root, 'index'));
+  const hit = JSON.parse(success(cli(root, 'discover', 'archived')))[0];
+  assert.equal(hit.activation, 'reference');
+  const entry = JSON.parse(success(cli(root, 'inspect', 'archived-skill')));
+  assert.equal(entry.activationReason, 'Unreviewed executable resources.');
+  const target = path.join(temporary, 'approved-sync-target');
+  assert.match(cli(root, 'sync', 'archived-skill', '--target', target, '--apply').stderr, /Reference-only skill/);
+  success(cli(root, 'sync', '--all', '--target', target, '--apply'));
+  assert.deepEqual(fs.readdirSync(target), ['active-skill']);
+  fs.writeFileSync(policy, JSON.stringify({ 'misspelled-skill': 'Must fail closed.' }));
+  assert.match(cli(root, 'validate').stderr, /refers to an absent entry/);
+});

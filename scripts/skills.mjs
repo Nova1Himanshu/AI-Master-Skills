@@ -44,15 +44,15 @@ function index(root, skills, check) {
   requireThat(text.split(start).length === 2 && text.split(end).length === 2 && text.indexOf(start) < text.indexOf(end),
     'README.md requires one ordered pair of skill-index markers');
   const rows = [
-    '| Entry | Kind | Use it for | Upstream pin | Licenses | Validation |',
-    '| --- | --- | --- | --- | --- | --- |',
+    '| Entry | Kind | Activation | Use it for | Upstream pin | Licenses | Validation |',
+    '| --- | --- | --- | --- | --- | --- | --- |',
   ];
-  for (const { name, path: skillPath, description, upstream, kind } of skills) {
+  for (const { name, path: skillPath, description, upstream, kind, activation } of skills) {
     const { repository, commit, sourcePath, sourceKind, licenses, validation } = upstream;
     const source = githubRepository(repository);
     const pinned = sourcePath === '.' ? `${source}/commit/${commit}`
       : `${source}/${sourceKind ?? 'tree'}/${commit}/${linkPath(sourcePath)}`;
-    rows.push(`| [${name}](<${linkPath(skillPath)}>) | ${kind} | ${tableCell(description)} | [${commit.slice(0, 12)}](<${pinned}>) | ${tableCell(licenses.join(', '))} | ${tableCell(validation)} |`);
+    rows.push(`| [${name}](<${linkPath(skillPath)}>) | ${kind} | ${activation} | ${tableCell(description)} | [${commit.slice(0, 12)}](<${pinned}>) | ${tableCell(licenses.join(', '))} | ${tableCell(validation)} |`);
   }
   writeIndexFile(path.join(root, 'SKILL_INDEX.json'), JSON.stringify({ version: 2, skills }, null, 2) + '\n', check);
   writeIndexFile(readme, text.slice(0, text.indexOf(start) + start.length) + '\n' + rows.join('\n') + '\n'
@@ -66,7 +66,10 @@ function within(location, parent) {
 }
 
 function sync(root, skills, [selection, ...options]) {
-  const native = skills.filter(({ kind }) => kind === 'skill');
+  const selected = skills.find(({ name }) => name === selection);
+  requireThat(selected?.kind !== 'skill' || selected.activation !== 'reference',
+    `Reference-only skill: ${selection}. Review its catalog record before considering activation.`);
+  const native = skills.filter(({ activation }) => activation === 'manual');
   const chosen = selection === '--all' ? native : native.filter(({ name }) => name === selection);
   requireThat(selection === '--all' || chosen.length, `Unknown native skill: ${selection ?? '(missing)'}`);
   let apply = false;
