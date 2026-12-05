@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+
+# A search's own files: your CV, your answers and what AIHawk records.
+.aihawk/
+aihawk.yaml
+cv.md
+answers.yaml
