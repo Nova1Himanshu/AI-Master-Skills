@@ -1,0 +1,24 @@
+name: Capability experience checks
+on:
+  pull_request:
+    paths:
+      - 'capabilities/experience/**'
+      - 'capabilities/router/**'
+      - '.github/workflows/capability-experience.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  experience:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - run: node --test capabilities/experience/store.test.mjs

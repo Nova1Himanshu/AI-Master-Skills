@@ -1,0 +1,23 @@
+name: Capability agent checks
+on:
+  pull_request:
+    paths:
+      - 'capabilities/agents/**'
+      - '.github/workflows/capability-agents.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  agents:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - run: node --test capabilities/agents/agents.test.mjs

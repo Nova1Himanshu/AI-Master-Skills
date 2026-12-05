@@ -1,0 +1,42 @@
+{
+  "objective": "Generate a connected bridge-shaped fixture",
+  "request": {
+    "task": "mesh.fixture.boxes",
+    "budgetMicroUsd": 0,
+    "allowNetwork": false,
+    "allowExperimental": false
+  },
+  "environment": {
+    "ramGiB": 16,
+    "vramGiB": 0,
+    "readyAdapters": [
+      "cap-3d-001"
+    ]
+  },
+  "boxes": [
+    [
+      0,
+      0,
+      0,
+      1,
+      2,
+      3
+    ],
+    [
+      4,
+      0,
+      0,
+      5,
+      2,
+      3
+    ],
+    [
+      0,
+      0,
+      3,
+      5,
+      2,
+      4
+    ]
+  ]
+}

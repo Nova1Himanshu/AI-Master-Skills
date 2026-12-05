@@ -1,0 +1,15 @@
+{
+  "request": {
+    "task": "mesh.fixture.boxes",
+    "budgetMicroUsd": 0,
+    "allowNetwork": false,
+    "allowExperimental": false
+  },
+  "environment": {
+    "ramGiB": 16,
+    "vramGiB": 4,
+    "readyAdapters": [
+      "cap-3d-001"
+    ]
+  }
+}
