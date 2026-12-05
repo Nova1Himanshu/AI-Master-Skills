@@ -1,0 +1,368 @@
+{
+  "id": "review-focus",
+  "checks": [
+    {
+      "id": "success-moves-owned-focus",
+      "kind": "core",
+      "input": {
+        "focus": "toolbar",
+        "detailOpen": false,
+        "events": [
+          {
+            "type": "start",
+            "id": "x"
+          },
+          {
+            "type": "finish",
+            "id": "x",
+            "ok": true
+          }
+        ]
+      },
+      "expected": {
+        "focus": "detail",
+        "detailOpen": true,
+        "active": null,
+        "announcements": [
+          "ready"
+        ]
+      }
+    },
+    {
+      "id": "manual-away-and-back-is-sticky",
+      "kind": "regression",
+      "input": {
+        "focus": "toolbar",
+        "detailOpen": false,
+        "events": [
+          {
+            "type": "start",
+            "id": "r"
+          },
+          {
+            "type": "focus",
+            "to": "filters"
+          },
+          {
+            "type": "focus",
+            "to": "toolbar"
+          },
+          {
+            "type": "finish",
+            "id": "r",
+            "ok": true
+          }
+        ]
+      },
+      "expected": {
+        "focus": "toolbar",
+        "detailOpen": true,
+        "active": null,
+        "announcements": [
+          "ready"
+        ]
+      }
+    },
+    {
+      "id": "invalid-manual-target-does-not-steal",
+      "kind": "regression",
+      "input": {
+        "focus": "toolbar",
+        "detailOpen": false,
+        "events": [
+          {
+            "type": "start",
+            "id": "r"
+          },
+          {
+            "type": "focus",
+            "to": "detail"
+          },
+          {
+            "type": "finish",
+            "id": "r",
+            "ok": true
+          }
+        ]
+      },
+      "expected": {
+        "focus": "detail",
+        "detailOpen": true,
+        "active": null,
+        "announcements": [
+          "ready"
+        ]
+      }
+    },
+    {
+      "id": "failure-keeps-moved-focus-and-existing-detail",
+      "kind": "core",
+      "input": {
+        "focus": "toolbar",
+        "detailOpen": true,
+        "events": [
+          {
+            "type": "start",
+            "id": "r"
+          },
+          {
+            "type": "focus",
+            "to": "filters"
+          },
+          {
+            "type": "finish",
+            "id": "r",
+            "ok": false
+          }
+        ]
+      },
+      "expected": {
+        "focus": "filters",
+        "detailOpen": true,
+        "active": null,
+        "announcements": [
+          "failed"
+        ]
+      }
+    },
+    {
+      "id": "cancel-and-repeat-start-do-not-reuse-id",
+      "kind": "regression",
+      "input": {
+        "focus": "toolbar",
+        "detailOpen": false,
+        "events": [
+          {
+            "type": "start",
+            "id": "r"
+          },
+          {
+            "type": "focus",
+            "to": "outside"
+          },
+          {
+            "type": "cancel",
+            "id": "r"
+          },
+          {
+            "type": "focus",
+            "to": "toolbar"
+          },
+          {
+            "type": "start",
+            "id": "r"
+          },
+          {
+            "type": "finish",
+            "id": "r",
+            "ok": true
+          },
+          {
+            "type": "start",
+            "id": "n"
+          },
+          {
+            "type": "finish",
+            "id": "n",
+            "ok": false
+          }
+        ]
+      },
+      "expected": {
+        "focus": "toolbar",
+        "detailOpen": false,
+        "active": null,
+        "announcements": [
+          "cancelled",
+          "failed"
+        ]
+      }
+    },
+    {
+      "id": "duplicate-pending-and-stale-completion",
+      "kind": "generalization",
+      "input": {
+        "focus": "toolbar",
+        "detailOpen": false,
+        "events": [
+          {
+            "type": "start",
+            "id": "__proto__"
+          },
+          {
+            "type": "start",
+            "id": "constructor"
+          },
+          {
+            "type": "finish",
+            "id": "constructor",
+            "ok": true
+          },
+          {
+            "type": "cancel",
+            "id": "other"
+          },
+          {
+            "type": "finish",
+            "id": "__proto__",
+            "ok": true
+          },
+          {
+            "type": "focus",
+            "to": "toolbar"
+          },
+          {
+            "type": "start",
+            "id": "constructor"
+          }
+        ]
+      },
+      "expected": {
+        "focus": "toolbar",
+        "detailOpen": true,
+        "active": "constructor",
+        "announcements": [
+          "ready"
+        ]
+      }
+    },
+    {
+      "id": "automatic-fallback-does-not-return-ownership",
+      "kind": "generalization",
+      "input": {
+        "focus": "toolbar",
+        "detailOpen": true,
+        "events": [
+          {
+            "type": "start",
+            "id": "x"
+          },
+          {
+            "type": "focus",
+            "to": "detail"
+          },
+          {
+            "type": "detail",
+            "open": false
+          },
+          {
+            "type": "finish",
+            "id": "x",
+            "ok": true
+          }
+        ]
+      },
+      "expected": {
+        "focus": "toolbar",
+        "detailOpen": true,
+        "active": null,
+        "announcements": [
+          "ready"
+        ]
+      }
+    },
+    {
+      "id": "open-while-other-has-focus-and-cancel",
+      "kind": "core",
+      "input": {
+        "focus": "toolbar",
+        "detailOpen": false,
+        "events": [
+          {
+            "type": "start",
+            "id": "a"
+          },
+          {
+            "type": "detail",
+            "open": true
+          },
+          {
+            "type": "focus",
+            "to": "detail"
+          },
+          {
+            "type": "cancel",
+            "id": "a"
+          }
+        ]
+      },
+      "expected": {
+        "focus": "detail",
+        "detailOpen": true,
+        "active": null,
+        "announcements": [
+          "cancelled"
+        ]
+      }
+    },
+    {
+      "id": "start-when-away-is-not-accepted",
+      "kind": "generalization",
+      "input": {
+        "focus": "outside",
+        "detailOpen": false,
+        "events": [
+          {
+            "type": "start",
+            "id": ""
+          },
+          {
+            "type": "finish",
+            "id": "",
+            "ok": true
+          },
+          {
+            "type": "focus",
+            "to": "toolbar"
+          },
+          {
+            "type": "start",
+            "id": ""
+          },
+          {
+            "type": "finish",
+            "id": "",
+            "ok": true
+          }
+        ]
+      },
+      "expected": {
+        "focus": "detail",
+        "detailOpen": true,
+        "active": null,
+        "announcements": [
+          "ready"
+        ]
+      }
+    },
+    {
+      "id": "detail-closes-while-focused-with-no-job",
+      "kind": "core",
+      "input": {
+        "focus": "detail",
+        "detailOpen": true,
+        "events": [
+          {
+            "type": "detail",
+            "open": false
+          },
+          {
+            "type": "start",
+            "id": "x"
+          },
+          {
+            "type": "finish",
+            "id": "wrong",
+            "ok": true
+          }
+        ]
+      },
+      "expected": {
+        "focus": "toolbar",
+        "detailOpen": false,
+        "active": "x",
+        "announcements": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,627 @@
+{
+  "id": "telemetry-handoff",
+  "checks": [
+    {
+      "id": "epoch-snapshot-deletes-absent",
+      "kind": "regression",
+      "input": {
+        "epoch": 4,
+        "revision": 91,
+        "readings": [
+          [
+            "old",
+            5
+          ],
+          [
+            "retained",
+            2
+          ]
+        ],
+        "events": [
+          {
+            "type": "patch",
+            "epoch": 4,
+            "revision": 93,
+            "remove": [],
+            "put": [
+              [
+                "buffered",
+                6
+              ]
+            ]
+          },
+          {
+            "type": "snapshot",
+            "epoch": 5,
+            "revision": 0,
+            "readings": [
+              [
+                "new",
+                4
+              ]
+            ]
+          },
+          {
+            "type": "patch",
+            "epoch": 4,
+            "revision": 92,
+            "remove": [],
+            "put": [
+              [
+                "stale",
+                99
+              ]
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "epoch": 5,
+        "revision": 0,
+        "readings": [
+          [
+            "new",
+            4
+          ]
+        ],
+        "gap": false
+      }
+    },
+    {
+      "id": "snapshot-keeps-only-future-patches",
+      "kind": "regression",
+      "input": {
+        "epoch": 1,
+        "revision": 10,
+        "readings": [
+          [
+            "a",
+            1
+          ],
+          [
+            "b",
+            2
+          ]
+        ],
+        "events": [
+          {
+            "type": "patch",
+            "epoch": 1,
+            "revision": 14,
+            "remove": [
+              "b"
+            ],
+            "put": [
+              [
+                "z",
+                2
+              ]
+            ]
+          },
+          {
+            "type": "patch",
+            "epoch": 1,
+            "revision": 12,
+            "remove": [],
+            "put": [
+              [
+                "past",
+                8
+              ]
+            ]
+          },
+          {
+            "type": "snapshot",
+            "epoch": 1,
+            "revision": 13,
+            "readings": [
+              [
+                "b",
+                5
+              ],
+              [
+                "n",
+                3
+              ]
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "epoch": 1,
+        "revision": 14,
+        "readings": [
+          [
+            "n",
+            3
+          ],
+          [
+            "z",
+            2
+          ]
+        ],
+        "gap": false
+      }
+    },
+    {
+      "id": "first-future-patch-wins",
+      "kind": "core",
+      "input": {
+        "epoch": 1,
+        "revision": 1,
+        "readings": [
+          [
+            "a",
+            5
+          ]
+        ],
+        "events": [
+          {
+            "type": "patch",
+            "epoch": 1,
+            "revision": 3,
+            "remove": [],
+            "put": [
+              [
+                "c",
+                6
+              ]
+            ]
+          },
+          {
+            "type": "patch",
+            "epoch": 1,
+            "revision": 3,
+            "remove": [],
+            "put": [
+              [
+                "c",
+                9
+              ]
+            ]
+          },
+          {
+            "type": "patch",
+            "epoch": 1,
+            "revision": 2,
+            "remove": [
+              "a"
+            ],
+            "put": [
+              [
+                "b",
+                1
+              ],
+              [
+                "b",
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "epoch": 1,
+        "revision": 3,
+        "readings": [
+          [
+            "b",
+            2
+          ],
+          [
+            "c",
+            6
+          ]
+        ],
+        "gap": false
+      }
+    },
+    {
+      "id": "new-epoch-old-buffer-invisible",
+      "kind": "generalization",
+      "input": {
+        "epoch": 2,
+        "revision": 0,
+        "readings": [
+          [
+            "a",
+            1
+          ]
+        ],
+        "events": [
+          {
+            "type": "patch",
+            "epoch": 2,
+            "revision": 2,
+            "remove": [],
+            "put": [
+              [
+                "old",
+                3
+              ]
+            ]
+          },
+          {
+            "type": "snapshot",
+            "epoch": 3,
+            "revision": 0,
+            "readings": [
+              [
+                "b",
+                7
+              ]
+            ]
+          },
+          {
+            "type": "patch",
+            "epoch": 3,
+            "revision": 1,
+            "remove": [],
+            "put": [
+              [
+                "c",
+                4
+              ]
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "epoch": 3,
+        "revision": 1,
+        "readings": [
+          [
+            "b",
+            7
+          ],
+          [
+            "c",
+            4
+          ]
+        ],
+        "gap": false
+      }
+    },
+    {
+      "id": "gap-before-and-after-stale-authority",
+      "kind": "core",
+      "input": {
+        "epoch": 2,
+        "revision": 2,
+        "readings": [
+          [
+            "a",
+            1
+          ]
+        ],
+        "events": [
+          {
+            "type": "patch",
+            "epoch": 2,
+            "revision": 4,
+            "remove": [],
+            "put": [
+              [
+                "c",
+                4
+              ]
+            ]
+          },
+          {
+            "type": "snapshot",
+            "epoch": 2,
+            "revision": 2,
+            "readings": [
+              [
+                "ignored",
+                5
+              ]
+            ]
+          },
+          {
+            "type": "snapshot",
+            "epoch": 1,
+            "revision": 99,
+            "readings": [
+              [
+                "also-ignored",
+                7
+              ]
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "epoch": 2,
+        "revision": 2,
+        "readings": [
+          [
+            "a",
+            1
+          ]
+        ],
+        "gap": true
+      }
+    },
+    {
+      "id": "future-epoch-patch-before-snapshot",
+      "kind": "regression",
+      "input": {
+        "epoch": 2,
+        "revision": 2,
+        "readings": [
+          [
+            "x",
+            1
+          ]
+        ],
+        "events": [
+          {
+            "type": "patch",
+            "epoch": 3,
+            "revision": 1,
+            "remove": [],
+            "put": [
+              [
+                "foreign",
+                4
+              ]
+            ]
+          },
+          {
+            "type": "snapshot",
+            "epoch": 3,
+            "revision": 0,
+            "readings": [
+              [
+                "base",
+                6
+              ]
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "epoch": 3,
+        "revision": 0,
+        "readings": [
+          [
+            "base",
+            6
+          ]
+        ],
+        "gap": false
+      }
+    },
+    {
+      "id": "repeat-reading-and-prototype-like-sensors",
+      "kind": "generalization",
+      "input": {
+        "epoch": 0,
+        "revision": 0,
+        "readings": [
+          [
+            "x",
+            1
+          ],
+          [
+            "x",
+            3
+          ]
+        ],
+        "events": [
+          {
+            "type": "patch",
+            "epoch": 0,
+            "revision": 1,
+            "remove": [
+              "x"
+            ],
+            "put": [
+              [
+                "__proto__",
+                4
+              ],
+              [
+                "constructor",
+                9
+              ],
+              [
+                "",
+                1
+              ],
+              [
+                "__proto__",
+                5
+              ]
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "epoch": 0,
+        "revision": 1,
+        "readings": [
+          [
+            "",
+            1
+          ],
+          [
+            "__proto__",
+            5
+          ],
+          [
+            "constructor",
+            9
+          ]
+        ],
+        "gap": false
+      }
+    },
+    {
+      "id": "safe-integer-revision-end",
+      "kind": "generalization",
+      "input": {
+        "epoch": 2,
+        "revision": 9007199254740989,
+        "readings": [
+          [
+            "x",
+            1
+          ]
+        ],
+        "events": [
+          {
+            "type": "patch",
+            "epoch": 2,
+            "revision": 9007199254740991,
+            "remove": [
+              "x"
+            ],
+            "put": [
+              [
+                "z",
+                4
+              ]
+            ]
+          },
+          {
+            "type": "patch",
+            "epoch": 2,
+            "revision": 9007199254740990,
+            "remove": [],
+            "put": [
+              [
+                "x",
+                7
+              ]
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "epoch": 2,
+        "revision": 9007199254740991,
+        "readings": [
+          [
+            "z",
+            4
+          ]
+        ],
+        "gap": false
+      }
+    },
+    {
+      "id": "same-epoch-jumps-then-gap-drains",
+      "kind": "regression",
+      "input": {
+        "epoch": 7,
+        "revision": 0,
+        "readings": [
+          [
+            "pre",
+            9
+          ]
+        ],
+        "events": [
+          {
+            "type": "patch",
+            "epoch": 7,
+            "revision": 9,
+            "remove": [],
+            "put": [
+              [
+                "n",
+                4
+              ]
+            ]
+          },
+          {
+            "type": "snapshot",
+            "epoch": 7,
+            "revision": 7,
+            "readings": [
+              [
+                "b",
+                1
+              ],
+              [
+                "b",
+                2
+              ]
+            ]
+          },
+          {
+            "type": "patch",
+            "epoch": 7,
+            "revision": 8,
+            "remove": [],
+            "put": [
+              [
+                "z",
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "epoch": 7,
+        "revision": 9,
+        "readings": [
+          [
+            "b",
+            2
+          ],
+          [
+            "n",
+            4
+          ],
+          [
+            "z",
+            2
+          ]
+        ],
+        "gap": false
+      }
+    },
+    {
+      "id": "empty-events-canonical-output",
+      "kind": "core",
+      "input": {
+        "epoch": 0,
+        "revision": 3,
+        "readings": [
+          [
+            "a",
+            3
+          ],
+          [
+            "Z",
+            2
+          ],
+          [
+            "a",
+            4
+          ]
+        ],
+        "events": []
+      },
+      "expected": {
+        "epoch": 0,
+        "revision": 3,
+        "readings": [
+          [
+            "Z",
+            2
+          ],
+          [
+            "a",
+            4
+          ]
+        ],
+        "gap": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,150 @@
+{
+  "id": "telemetry-handoff",
+  "checks": [
+    {
+      "id": "replacement-tombstones-omitted-sensor",
+      "kind": "regression",
+      "input": {
+        "epoch": 2,
+        "revision": 3,
+        "readings": [
+          [
+            "gone",
+            8
+          ]
+        ],
+        "events": [
+          {
+            "type": "snapshot",
+            "epoch": 2,
+            "revision": 4,
+            "readings": [
+              [
+                "new",
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "epoch": 2,
+        "revision": 4,
+        "readings": [
+          [
+            "new",
+            2
+          ]
+        ],
+        "gap": false
+      }
+    },
+    {
+      "id": "no-buffer-crosses-epoch",
+      "kind": "regression",
+      "input": {
+        "epoch": 1,
+        "revision": 0,
+        "readings": [
+          [
+            "start",
+            1
+          ]
+        ],
+        "events": [
+          {
+            "type": "patch",
+            "epoch": 1,
+            "revision": 2,
+            "remove": [],
+            "put": [
+              [
+                "old",
+                6
+              ]
+            ]
+          },
+          {
+            "type": "snapshot",
+            "epoch": 2,
+            "revision": 0,
+            "readings": [
+              [
+                "new",
+                2
+              ]
+            ]
+          },
+          {
+            "type": "patch",
+            "epoch": 2,
+            "revision": 1,
+            "remove": [],
+            "put": [
+              [
+                "fresh",
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "epoch": 2,
+        "revision": 1,
+        "readings": [
+          [
+            "fresh",
+            1
+          ],
+          [
+            "new",
+            2
+          ]
+        ],
+        "gap": false
+      }
+    },
+    {
+      "id": "patch-basic",
+      "kind": "core",
+      "input": {
+        "epoch": 0,
+        "revision": 0,
+        "readings": [
+          [
+            "x",
+            1
+          ]
+        ],
+        "events": [
+          {
+            "type": "patch",
+            "epoch": 0,
+            "revision": 1,
+            "remove": [
+              "x"
+            ],
+            "put": [
+              [
+                "new",
+                4
+              ]
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "epoch": 0,
+        "revision": 1,
+        "readings": [
+          [
+            "new",
+            4
+          ]
+        ],
+        "gap": false
+      }
+    }
+  ]
+}

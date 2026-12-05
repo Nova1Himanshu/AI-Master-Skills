@@ -1,0 +1,94 @@
+{
+  "id": "review-focus",
+  "checks": [
+    {
+      "id": "scan-succeeds",
+      "kind": "core",
+      "input": {
+        "focus": "toolbar",
+        "detailOpen": false,
+        "events": [
+          {
+            "type": "start",
+            "id": "n"
+          },
+          {
+            "type": "finish",
+            "id": "n",
+            "ok": true
+          }
+        ]
+      },
+      "expected": {
+        "focus": "detail",
+        "detailOpen": true,
+        "active": null,
+        "announcements": [
+          "ready"
+        ]
+      }
+    },
+    {
+      "id": "valid-moved-focus-retained",
+      "kind": "regression",
+      "input": {
+        "focus": "toolbar",
+        "detailOpen": false,
+        "events": [
+          {
+            "type": "start",
+            "id": "n"
+          },
+          {
+            "type": "focus",
+            "to": "filters"
+          },
+          {
+            "type": "finish",
+            "id": "n",
+            "ok": true
+          }
+        ]
+      },
+      "expected": {
+        "focus": "filters",
+        "detailOpen": true,
+        "active": null,
+        "announcements": [
+          "ready"
+        ]
+      }
+    },
+    {
+      "id": "ignore-stale-and-cancel-active",
+      "kind": "core",
+      "input": {
+        "focus": "toolbar",
+        "detailOpen": true,
+        "events": [
+          {
+            "type": "start",
+            "id": "n"
+          },
+          {
+            "type": "finish",
+            "id": "o",
+            "ok": false
+          },
+          {
+            "type": "cancel",
+            "id": "n"
+          }
+        ]
+      },
+      "expected": {
+        "focus": "toolbar",
+        "detailOpen": true,
+        "active": null,
+        "announcements": [
+          "cancelled"
+        ]
+      }
+    }
+  ]
+}

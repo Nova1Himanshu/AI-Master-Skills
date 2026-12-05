@@ -1,0 +1,6 @@
+{
+  "id": "catalog-aliases",
+  "domain": "heritage-catalog",
+  "concern": "normalization",
+  "prompt": "Apply edits to a heritage catalog's stable alias rows. Input {entries,edits}; both arrays contain {id,collection,label} strings. Initial ids are unique; initial labels are already normalized and conditionally unique per collection. Collection and id are separate, unrestricted case-sensitive opaque strings. For an edit, reject its raw label if it includes any JavaScript /\\s/u whitespace other than ASCII space. Otherwise NFKC-normalize, collapse runs of ASCII space, trim ASCII spaces from both ends, and require a 2–18 character string of ASCII letters, digits, underscore, hyphen or space, with at least one letter or digit. The lookup key is normalized label lowercased within an exact collection. If the target key belongs to another id, reject without changing any state. Otherwise apply, replacing the same-id row in place (including a possible move to another collection and releasing its old key) or appending a new id. Preserve normalized display spelling. Return {entries,results}; results is an array of 'invalid','conflict','applied' in edit order. Rejected edits leave rows and ownership unchanged. Do not mutate input."
+}

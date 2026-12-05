@@ -1,0 +1,4 @@
+# Keep the pre-execution SHA-256 fingerprints reproducible on every platform.
+REQUIREMENTS.md -text
+RUBRIC.md -text
+accept.mjs -text

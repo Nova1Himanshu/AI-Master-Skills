@@ -1,0 +1,6 @@
+{
+  "id": "review-focus",
+  "domain": "inspection-workbench",
+  "concern": "focus-continuity",
+  "prompt": "Replay a keyboard-driven inspection review panel. Input {focus,detailOpen,events}. focus is 'toolbar','filters','detail',or 'outside'; initially focus is 'detail' only if detailOpen. Events are {type:'start',id}, {type:'finish',id,ok}, {type:'cancel',id}, {type:'focus',to}, or {type:'detail',open}. Start only when toolbar has focus, no job is active, and that ID has never been accepted before. IDs are arbitrary strings. Valid manual focus events set focus unless targeting closed detail, which is ignored. A valid manual move away from toolbar during an active job permanently releases that job's focus ownership, even if the user returns. A detail event sets visibility; closing focused detail results in toolbar focus but is not a manual move. Ignore finish or cancel if its ID is not active. A matching success opens detail and focuses it only if the job still owns focus, then announces 'ready'. A matching failure keeps current visibility, focuses toolbar only if ownership remains, and announces 'failed'. Matching cancel leaves focus and visibility alone and announces 'cancelled'. All three terminate the job and IDs cannot be reused. Return {focus,detailOpen,active,announcements}; active is current ID or null. Do not mutate input."
+}

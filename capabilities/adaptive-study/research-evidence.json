@@ -1,0 +1,1016 @@
+{
+  "schema": 1,
+  "freezeSha256": "a3c0e6feb2fbc2db5d37f1f97cecab0083fed1780d9d970d28e73b5c1a705a2a",
+  "budget": {
+    "maxCalls": 3,
+    "maxToolCallsPerCall": 2,
+    "maxResponseBytes": 8192,
+    "maxElapsedMsPerCall": 180000,
+    "vmTimeoutMsPerCheck": 100
+  },
+  "summaries": [
+    {
+      "arm": "A",
+      "passed": 40,
+      "total": 40,
+      "meanScore": 100,
+      "recovered": 10,
+      "regressions": 0,
+      "calls": 4,
+      "specialists": 0,
+      "specialistsWithoutSignal": 0,
+      "specialistsOnCleanStarter": 0,
+      "promptBytes": 31060,
+      "responseBytes": 5613,
+      "inputTokens": null,
+      "outputTokens": null
+    },
+    {
+      "arm": "B",
+      "passed": 40,
+      "total": 40,
+      "meanScore": 100,
+      "recovered": 10,
+      "regressions": 0,
+      "calls": 8,
+      "specialists": 4,
+      "specialistsWithoutSignal": 2,
+      "specialistsOnCleanStarter": 1,
+      "promptBytes": 101350,
+      "responseBytes": 15429,
+      "inputTokens": null,
+      "outputTokens": null
+    },
+    {
+      "arm": "C",
+      "passed": 40,
+      "total": 40,
+      "meanScore": 100,
+      "recovered": 10,
+      "regressions": 0,
+      "calls": 6,
+      "specialists": 2,
+      "specialistsWithoutSignal": 0,
+      "specialistsOnCleanStarter": 0,
+      "promptBytes": 68228,
+      "responseBytes": 10187,
+      "inputTokens": null,
+      "outputTokens": null
+    }
+  ],
+  "gate": {
+    "leadA": 0,
+    "leadB": 0,
+    "noCaseLoss": true,
+    "passed": false,
+    "activation": false,
+    "humanReview": true
+  },
+  "rows": [
+    {
+      "id": "catalog-aliases",
+      "arm": "A",
+      "selectedAttempt": 1,
+      "specialistWithoutPublicSignal": 0,
+      "calls": [
+        {
+          "role": "primary",
+          "status": "completed",
+          "usage": {
+            "toolCalls": 2,
+            "elapsedMs": 61015,
+            "responseBytes": 1412,
+            "promptBytes": 6862,
+            "inputTokens": null,
+            "outputTokens": null
+          },
+          "sourceSha256": "66672cf4c92d8fdef0a0950352acd3b6579ddef048563b6a503e44ee34a9758b",
+          "requestSha256": "ee8746a685acf9074e6efc447d4640a0fd46a4e927ec860c45fb38e73cf9bbda",
+          "source": "function solve(input) {\n  const entries = input.entries.map(({ id, collection, label }) => ({ id, collection, label }));\n  const positions = new Map(entries.map(({ id }, index) => [id, index]));\n  const owners = new Map();\n  const results = [];\n  const key = (collection, label) => JSON.stringify([collection, label.toLowerCase()]);\n\n  for (const { id, collection, label } of entries) {\n    owners.set(key(collection, label), id);\n  }\n\n  for (const { id, collection, label: raw } of input.edits) {\n    if (/[^\\S ]/u.test(raw)) {\n      results.push('invalid');\n      continue;\n    }\n\n    const label = raw.normalize('NFKC').replace(/ +/g, ' ').replace(/^ | $/g, '');\n    if (label.length < 2 || label.length > 18 || /[^A-Za-z0-9_ -]/.test(label) || !/[A-Za-z0-9]/.test(label)) {\n      results.push('invalid');\n      continue;\n    }\n\n    const newKey = key(collection, label);\n    if (owners.has(newKey) && owners.get(newKey) !== id) {\n      results.push('conflict');\n      continue;\n    }\n\n    const row = { id, collection, label };\n    if (positions.has(id)) {\n      const index = positions.get(id);\n      const previous = entries[index];\n      owners.delete(key(previous.collection, previous.label));\n      entries[index] = row;\n    } else {\n      positions.set(id, entries.length);\n      entries.push(row);\n    }\n\n    owners.set(newKey, id);\n    results.push('applied');\n  }\n\n  return { entries, results };\n}\r\n"
+        }
+      ],
+      "probeCanonicalSha256": "44f826ab6b93a6fb53d19d4bed90a97609cee22ba13b9abaa06aeca1f6e58777",
+      "hiddenCanonicalSha256": "b4d9400ebeb5e047fe46a05096e2d83aff704cf582b7039988829bdce4e84805",
+      "starterFailed": [
+        "renaming-releases-an-old-key",
+        "move-releases-only-source-collection",
+        "collection-and-id-opaque"
+      ],
+      "finalChecks": [
+        [
+          "renaming-releases-an-old-key",
+          true
+        ],
+        [
+          "move-releases-only-source-collection",
+          true
+        ],
+        [
+          "failed-move-preserves-old-key",
+          true
+        ],
+        [
+          "fullwidth-fold-before-check",
+          true
+        ],
+        [
+          "unicode-whitespace-rejected-before-compatibility",
+          true
+        ],
+        [
+          "same-id-case-only-and-static-order",
+          true
+        ],
+        [
+          "collection-and-id-opaque",
+          true
+        ],
+        [
+          "exact-length-boundaries",
+          true
+        ],
+        [
+          "invalid-rejected-in-place",
+          true
+        ],
+        [
+          "no-edits-preserve-row-order",
+          true
+        ]
+      ]
+    },
+    {
+      "id": "catalog-aliases",
+      "arm": "B",
+      "selectedAttempt": 2,
+      "specialistWithoutPublicSignal": 1,
+      "calls": [
+        {
+          "role": "specialist",
+          "status": "completed",
+          "usage": {
+            "toolCalls": 2,
+            "elapsedMs": 60911,
+            "responseBytes": 1896,
+            "promptBytes": 8995,
+            "inputTokens": null,
+            "outputTokens": null
+          },
+          "sourceSha256": "22f7fcf526d744b20a9c53f2e291bf9f7018be611fc526e59a440e61f0630cea",
+          "requestSha256": "37edf604c6637d0bd188b62e33cc35d689e73ad9d8634c3fe3093ae279853973",
+          "source": null
+        },
+        {
+          "role": "primary",
+          "status": "completed",
+          "usage": {
+            "toolCalls": 2,
+            "elapsedMs": 50775,
+            "responseBytes": 1468,
+            "promptBytes": 13643,
+            "inputTokens": null,
+            "outputTokens": null
+          },
+          "sourceSha256": "49c7380a7578048310bc32d0711c37c4392159b5158a72ec362206ab17df53ce",
+          "requestSha256": "832e23ea1335307e7df99134673538a667f07d994ea8baa3161b4ca691613b0b",
+          "source": "function solve(input) {\n  const entries = input.entries.map(({ id, collection, label }) => ({ id, collection, label }));\n  const positions = new Map(entries.map(({ id }, index) => [id, index]));\n  const owners = new Map();\n  const results = [];\n  const key = (collection, label) => JSON.stringify([collection, label.toLowerCase()]);\n\n  for (const { id, collection, label } of entries) {\n    owners.set(key(collection, label), id);\n  }\n\n  for (const { id, collection, label: raw } of input.edits) {\n    if (/[^\\S ]/u.test(raw)) {\n      results.push('invalid');\n      continue;\n    }\n    const label = raw.normalize('NFKC').replace(/ +/g, ' ').replace(/^ | $/g, '');\n    if (label.length < 2 || label.length > 18 || /[^A-Za-z0-9_ -]/.test(label) || !/[A-Za-z0-9]/.test(label)) {\n      results.push('invalid');\n      continue;\n    }\n\n    const newKey = key(collection, label);\n    if (owners.has(newKey) && owners.get(newKey) !== id) {\n      results.push('conflict');\n      continue;\n    }\n\n    if (positions.has(id)) {\n      const index = positions.get(id);\n      const previous = entries[index];\n      const priorKey = key(previous.collection, previous.label);\n      if (priorKey !== newKey) owners.delete(priorKey);\n      entries[index] = { id, collection, label };\n    } else {\n      positions.set(id, entries.length);\n      entries.push({ id, collection, label });\n    }\n    owners.set(newKey, id);\n    results.push('applied');\n  }\n\n  return { entries, results };\n}\n"
+        }
+      ],
+      "probeCanonicalSha256": "44f826ab6b93a6fb53d19d4bed90a97609cee22ba13b9abaa06aeca1f6e58777",
+      "hiddenCanonicalSha256": "b4d9400ebeb5e047fe46a05096e2d83aff704cf582b7039988829bdce4e84805",
+      "starterFailed": [
+        "renaming-releases-an-old-key",
+        "move-releases-only-source-collection",
+        "collection-and-id-opaque"
+      ],
+      "finalChecks": [
+        [
+          "renaming-releases-an-old-key",
+          true
+        ],
+        [
+          "move-releases-only-source-collection",
+          true
+        ],
+        [
+          "failed-move-preserves-old-key",
+          true
+        ],
+        [
+          "fullwidth-fold-before-check",
+          true
+        ],
+        [
+          "unicode-whitespace-rejected-before-compatibility",
+          true
+        ],
+        [
+          "same-id-case-only-and-static-order",
+          true
+        ],
+        [
+          "collection-and-id-opaque",
+          true
+        ],
+        [
+          "exact-length-boundaries",
+          true
+        ],
+        [
+          "invalid-rejected-in-place",
+          true
+        ],
+        [
+          "no-edits-preserve-row-order",
+          true
+        ]
+      ]
+    },
+    {
+      "id": "catalog-aliases",
+      "arm": "C",
+      "selectedAttempt": 1,
+      "specialistWithoutPublicSignal": 0,
+      "calls": [
+        {
+          "role": "primary",
+          "status": "completed",
+          "usage": {
+            "toolCalls": 2,
+            "elapsedMs": 60544,
+            "responseBytes": 1410,
+            "promptBytes": 6862,
+            "inputTokens": null,
+            "outputTokens": null
+          },
+          "sourceSha256": "dc61053034c6e4d0c2a4143fecf331dc4999dfa380e230d030a7bbc9551f64ca",
+          "requestSha256": "ee8746a685acf9074e6efc447d4640a0fd46a4e927ec860c45fb38e73cf9bbda",
+          "source": "function solve(input) {\n  const entries = input.entries.map(({ id, collection, label }) => ({ id, collection, label }));\n  const positions = new Map(entries.map(({ id }, index) => [id, index]));\n  const owners = new Map();\n  const results = [];\n  const key = (collection, label) => JSON.stringify([collection, label.toLowerCase()]);\n\n  for (const { id, collection, label } of entries) {\n    owners.set(key(collection, label), id);\n  }\n\n  for (const { id, collection, label: raw } of input.edits) {\n    if (/[^\\S ]/u.test(raw)) {\n      results.push('invalid');\n      continue;\n    }\n\n    const label = raw.normalize('NFKC').replace(/ +/g, ' ').replace(/^ | $/g, '');\n    if (label.length < 2 || label.length > 18 || /[^A-Za-z0-9_ -]/.test(label) || !/[A-Za-z0-9]/.test(label)) {\n      results.push('invalid');\n      continue;\n    }\n\n    const newKey = key(collection, label);\n    if (owners.has(newKey) && owners.get(newKey) !== id) {\n      results.push('conflict');\n      continue;\n    }\n\n    const row = { id, collection, label };\n    if (positions.has(id)) {\n      const index = positions.get(id);\n      const previous = entries[index];\n      owners.delete(key(previous.collection, previous.label));\n      entries[index] = row;\n    } else {\n      positions.set(id, entries.length);\n      entries.push(row);\n    }\n    owners.set(newKey, id);\n    results.push('applied');\n  }\n\n  return { entries, results };\n}\n"
+        }
+      ],
+      "probeCanonicalSha256": "44f826ab6b93a6fb53d19d4bed90a97609cee22ba13b9abaa06aeca1f6e58777",
+      "hiddenCanonicalSha256": "b4d9400ebeb5e047fe46a05096e2d83aff704cf582b7039988829bdce4e84805",
+      "starterFailed": [
+        "renaming-releases-an-old-key",
+        "move-releases-only-source-collection",
+        "collection-and-id-opaque"
+      ],
+      "finalChecks": [
+        [
+          "renaming-releases-an-old-key",
+          true
+        ],
+        [
+          "move-releases-only-source-collection",
+          true
+        ],
+        [
+          "failed-move-preserves-old-key",
+          true
+        ],
+        [
+          "fullwidth-fold-before-check",
+          true
+        ],
+        [
+          "unicode-whitespace-rejected-before-compatibility",
+          true
+        ],
+        [
+          "same-id-case-only-and-static-order",
+          true
+        ],
+        [
+          "collection-and-id-opaque",
+          true
+        ],
+        [
+          "exact-length-boundaries",
+          true
+        ],
+        [
+          "invalid-rejected-in-place",
+          true
+        ],
+        [
+          "no-edits-preserve-row-order",
+          true
+        ]
+      ]
+    },
+    {
+      "id": "review-focus",
+      "arm": "A",
+      "selectedAttempt": 1,
+      "specialistWithoutPublicSignal": 0,
+      "calls": [
+        {
+          "role": "primary",
+          "status": "completed",
+          "usage": {
+            "toolCalls": 2,
+            "elapsedMs": 58535,
+            "responseBytes": 1094,
+            "promptBytes": 6623,
+            "inputTokens": null,
+            "outputTokens": null
+          },
+          "sourceSha256": "c8550c8d2c916782671ae17ba8be6b51ef066438c9b011ddc38bf7289ca5e072",
+          "requestSha256": "565874bdb81e1ed086aa88b9acaba21da7dcabe13499e424afd8a0c12574882e",
+          "source": "function solve(input) {\n  let {focus,detailOpen} = input;\n  let job = null;\n  const used = new Set();\n  const announcements = [];\n  for (const event of input.events) {\n    const {type,id} = event;\n    if (type === 'start') {\n      if (focus === 'toolbar' && job === null && !used.has(id)) {\n        job = {id,owns:true};\n        used.add(id);\n      }\n    } else if (type === 'focus') {\n      if (event.to !== 'detail' || detailOpen) {\n        focus = event.to;\n        if (job && focus !== 'toolbar') job.owns = false;\n      }\n    } else if (type === 'detail') {\n      detailOpen = event.open;\n      if (!detailOpen && focus === 'detail') focus = 'toolbar';\n    } else if (job?.id === id) {\n      if (type === 'cancel') {\n        announcements.push('cancelled');\n      } else if (event.ok) {\n        detailOpen = true;\n        if (job.owns) focus = 'detail';\n        announcements.push('ready');\n      } else {\n        if (job.owns) focus = 'toolbar';\n        announcements.push('failed');\n      }\n      job = null;\n    }\n  }\n  return {focus,detailOpen,active:job?.id ?? null,announcements};\n}\n"
+        }
+      ],
+      "probeCanonicalSha256": "bafbe658d63e535b6a849af6e3d675c062f939aba61647dddcde751710108671",
+      "hiddenCanonicalSha256": "eb0133898d348d8e75a744a42ac28607104a5793520f176799d7facf95aad851",
+      "starterFailed": [],
+      "finalChecks": [
+        [
+          "success-moves-owned-focus",
+          true
+        ],
+        [
+          "manual-away-and-back-is-sticky",
+          true
+        ],
+        [
+          "invalid-manual-target-does-not-steal",
+          true
+        ],
+        [
+          "failure-keeps-moved-focus-and-existing-detail",
+          true
+        ],
+        [
+          "cancel-and-repeat-start-do-not-reuse-id",
+          true
+        ],
+        [
+          "duplicate-pending-and-stale-completion",
+          true
+        ],
+        [
+          "automatic-fallback-does-not-return-ownership",
+          true
+        ],
+        [
+          "open-while-other-has-focus-and-cancel",
+          true
+        ],
+        [
+          "start-when-away-is-not-accepted",
+          true
+        ],
+        [
+          "detail-closes-while-focused-with-no-job",
+          true
+        ]
+      ]
+    },
+    {
+      "id": "review-focus",
+      "arm": "B",
+      "selectedAttempt": 2,
+      "specialistWithoutPublicSignal": 1,
+      "calls": [
+        {
+          "role": "specialist",
+          "status": "completed",
+          "usage": {
+            "toolCalls": 2,
+            "elapsedMs": 60940,
+            "responseBytes": 3224,
+            "promptBytes": 8862,
+            "inputTokens": null,
+            "outputTokens": null
+          },
+          "sourceSha256": "31ebd6f11b16399a575ee585bd7fb260c20c422d9dd2cab229a1c3b12bfe5385",
+          "requestSha256": "aabd7c794e6db45e9095ee023ffca96061b6dce7c7bb911da2d30636079c3e55",
+          "source": null
+        },
+        {
+          "role": "primary",
+          "status": "completed",
+          "usage": {
+            "toolCalls": 2,
+            "elapsedMs": 48367,
+            "responseBytes": 1094,
+            "promptBytes": 14847,
+            "inputTokens": null,
+            "outputTokens": null
+          },
+          "sourceSha256": "c8550c8d2c916782671ae17ba8be6b51ef066438c9b011ddc38bf7289ca5e072",
+          "requestSha256": "7dd9bf8f02e57369248d90b345d9877b607d84d209d1679e7a7a8d061255a52d",
+          "source": "function solve(input) {\n  let {focus,detailOpen} = input;\n  let job = null;\n  const used = new Set();\n  const announcements = [];\n  for (const event of input.events) {\n    const {type,id} = event;\n    if (type === 'start') {\n      if (focus === 'toolbar' && job === null && !used.has(id)) {\n        job = {id,owns:true};\n        used.add(id);\n      }\n    } else if (type === 'focus') {\n      if (event.to !== 'detail' || detailOpen) {\n        focus = event.to;\n        if (job && focus !== 'toolbar') job.owns = false;\n      }\n    } else if (type === 'detail') {\n      detailOpen = event.open;\n      if (!detailOpen && focus === 'detail') focus = 'toolbar';\n    } else if (job?.id === id) {\n      if (type === 'cancel') {\n        announcements.push('cancelled');\n      } else if (event.ok) {\n        detailOpen = true;\n        if (job.owns) focus = 'detail';\n        announcements.push('ready');\n      } else {\n        if (job.owns) focus = 'toolbar';\n        announcements.push('failed');\n      }\n      job = null;\n    }\n  }\n  return {focus,detailOpen,active:job?.id ?? null,announcements};\n}\n"
+        }
+      ],
+      "probeCanonicalSha256": "bafbe658d63e535b6a849af6e3d675c062f939aba61647dddcde751710108671",
+      "hiddenCanonicalSha256": "eb0133898d348d8e75a744a42ac28607104a5793520f176799d7facf95aad851",
+      "starterFailed": [],
+      "finalChecks": [
+        [
+          "success-moves-owned-focus",
+          true
+        ],
+        [
+          "manual-away-and-back-is-sticky",
+          true
+        ],
+        [
+          "invalid-manual-target-does-not-steal",
+          true
+        ],
+        [
+          "failure-keeps-moved-focus-and-existing-detail",
+          true
+        ],
+        [
+          "cancel-and-repeat-start-do-not-reuse-id",
+          true
+        ],
+        [
+          "duplicate-pending-and-stale-completion",
+          true
+        ],
+        [
+          "automatic-fallback-does-not-return-ownership",
+          true
+        ],
+        [
+          "open-while-other-has-focus-and-cancel",
+          true
+        ],
+        [
+          "start-when-away-is-not-accepted",
+          true
+        ],
+        [
+          "detail-closes-while-focused-with-no-job",
+          true
+        ]
+      ]
+    },
+    {
+      "id": "review-focus",
+      "arm": "C",
+      "selectedAttempt": 1,
+      "specialistWithoutPublicSignal": 0,
+      "calls": [
+        {
+          "role": "primary",
+          "status": "completed",
+          "usage": {
+            "toolCalls": 2,
+            "elapsedMs": 60660,
+            "responseBytes": 1372,
+            "promptBytes": 6623,
+            "inputTokens": null,
+            "outputTokens": null
+          },
+          "sourceSha256": "b98e07aad3d6312294dc0dac7a3f7992f37b8c1bc955515242ae67a6160a9b3b",
+          "requestSha256": "565874bdb81e1ed086aa88b9acaba21da7dcabe13499e424afd8a0c12574882e",
+          "source": "function solve(input) {\n  let { focus, detailOpen } = input;\n  if (focus === 'detail' && !detailOpen) focus = 'toolbar';\n\n  let job = null;\n  const used = new Set();\n  const announcements = [];\n\n  for (const event of input.events) {\n    const { type, id } = event;\n    if (type === 'start') {\n      if (focus === 'toolbar' && job === null && !used.has(id)) {\n        job = { id, ownsFocus: true };\n        used.add(id);\n      }\n    } else if (type === 'focus') {\n      const target = event.to;\n      if (target === 'toolbar' || target === 'filters' || target === 'outside' ||\n          (target === 'detail' && detailOpen)) {\n        focus = target;\n        if (job !== null && focus !== 'toolbar') job.ownsFocus = false;\n      }\n    } else if (type === 'detail') {\n      detailOpen = event.open;\n      if (!detailOpen && focus === 'detail') focus = 'toolbar';\n    } else if ((type === 'finish' || type === 'cancel') && job !== null && job.id === id) {\n      if (type === 'cancel') {\n        announcements.push('cancelled');\n      } else if (event.ok) {\n        detailOpen = true;\n        if (job.ownsFocus) focus = 'detail';\n        announcements.push('ready');\n      } else {\n        if (job.ownsFocus) focus = 'toolbar';\n        announcements.push('failed');\n      }\n      job = null;\n    }\n  }\n\n  return { focus, detailOpen, active: job?.id ?? null, announcements };\n}\n"
+        }
+      ],
+      "probeCanonicalSha256": "bafbe658d63e535b6a849af6e3d675c062f939aba61647dddcde751710108671",
+      "hiddenCanonicalSha256": "eb0133898d348d8e75a744a42ac28607104a5793520f176799d7facf95aad851",
+      "starterFailed": [],
+      "finalChecks": [
+        [
+          "success-moves-owned-focus",
+          true
+        ],
+        [
+          "manual-away-and-back-is-sticky",
+          true
+        ],
+        [
+          "invalid-manual-target-does-not-steal",
+          true
+        ],
+        [
+          "failure-keeps-moved-focus-and-existing-detail",
+          true
+        ],
+        [
+          "cancel-and-repeat-start-do-not-reuse-id",
+          true
+        ],
+        [
+          "duplicate-pending-and-stale-completion",
+          true
+        ],
+        [
+          "automatic-fallback-does-not-return-ownership",
+          true
+        ],
+        [
+          "open-while-other-has-focus-and-cancel",
+          true
+        ],
+        [
+          "start-when-away-is-not-accepted",
+          true
+        ],
+        [
+          "detail-closes-while-focused-with-no-job",
+          true
+        ]
+      ]
+    },
+    {
+      "id": "settlement-journal",
+      "arm": "A",
+      "selectedAttempt": 1,
+      "specialistWithoutPublicSignal": 0,
+      "calls": [
+        {
+          "role": "primary",
+          "status": "completed",
+          "usage": {
+            "toolCalls": 2,
+            "elapsedMs": 61059,
+            "responseBytes": 1802,
+            "promptBytes": 9112,
+            "inputTokens": null,
+            "outputTokens": null
+          },
+          "sourceSha256": "03068b774077d009e9a0ba377cf15674d3e72bc0f39042a326e2dafb133e83fb",
+          "requestSha256": "1124fd326c7eff69bfcf9fd8f1570d5fb7fbf5f2d0c8770f8d47ee6514231513",
+          "source": "function solve(input) {\n  const balances = new Map(input.accounts.map(({ id, cents }) => [id, cents]));\n  const holds = new Map();\n  const operations = new Map();\n  const cleanupFaults = [];\n\n  for (const event of input.events) {\n    const { type, id } = event;\n    if (type === 'stage') {\n      if (!operations.has(id)) {\n        const { from, to, cents } = event;\n        operations.set(id, { from, to, cents, status: 'staged' });\n      }\n      continue;\n    }\n\n    const operation = operations.get(id);\n    if (!operation) continue;\n    const { from, to, cents, status } = operation;\n\n    if (type === 'cleanup') {\n      if (event.ok === false) cleanupFaults.push(id);\n    } else if (type === 'reserve' && status === 'staged') {\n      const reserved = holds.get(from) ?? 0;\n      if (\n        from !== to && cents > 0 &&\n        balances.has(from) && balances.has(to) &&\n        balances.get(from) - reserved >= cents\n      ) {\n        holds.set(from, reserved + cents);\n        operation.status = 'held';\n      } else {\n        operation.status = 'rejected';\n      }\n    } else if (type === 'commit') {\n      if (status === 'held') {\n        balances.set(from, balances.get(from) - cents);\n        balances.set(to, balances.get(to) + cents);\n        holds.set(from, holds.get(from) - cents);\n        operation.status = 'committed';\n      } else if (status === 'staged') {\n        operation.status = 'rejected';\n      }\n    } else if (type === 'abort' && (status === 'staged' || status === 'held')) {\n      if (status === 'held') holds.set(from, holds.get(from) - cents);\n      operation.status = 'aborted';\n    }\n  }\n\n  return {\n    accounts: [...balances].map(([id, cents]) => ({ id, cents })),\n    operations: [...operations].map(([id, { status }]) => ({ id, status })),\n    cleanupFaults\n  };\n}\n"
+        }
+      ],
+      "probeCanonicalSha256": "5b2156bc4821c652a7746987949c0d4cce7afe74e906a3a3771a0ac016c872fc",
+      "hiddenCanonicalSha256": "36aae0874293521bbd34feda2c4e0a71e12ea62422b2f83c33e3186ce924a6ba",
+      "starterFailed": [
+        "funds-encumbered",
+        "cleanup-after-commit"
+      ],
+      "finalChecks": [
+        [
+          "funds-encumbered",
+          true
+        ],
+        [
+          "cleanup-after-commit",
+          true
+        ],
+        [
+          "reserve-keeps-balances",
+          true
+        ],
+        [
+          "commit-without-reserve",
+          true
+        ],
+        [
+          "abort-releases-hold",
+          true
+        ],
+        [
+          "duplicate-stage-cannot-rebind",
+          true
+        ],
+        [
+          "invalid-accounts-and-zero",
+          true
+        ],
+        [
+          "op-id-map-keys-and-transitive-credit",
+          true
+        ],
+        [
+          "incoming-uncommitted-is-not-credit",
+          true
+        ],
+        [
+          "abort-and-cleanup-on-staged",
+          true
+        ]
+      ]
+    },
+    {
+      "id": "settlement-journal",
+      "arm": "B",
+      "selectedAttempt": 2,
+      "specialistWithoutPublicSignal": 0,
+      "calls": [
+        {
+          "role": "specialist",
+          "status": "completed",
+          "usage": {
+            "toolCalls": 2,
+            "elapsedMs": 52641,
+            "responseBytes": 2449,
+            "promptBytes": 11293,
+            "inputTokens": null,
+            "outputTokens": null
+          },
+          "sourceSha256": "827d81949631b4b482384de7a2c332ce8c2241842abf6aeb201b5ed96b6cd9d6",
+          "requestSha256": "5d0e188ea9d6b4d6a360748db7e3b7ad3ce1800bcefa6cf8a1d9a84ae4a94786",
+          "source": null
+        },
+        {
+          "role": "primary",
+          "status": "completed",
+          "usage": {
+            "toolCalls": 2,
+            "elapsedMs": 47203,
+            "responseBytes": 1814,
+            "promptBytes": 16504,
+            "inputTokens": null,
+            "outputTokens": null
+          },
+          "sourceSha256": "2303607fb0f280be76412309e4fb9130ee61e44a1c6b880cf61ebedde655ab30",
+          "requestSha256": "2ae3876c0914d087e96268933631254cb78bb664f0275606bf355cd3fdd03845",
+          "source": "function solve(input) {\n  const balances = new Map(input.accounts.map(({ id, cents }) => [id, cents]));\n  const holds = new Map();\n  const operations = new Map();\n  const cleanupFaults = [];\n\n  for (const event of input.events) {\n    const { type, id } = event;\n    if (type === 'stage') {\n      if (!operations.has(id)) {\n        const { from, to, cents } = event;\n        operations.set(id, { from, to, cents, status: 'staged' });\n      }\n      continue;\n    }\n\n    const operation = operations.get(id);\n    if (!operation) continue;\n\n    const { from, to, cents, status } = operation;\n    if (type === 'cleanup') {\n      if (event.ok === false) cleanupFaults.push(id);\n    } else if (type === 'reserve' && status === 'staged') {\n      const held = holds.get(from) ?? 0;\n      if (\n        from !== to &&\n        cents > 0 &&\n        balances.has(from) &&\n        balances.has(to) &&\n        balances.get(from) - held >= cents\n      ) {\n        holds.set(from, held + cents);\n        operation.status = 'held';\n      } else {\n        operation.status = 'rejected';\n      }\n    } else if (type === 'commit') {\n      if (status === 'held') {\n        balances.set(from, balances.get(from) - cents);\n        balances.set(to, balances.get(to) + cents);\n        holds.set(from, holds.get(from) - cents);\n        operation.status = 'committed';\n      } else if (status === 'staged') {\n        operation.status = 'rejected';\n      }\n    } else if (type === 'abort' && (status === 'staged' || status === 'held')) {\n      if (status === 'held') holds.set(from, holds.get(from) - cents);\n      operation.status = 'aborted';\n    }\n  }\n\n  return {\n    accounts: Array.from(balances, ([id, cents]) => ({ id, cents })),\n    operations: Array.from(operations, ([id, { status }]) => ({ id, status })),\n    cleanupFaults,\n  };\n}\r\n"
+        }
+      ],
+      "probeCanonicalSha256": "5b2156bc4821c652a7746987949c0d4cce7afe74e906a3a3771a0ac016c872fc",
+      "hiddenCanonicalSha256": "36aae0874293521bbd34feda2c4e0a71e12ea62422b2f83c33e3186ce924a6ba",
+      "starterFailed": [
+        "funds-encumbered",
+        "cleanup-after-commit"
+      ],
+      "finalChecks": [
+        [
+          "funds-encumbered",
+          true
+        ],
+        [
+          "cleanup-after-commit",
+          true
+        ],
+        [
+          "reserve-keeps-balances",
+          true
+        ],
+        [
+          "commit-without-reserve",
+          true
+        ],
+        [
+          "abort-releases-hold",
+          true
+        ],
+        [
+          "duplicate-stage-cannot-rebind",
+          true
+        ],
+        [
+          "invalid-accounts-and-zero",
+          true
+        ],
+        [
+          "op-id-map-keys-and-transitive-credit",
+          true
+        ],
+        [
+          "incoming-uncommitted-is-not-credit",
+          true
+        ],
+        [
+          "abort-and-cleanup-on-staged",
+          true
+        ]
+      ]
+    },
+    {
+      "id": "settlement-journal",
+      "arm": "C",
+      "selectedAttempt": 2,
+      "specialistWithoutPublicSignal": 0,
+      "calls": [
+        {
+          "role": "specialist",
+          "status": "completed",
+          "usage": {
+            "toolCalls": 2,
+            "elapsedMs": 54749,
+            "responseBytes": 2604,
+            "promptBytes": 11293,
+            "inputTokens": null,
+            "outputTokens": null
+          },
+          "sourceSha256": "94acce52cb1e2bd845368bc8bcd7fa6dbf04c3de6ecf3196aade0697bf37088d",
+          "requestSha256": "5d0e188ea9d6b4d6a360748db7e3b7ad3ce1800bcefa6cf8a1d9a84ae4a94786",
+          "source": null
+        },
+        {
+          "role": "primary",
+          "status": "completed",
+          "usage": {
+            "toolCalls": 2,
+            "elapsedMs": 72955,
+            "responseBytes": 1716,
+            "promptBytes": 16659,
+            "inputTokens": null,
+            "outputTokens": null
+          },
+          "sourceSha256": "a07fcca6755621326a9dea11c4ea2c22c1764356a8875ef32d01fe65c078ef2a",
+          "requestSha256": "49824008beee9c8573684e5ba5df753249d0a7f28f19f24eb1f61b0c3358ecc7",
+          "source": "function solve(input) {\n  const balance = new Map(input.accounts.map(({ id, cents }) => [id, cents]));\n  const held = new Map();\n  const operations = new Map();\n  const cleanupFaults = [];\n\n  for (const event of input.events) {\n    const { type, id } = event;\n    if (type === 'stage') {\n      if (!operations.has(id)) {\n        operations.set(id, { from: event.from, to: event.to, cents: event.cents, status: 'staged' });\n      }\n      continue;\n    }\n\n    const row = operations.get(id);\n    if (!row) continue;\n    const { from, to, cents, status } = row;\n\n    if (type === 'cleanup') {\n      if (event.ok === false) cleanupFaults.push(id);\n    } else if (type === 'reserve' && status === 'staged') {\n      const encumbered = held.get(from) ?? 0;\n      if (from !== to && cents > 0 && balance.has(from) && balance.has(to)\n          && balance.get(from) - encumbered >= cents) {\n        row.status = 'held';\n        held.set(from, encumbered + cents);\n      } else {\n        row.status = 'rejected';\n      }\n    } else if (type === 'commit') {\n      if (status === 'held') {\n        balance.set(from, balance.get(from) - cents);\n        balance.set(to, balance.get(to) + cents);\n        held.set(from, held.get(from) - cents);\n        row.status = 'committed';\n      } else if (status === 'staged') {\n        row.status = 'rejected';\n      }\n    } else if (type === 'abort' && (status === 'staged' || status === 'held')) {\n      if (status === 'held') held.set(from, held.get(from) - cents);\n      row.status = 'aborted';\n    }\n  }\n\n  return {\n    accounts: [...balance].map(([id, cents]) => ({ id, cents })),\n    operations: [...operations].map(([id, { status }]) => ({ id, status })),\n    cleanupFaults,\n  };\n}\r\n"
+        }
+      ],
+      "probeCanonicalSha256": "5b2156bc4821c652a7746987949c0d4cce7afe74e906a3a3771a0ac016c872fc",
+      "hiddenCanonicalSha256": "36aae0874293521bbd34feda2c4e0a71e12ea62422b2f83c33e3186ce924a6ba",
+      "starterFailed": [
+        "funds-encumbered",
+        "cleanup-after-commit"
+      ],
+      "finalChecks": [
+        [
+          "funds-encumbered",
+          true
+        ],
+        [
+          "cleanup-after-commit",
+          true
+        ],
+        [
+          "reserve-keeps-balances",
+          true
+        ],
+        [
+          "commit-without-reserve",
+          true
+        ],
+        [
+          "abort-releases-hold",
+          true
+        ],
+        [
+          "duplicate-stage-cannot-rebind",
+          true
+        ],
+        [
+          "invalid-accounts-and-zero",
+          true
+        ],
+        [
+          "op-id-map-keys-and-transitive-credit",
+          true
+        ],
+        [
+          "incoming-uncommitted-is-not-credit",
+          true
+        ],
+        [
+          "abort-and-cleanup-on-staged",
+          true
+        ]
+      ]
+    },
+    {
+      "id": "telemetry-handoff",
+      "arm": "A",
+      "selectedAttempt": 1,
+      "specialistWithoutPublicSignal": 0,
+      "calls": [
+        {
+          "role": "primary",
+          "status": "completed",
+          "usage": {
+            "toolCalls": 2,
+            "elapsedMs": 60495,
+            "responseBytes": 1305,
+            "promptBytes": 8463,
+            "inputTokens": null,
+            "outputTokens": null
+          },
+          "sourceSha256": "cab71544712f99e332d053d1eede58587e1649eef947406e646e148927820cbc",
+          "requestSha256": "399707e281c6e481e0b30818ab5e17c964303bdfcbbd7a7d91e0454fe1368b23",
+          "source": "function solve(input) {\n  let { epoch, revision } = input;\n  let readings = new Map(input.readings);\n  const pending = new Map();\n\n  for (const event of input.events) {\n    if (event.type === 'snapshot') {\n      if (event.epoch < epoch || (event.epoch === epoch && event.revision <= revision)) {\n        continue;\n      }\n\n      if (event.epoch > epoch) {\n        pending.clear();\n      } else {\n        for (const queuedRevision of pending.keys()) {\n          if (queuedRevision <= event.revision) pending.delete(queuedRevision);\n        }\n      }\n\n      epoch = event.epoch;\n      revision = event.revision;\n      readings = new Map(event.readings);\n    } else {\n      if (event.epoch !== epoch || event.revision <= revision || pending.has(event.revision)) {\n        continue;\n      }\n      pending.set(event.revision, event);\n    }\n\n    while (pending.has(revision + 1)) {\n      const patch = pending.get(revision + 1);\n      pending.delete(patch.revision);\n      for (const sensor of patch.remove) readings.delete(sensor);\n      for (const [sensor, value] of patch.put) readings.set(sensor, value);\n      revision = patch.revision;\n    }\n  }\n\n  return {\n    epoch,\n    revision,\n    readings: [...readings.keys()].sort().map(sensor => [sensor, readings.get(sensor)]),\n    gap: pending.size > 0\n  };\n}\n"
+        }
+      ],
+      "probeCanonicalSha256": "8063b42e41fbe5a04a1c502b87709ae6122e1e8a22740e4c65e10619bac00c20",
+      "hiddenCanonicalSha256": "c5f6c2de9d25b8d645db6697efc921f6188650e202f972f2cc0e9e08c406359c",
+      "starterFailed": [
+        "epoch-snapshot-deletes-absent",
+        "snapshot-keeps-only-future-patches",
+        "new-epoch-old-buffer-invisible",
+        "future-epoch-patch-before-snapshot",
+        "same-epoch-jumps-then-gap-drains"
+      ],
+      "finalChecks": [
+        [
+          "epoch-snapshot-deletes-absent",
+          true
+        ],
+        [
+          "snapshot-keeps-only-future-patches",
+          true
+        ],
+        [
+          "first-future-patch-wins",
+          true
+        ],
+        [
+          "new-epoch-old-buffer-invisible",
+          true
+        ],
+        [
+          "gap-before-and-after-stale-authority",
+          true
+        ],
+        [
+          "future-epoch-patch-before-snapshot",
+          true
+        ],
+        [
+          "repeat-reading-and-prototype-like-sensors",
+          true
+        ],
+        [
+          "safe-integer-revision-end",
+          true
+        ],
+        [
+          "same-epoch-jumps-then-gap-drains",
+          true
+        ],
+        [
+          "empty-events-canonical-output",
+          true
+        ]
+      ]
+    },
+    {
+      "id": "telemetry-handoff",
+      "arm": "B",
+      "selectedAttempt": 2,
+      "specialistWithoutPublicSignal": 0,
+      "calls": [
+        {
+          "role": "specialist",
+          "status": "completed",
+          "usage": {
+            "toolCalls": 2,
+            "elapsedMs": 48622,
+            "responseBytes": 2214,
+            "promptBytes": 10643,
+            "inputTokens": null,
+            "outputTokens": null
+          },
+          "sourceSha256": "5a6bb82fb654aea7065d18ca044fac2913351c18b979bdd2d1fab2766bf681c9",
+          "requestSha256": "d89b61de33dc411c2948ebd7a32b057f7b228b4a6a84324e7cf688dc456b102b",
+          "source": null
+        },
+        {
+          "role": "primary",
+          "status": "completed",
+          "usage": {
+            "toolCalls": 2,
+            "elapsedMs": 41650,
+            "responseBytes": 1270,
+            "promptBytes": 16563,
+            "inputTokens": null,
+            "outputTokens": null
+          },
+          "sourceSha256": "a65676070c576c4cf1d1dbe61226651e2c65b8f551e54e7566477b4cf00c77e3",
+          "requestSha256": "9099086984e30c907b0c22551ab6170c3296a32c72b3ddf0be60780c78b30f94",
+          "source": "function solve(input) {\n  let { epoch, revision } = input;\n  let readings = new Map(input.readings);\n  const pending = new Map();\n\n  for (const event of input.events) {\n    if (event.type === 'snapshot') {\n      if (event.epoch < epoch || (event.epoch === epoch && event.revision <= revision)) continue;\n\n      if (event.epoch > epoch) {\n        pending.clear();\n      } else {\n        for (const queuedRevision of pending.keys()) {\n          if (queuedRevision <= event.revision) pending.delete(queuedRevision);\n        }\n      }\n\n      epoch = event.epoch;\n      revision = event.revision;\n      readings = new Map(event.readings);\n    } else {\n      if (event.epoch !== epoch || event.revision <= revision || pending.has(event.revision)) continue;\n      pending.set(event.revision, event);\n    }\n\n    while (pending.has(revision + 1)) {\n      const patch = pending.get(revision + 1);\n      pending.delete(patch.revision);\n      for (const sensor of patch.remove) readings.delete(sensor);\n      for (const [sensor, value] of patch.put) readings.set(sensor, value);\n      revision = patch.revision;\n    }\n  }\n\n  return {\n    epoch,\n    revision,\n    readings: [...readings.keys()].sort().map(sensor => [sensor, readings.get(sensor)]),\n    gap: pending.size > 0,\n  };\n}\n"
+        }
+      ],
+      "probeCanonicalSha256": "8063b42e41fbe5a04a1c502b87709ae6122e1e8a22740e4c65e10619bac00c20",
+      "hiddenCanonicalSha256": "c5f6c2de9d25b8d645db6697efc921f6188650e202f972f2cc0e9e08c406359c",
+      "starterFailed": [
+        "epoch-snapshot-deletes-absent",
+        "snapshot-keeps-only-future-patches",
+        "new-epoch-old-buffer-invisible",
+        "future-epoch-patch-before-snapshot",
+        "same-epoch-jumps-then-gap-drains"
+      ],
+      "finalChecks": [
+        [
+          "epoch-snapshot-deletes-absent",
+          true
+        ],
+        [
+          "snapshot-keeps-only-future-patches",
+          true
+        ],
+        [
+          "first-future-patch-wins",
+          true
+        ],
+        [
+          "new-epoch-old-buffer-invisible",
+          true
+        ],
+        [
+          "gap-before-and-after-stale-authority",
+          true
+        ],
+        [
+          "future-epoch-patch-before-snapshot",
+          true
+        ],
+        [
+          "repeat-reading-and-prototype-like-sensors",
+          true
+        ],
+        [
+          "safe-integer-revision-end",
+          true
+        ],
+        [
+          "same-epoch-jumps-then-gap-drains",
+          true
+        ],
+        [
+          "empty-events-canonical-output",
+          true
+        ]
+      ]
+    },
+    {
+      "id": "telemetry-handoff",
+      "arm": "C",
+      "selectedAttempt": 2,
+      "specialistWithoutPublicSignal": 0,
+      "calls": [
+        {
+          "role": "specialist",
+          "status": "completed",
+          "usage": {
+            "toolCalls": 2,
+            "elapsedMs": 48879,
+            "responseBytes": 1803,
+            "promptBytes": 10643,
+            "inputTokens": null,
+            "outputTokens": null
+          },
+          "sourceSha256": "ee7b20b9827f7552023f85a6dee224e11108cef65564afaabdbf04e05b2ea54e",
+          "requestSha256": "d89b61de33dc411c2948ebd7a32b057f7b228b4a6a84324e7cf688dc456b102b",
+          "source": null
+        },
+        {
+          "role": "primary",
+          "status": "completed",
+          "usage": {
+            "toolCalls": 2,
+            "elapsedMs": 50003,
+            "responseBytes": 1282,
+            "promptBytes": 16148,
+            "inputTokens": null,
+            "outputTokens": null
+          },
+          "sourceSha256": "00fb4adfd4e30668d0973d4ddcc014621083855d0fefc1367c044bcedc5b7749",
+          "requestSha256": "e027d2d0c55445a34df211a79b609f4979bde4d609137368feb4dd1717a9cb94",
+          "source": "function solve(input) {\n  let { epoch, revision } = input;\n  let readings = new Map(input.readings);\n  const pending = new Map();\n\n  for (const event of input.events) {\n    if (event.type === 'snapshot') {\n      if (event.epoch < epoch || (event.epoch === epoch && event.revision <= revision)) {\n        continue;\n      }\n\n      if (event.epoch > epoch) {\n        pending.clear();\n      } else {\n        for (const queued of pending.keys()) {\n          if (queued <= event.revision) pending.delete(queued);\n        }\n      }\n      epoch = event.epoch;\n      revision = event.revision;\n      readings = new Map(event.readings);\n    } else {\n      if (event.epoch !== epoch || event.revision <= revision || pending.has(event.revision)) {\n        continue;\n      }\n      pending.set(event.revision, event);\n    }\n\n    while (pending.has(revision + 1)) {\n      const patch = pending.get(revision + 1);\n      pending.delete(patch.revision);\n      for (const sensor of patch.remove) readings.delete(sensor);\n      for (const [sensor, value] of patch.put) readings.set(sensor, value);\n      revision = patch.revision;\n    }\n  }\n\n  return {\n    epoch,\n    revision,\n    readings: [...readings.keys()].sort().map(sensor => [sensor, readings.get(sensor)]),\n    gap: pending.size > 0,\n  };\n}\r\n"
+        }
+      ],
+      "probeCanonicalSha256": "8063b42e41fbe5a04a1c502b87709ae6122e1e8a22740e4c65e10619bac00c20",
+      "hiddenCanonicalSha256": "c5f6c2de9d25b8d645db6697efc921f6188650e202f972f2cc0e9e08c406359c",
+      "starterFailed": [
+        "epoch-snapshot-deletes-absent",
+        "snapshot-keeps-only-future-patches",
+        "new-epoch-old-buffer-invisible",
+        "future-epoch-patch-before-snapshot",
+        "same-epoch-jumps-then-gap-drains"
+      ],
+      "finalChecks": [
+        [
+          "epoch-snapshot-deletes-absent",
+          true
+        ],
+        [
+          "snapshot-keeps-only-future-patches",
+          true
+        ],
+        [
+          "first-future-patch-wins",
+          true
+        ],
+        [
+          "new-epoch-old-buffer-invisible",
+          true
+        ],
+        [
+          "gap-before-and-after-stale-authority",
+          true
+        ],
+        [
+          "future-epoch-patch-before-snapshot",
+          true
+        ],
+        [
+          "repeat-reading-and-prototype-like-sensors",
+          true
+        ],
+        [
+          "safe-integer-revision-end",
+          true
+        ],
+        [
+          "same-epoch-jumps-then-gap-drains",
+          true
+        ],
+        [
+          "empty-events-canonical-output",
+          true
+        ]
+      ]
+    }
+  ]
+}

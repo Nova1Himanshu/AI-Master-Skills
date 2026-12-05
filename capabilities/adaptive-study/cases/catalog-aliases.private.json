@@ -1,0 +1,514 @@
+{
+  "id": "catalog-aliases",
+  "checks": [
+    {
+      "id": "renaming-releases-an-old-key",
+      "kind": "regression",
+      "input": {
+        "entries": [
+          {
+            "id": "a",
+            "collection": "C",
+            "label": "Alpha"
+          },
+          {
+            "id": "b",
+            "collection": "C",
+            "label": "Beta"
+          }
+        ],
+        "edits": [
+          {
+            "id": "a",
+            "collection": "C",
+            "label": "Gamma"
+          },
+          {
+            "id": "b",
+            "collection": "C",
+            "label": "ALPHA"
+          }
+        ]
+      },
+      "expected": {
+        "entries": [
+          {
+            "id": "a",
+            "collection": "C",
+            "label": "Gamma"
+          },
+          {
+            "id": "b",
+            "collection": "C",
+            "label": "ALPHA"
+          }
+        ],
+        "results": [
+          "applied",
+          "applied"
+        ]
+      }
+    },
+    {
+      "id": "move-releases-only-source-collection",
+      "kind": "generalization",
+      "input": {
+        "entries": [
+          {
+            "id": "a",
+            "collection": "C",
+            "label": "Twin"
+          },
+          {
+            "id": "b",
+            "collection": "D",
+            "label": "Other"
+          }
+        ],
+        "edits": [
+          {
+            "id": "a",
+            "collection": "D",
+            "label": "Twin"
+          },
+          {
+            "id": "b",
+            "collection": "D",
+            "label": "twin"
+          },
+          {
+            "id": "n",
+            "collection": "C",
+            "label": " TWIN "
+          }
+        ]
+      },
+      "expected": {
+        "entries": [
+          {
+            "id": "a",
+            "collection": "D",
+            "label": "Twin"
+          },
+          {
+            "id": "b",
+            "collection": "D",
+            "label": "Other"
+          },
+          {
+            "id": "n",
+            "collection": "C",
+            "label": "TWIN"
+          }
+        ],
+        "results": [
+          "applied",
+          "conflict",
+          "applied"
+        ]
+      }
+    },
+    {
+      "id": "failed-move-preserves-old-key",
+      "kind": "regression",
+      "input": {
+        "entries": [
+          {
+            "id": "a",
+            "collection": "C",
+            "label": "Alpha"
+          },
+          {
+            "id": "b",
+            "collection": "D",
+            "label": "Beta"
+          }
+        ],
+        "edits": [
+          {
+            "id": "a",
+            "collection": "D",
+            "label": "Beta"
+          },
+          {
+            "id": "x",
+            "collection": "C",
+            "label": "Alpha"
+          }
+        ]
+      },
+      "expected": {
+        "entries": [
+          {
+            "id": "a",
+            "collection": "C",
+            "label": "Alpha"
+          },
+          {
+            "id": "b",
+            "collection": "D",
+            "label": "Beta"
+          }
+        ],
+        "results": [
+          "conflict",
+          "conflict"
+        ]
+      }
+    },
+    {
+      "id": "fullwidth-fold-before-check",
+      "kind": "generalization",
+      "input": {
+        "entries": [
+          {
+            "id": "seed",
+            "collection": "C",
+            "label": "Az"
+          }
+        ],
+        "edits": [
+          {
+            "id": "a",
+            "collection": "C",
+            "label": "  Ａｚ "
+          },
+          {
+            "id": "x",
+            "collection": "C",
+            "label": " _９＿ "
+          },
+          {
+            "id": "h",
+            "collection": "C",
+            "label": "‐Bad"
+          }
+        ]
+      },
+      "expected": {
+        "entries": [
+          {
+            "id": "seed",
+            "collection": "C",
+            "label": "Az"
+          },
+          {
+            "id": "x",
+            "collection": "C",
+            "label": "_9_"
+          }
+        ],
+        "results": [
+          "conflict",
+          "applied",
+          "invalid"
+        ]
+      }
+    },
+    {
+      "id": "unicode-whitespace-rejected-before-compatibility",
+      "kind": "regression",
+      "input": {
+        "entries": [],
+        "edits": [
+          {
+            "id": "n",
+            "collection": "x",
+            "label": "A B"
+          },
+          {
+            "id": "n",
+            "collection": "x",
+            "label": " AB"
+          },
+          {
+            "id": "n",
+            "collection": "x",
+            "label": "AB\n"
+          },
+          {
+            "id": "n",
+            "collection": "x",
+            "label": " A  B "
+          }
+        ]
+      },
+      "expected": {
+        "entries": [
+          {
+            "id": "n",
+            "collection": "x",
+            "label": "A B"
+          }
+        ],
+        "results": [
+          "invalid",
+          "invalid",
+          "invalid",
+          "applied"
+        ]
+      }
+    },
+    {
+      "id": "same-id-case-only-and-static-order",
+      "kind": "core",
+      "input": {
+        "entries": [
+          {
+            "id": "b",
+            "collection": "C",
+            "label": "Beta"
+          },
+          {
+            "id": "a",
+            "collection": "C",
+            "label": "Alpha"
+          }
+        ],
+        "edits": [
+          {
+            "id": "a",
+            "collection": "C",
+            "label": "aLPHa"
+          },
+          {
+            "id": "c",
+            "collection": "C",
+            "label": "delta"
+          }
+        ]
+      },
+      "expected": {
+        "entries": [
+          {
+            "id": "b",
+            "collection": "C",
+            "label": "Beta"
+          },
+          {
+            "id": "a",
+            "collection": "C",
+            "label": "aLPHa"
+          },
+          {
+            "id": "c",
+            "collection": "C",
+            "label": "delta"
+          }
+        ],
+        "results": [
+          "applied",
+          "applied"
+        ]
+      }
+    },
+    {
+      "id": "collection-and-id-opaque",
+      "kind": "generalization",
+      "input": {
+        "entries": [
+          {
+            "id": "__proto__",
+            "collection": "a|b",
+            "label": "First"
+          },
+          {
+            "id": "",
+            "collection": "a",
+            "label": "First"
+          }
+        ],
+        "edits": [
+          {
+            "id": "constructor",
+            "collection": "a|b",
+            "label": "FIRST"
+          },
+          {
+            "id": "constructor",
+            "collection": "A",
+            "label": "FIRST"
+          },
+          {
+            "id": "",
+            "collection": "a",
+            "label": "new"
+          },
+          {
+            "id": "b",
+            "collection": "a",
+            "label": "first"
+          }
+        ]
+      },
+      "expected": {
+        "entries": [
+          {
+            "id": "__proto__",
+            "collection": "a|b",
+            "label": "First"
+          },
+          {
+            "id": "",
+            "collection": "a",
+            "label": "new"
+          },
+          {
+            "id": "constructor",
+            "collection": "A",
+            "label": "FIRST"
+          },
+          {
+            "id": "b",
+            "collection": "a",
+            "label": "first"
+          }
+        ],
+        "results": [
+          "conflict",
+          "applied",
+          "applied",
+          "applied"
+        ]
+      }
+    },
+    {
+      "id": "exact-length-boundaries",
+      "kind": "core",
+      "input": {
+        "entries": [],
+        "edits": [
+          {
+            "id": "a",
+            "collection": "X",
+            "label": "A"
+          },
+          {
+            "id": "b",
+            "collection": "X",
+            "label": "A1"
+          },
+          {
+            "id": "c",
+            "collection": "X",
+            "label": "123456789012345678"
+          },
+          {
+            "id": "d",
+            "collection": "X",
+            "label": "1234567890123456789"
+          },
+          {
+            "id": "e",
+            "collection": "X",
+            "label": "_-"
+          },
+          {
+            "id": "f",
+            "collection": "X",
+            "label": "5-"
+          }
+        ]
+      },
+      "expected": {
+        "entries": [
+          {
+            "id": "b",
+            "collection": "X",
+            "label": "A1"
+          },
+          {
+            "id": "c",
+            "collection": "X",
+            "label": "123456789012345678"
+          },
+          {
+            "id": "f",
+            "collection": "X",
+            "label": "5-"
+          }
+        ],
+        "results": [
+          "invalid",
+          "applied",
+          "applied",
+          "invalid",
+          "invalid",
+          "applied"
+        ]
+      }
+    },
+    {
+      "id": "invalid-rejected-in-place",
+      "kind": "regression",
+      "input": {
+        "entries": [
+          {
+            "id": "a",
+            "collection": "C",
+            "label": "Keep"
+          }
+        ],
+        "edits": [
+          {
+            "id": "a",
+            "collection": "C",
+            "label": "bad/alias"
+          },
+          {
+            "id": "b",
+            "collection": "C",
+            "label": "keep"
+          }
+        ]
+      },
+      "expected": {
+        "entries": [
+          {
+            "id": "a",
+            "collection": "C",
+            "label": "Keep"
+          }
+        ],
+        "results": [
+          "invalid",
+          "conflict"
+        ]
+      }
+    },
+    {
+      "id": "no-edits-preserve-row-order",
+      "kind": "core",
+      "input": {
+        "entries": [
+          {
+            "id": "",
+            "collection": "z",
+            "label": "ZZ"
+          },
+          {
+            "id": "x",
+            "collection": "a",
+            "label": "Aa"
+          }
+        ],
+        "edits": []
+      },
+      "expected": {
+        "entries": [
+          {
+            "id": "",
+            "collection": "z",
+            "label": "ZZ"
+          },
+          {
+            "id": "x",
+            "collection": "a",
+            "label": "Aa"
+          }
+        ],
+        "results": []
+      }
+    }
+  ]
+}
