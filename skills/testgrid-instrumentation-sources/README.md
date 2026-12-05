@@ -1,0 +1,25 @@
+# Instrumentation and industrial protocol sources
+
+## Choose a source
+
+Capture authorized raw data before decoding. Record acquisition settings, sequence and clock domains, channel map and fixture identity. Begin with offline loopback or virtual transports to test parsing and buffering. Instrument frontends, buses and vehicle connections can transmit or change state, even when the goal is observation. Leave live checks to a separately approved bench session. The Sigrok Agent Skill stays a reference because its bundled scripts can modify USB-device attachment and depend on an external hardware stack.
+
+## Signal acquisition and protocol roles
+
+The linked files were checked at exact Git commits. Upstream projects, native scripts, and hardware dependencies stay upstream. The table records static source review; it makes no claim that the referenced snapshots were installed or run.
+
+| Priority | Source at its commit | Upstream terms | Compatibility and use |
+| --- | --- | --- | --- |
+| P0 | [libsigrok](https://github.com/sigrokproject/libsigrok/blob/0bc2487778e660f4d3116729b6f4aee2b1996bb0/src/session.c) | [GPL-3.0 family. Check per-file notices.](https://github.com/sigrokproject/libsigrok/blob/0bc2487778e660f4d3116729b6f4aee2b1996bb0/COPYING) | C acquisition sessions, drivers, and file formats. Review GLib and device-specific libraries such as libusb before selecting a build. |
+| P0 | [libsigrokdecode](https://github.com/sigrokproject/libsigrokdecode/blob/71f451443029322d57376214c330b518efd84f88/decoders/uart/pd.py) | [GPL-3.0 family. Check decoder headers.](https://github.com/sigrokproject/libsigrokdecode/blob/71f451443029322d57376214c330b518efd84f88/COPYING) | Python protocol decoders hosted by the C library. GLib and a compatible Python runtime are build dependencies. |
+| P0 | [PySerial](https://github.com/pyserial/pyserial/blob/a5c48d445fbc1943d4fabf8d9090a50fda3172fd/documentation/url_handlers.rst) | [BSD-3-Clause](https://github.com/pyserial/pyserial/blob/a5c48d445fbc1943d4fabf8d9090a50fda3172fd/LICENSE.txt) | Python 3.10+ at this pin. Its loop URL handler permits in-process tests without opening a device. Host arrival time does not establish wire timing. |
+| P1 | [PulseView](https://github.com/sigrokproject/pulseview/blob/af02198741b4e57c9f9b796bd5e6c0f2ae9f2f2b/README) | [GPL-3.0 family. Check per-file notices.](https://github.com/sigrokproject/pulseview/blob/af02198741b4e57c9f9b796bd5e6c0f2ae9f2f2b/COPYING) | Qt waveform and protocol annotations. It depends on the Sigrok libraries and a compatible Qt/Boost/GLib stack. |
+| P1 | [Sigrok Agent Skill](https://github.com/jguy/sigrok-skill/blob/51f9223935cf29ee3b61799a37a79263d82ba334/SKILL.md) | [MIT](https://github.com/jguy/sigrok-skill/blob/51f9223935cf29ee3b61799a37a79263d82ba334/LICENSE) | Pinned native Claude skill inspected as text. Native import is held. It includes autonomous live capture, privileged USB bind/attach, and config sourced as shell code. The SLogic driver and optional I3C decoders are external dependencies with separate pins and terms. |
+| P1 | [PyVISA](https://github.com/pyvisa/pyvisa/blob/a2997728d484764fbd13c0157e4a98a74ceba103/docs/source/introduction/configuring.rst) | [MIT](https://github.com/pyvisa/pyvisa/blob/a2997728d484764fbd13c0157e4a98a74ceba103/LICENSE) | Python 3.10+ at this pin. Match a separately installed VISA implementation or PyVISA-py backend to the instrument interface. Use a simulator before allowing laboratory access. |
+| P1 | [python-can](https://github.com/hardbyte/python-can/blob/86e70bc4ba5d3e8b8198cba2aa16b5894158039f/can/interfaces/virtual.py) | [LGPL-3.0 family. Check module notices.](https://github.com/hardbyte/python-can/blob/86e70bc4ba5d3e8b8198cba2aa16b5894158039f/LICENSE.txt) | Python 3.11+ at this pin. The in-process virtual backend is useful for message plumbing. Actual CAN timing, arbitration and error recovery require bench validation. |
+| P1 | [Pymodbus](https://github.com/pymodbus-dev/pymodbus/blob/080cf3a87eddc4b946e279c236ff334fbb8cdbde/examples/simple_sync_client.py) | [BSD-3-Clause](https://github.com/pymodbus-dev/pymodbus/blob/080cf3a87eddc4b946e279c236ff334fbb8cdbde/LICENSE) | Python 3.10+ at this pin. Serial transport needs PySerial. Treat client examples as network-capable and use inert captures or an isolated simulator. |
+| P2 | [python-udsoncan](https://github.com/pylessard/python-udsoncan/blob/07d7be1fcfd17e41af9a30f1c5573774e45bcdbd/doc/source/index.rst) | [MIT](https://github.com/pylessard/python-udsoncan/blob/07d7be1fcfd17e41af9a30f1c5573774e45bcdbd/LICENSE.txt) | UDS client and service schemas. It requires a separate supported connection and ISO-TP/CAN adapter stack for wire work. Inspect stored responses without a vehicle connection. |
+
+## Verification boundary
+
+Windows, Linux, macOS. Adapter drivers and system permissions may be platform-specific. The Git pins, named paths, and license documents were verified by read-only requests. Live hardware, vendor backends, third-party installations, and upstream workloads were outside this check.

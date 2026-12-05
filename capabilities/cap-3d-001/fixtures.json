@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "bench",
+      "split": "development",
+      "prompt": "Make a low rectangular bench. Use a seat six units wide and three deep, with two solid end supports. Keep the space between the supports open.",
+      "boxes": [[0,0,2,6,3,3], [0,0,0,1,3,2], [5,0,0,6,3,2]]
+    },
+    {
+      "id": "shelving",
+      "split": "development",
+      "prompt": "Make a free-standing open shelving unit, six units wide, two units deep, and five units high. Join two side walls with bottom, middle, and top shelves.",
+      "boxes": [[0,0,0,1,2,5], [5,0,0,6,2,5], [1,0,0,5,2,1], [1,0,2,5,2,3], [1,0,4,5,2,5]]
+    },
+    {
+      "id": "chair",
+      "split": "holdout",
+      "prompt": "Make a four-legged chair with a square seat four units wide and deep, a seat surface at height three, and a full-width backrest rising another three units.",
+      "boxes": [[0,0,2,4,4,3], [0,0,0,1,1,2], [3,0,0,4,1,2], [0,3,0,1,4,2], [3,3,0,4,4,2], [0,3,3,4,4,6]]
+    },
+    {
+      "id": "steps",
+      "split": "holdout",
+      "prompt": "Make one solid block with a two-unit-wide first step, a two-unit-wide middle step, and a one-unit-wide top step. It is three units deep and rises by one unit per step.",
+      "boxes": [[0,0,0,5,3,1], [2,0,1,5,3,2], [4,0,2,5,3,3]]
+    }
+  ]
+}
