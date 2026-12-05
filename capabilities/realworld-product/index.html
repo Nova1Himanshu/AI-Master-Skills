@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Workshop desk · Repair Café</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to workshop desk</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="wordmark">Repair <span>Café</span></div>
+      <nav aria-label="Workshop sections">
+        <a href="#schedule">Capacity</a>
+        <a href="#queue">Queue</a>
+        <a href="#intake">Intake</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" class="workspace" tabindex="-1">
+    <div class="overview">
+      <div>
+        <h1>Workshop desk</h1>
+        <p>Book arrivals and keep Saturday’s repairs moving.</p>
+      </div>
+      <button type="button" id="refresh-board" class="button secondary">Refresh board</button>
+    </div>
+    <p id="board-message" class="feedback board-message" role="status"></p>
+
+    <section id="schedule" class="capacity-panel" aria-labelledby="schedule-heading" tabindex="-1">
+      <div class="section-heading schedule-heading">
+        <h2 id="schedule-heading">Saturday capacity</h2>
+        <p id="capacity-summary">Loading workshop capacity…</p>
+      </div>
+      <ul id="slot-list" class="slots" aria-label="Saturday appointment slots"></ul>
+    </section>
+
+    <div class="work-grid">
+      <section id="queue" class="panel queue-panel" aria-labelledby="queue-heading" tabindex="-1">
+        <div class="section-heading queue-heading">
+          <div>
+            <h2 id="queue-heading">Repair queue</h2>
+            <p id="queue-summary">Loading tickets…</p>
+          </div>
+          <div class="filter-control">
+            <label for="status-filter">Filter by status</label>
+            <select id="status-filter">
+              <option value="all">All statuses</option>
+              <option value="queued">Queued</option>
+              <option value="in-progress">In progress</option>
+              <option value="completed">Completed</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+          </div>
+        </div>
+        <p id="queue-message" class="feedback queue-message" role="status"></p>
+        <div id="ticket-list" class="ticket-list" aria-label="Repair tickets">
+          <p class="empty-state">Loading the repair queue…</p>
+        </div>
+      </section>
+
+      <section class="panel intake-panel" aria-labelledby="intake-heading">
+        <div class="section-heading">
+          <h2 id="intake-heading">New repair</h2>
+          <p>Use a fictional alias for each visitor.</p>
+        </div>
+        <form id="intake" aria-labelledby="intake-heading" tabindex="-1">
+          <div class="form-grid">
+            <div class="field">
+              <label for="alias">Fictional alias</label>
+              <input id="alias" name="alias" autocomplete="off" required>
+            </div>
+            <div class="field">
+              <label for="item">Item name</label>
+              <input id="item" name="item" autocomplete="off" required>
+            </div>
+            <div class="field">
+              <label for="category">Category</label>
+              <select id="category" name="category" required>
+                <option value="" selected>Select category</option>
+                <option value="electronics">Electronics</option>
+                <option value="textiles">Textiles</option>
+                <option value="household">Household</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="slot">Appointment slot</label>
+              <select id="slot" name="slot" required>
+                <option value="" selected>Select a time</option>
+                <option value="sat-0900">Saturday 09:00</option>
+                <option value="sat-1000">Saturday 10:00</option>
+                <option value="sat-1100">Saturday 11:00</option>
+              </select>
+            </div>
+            <div class="field notes-field">
+              <label for="notes">Repair notes <span class="optional">(optional)</span></label>
+              <textarea id="notes" name="notes" rows="3" aria-describedby="notes-hint"></textarea>
+              <p id="notes-hint" class="hint">Up to 240 characters.</p>
+            </div>
+          </div>
+          <button type="submit" id="submit-ticket" class="button primary">Create ticket</button>
+          <div id="receipt" class="feedback receipt" role="status" tabindex="-1" aria-atomic="true"></div>
+        </form>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
