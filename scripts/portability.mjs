@@ -72,7 +72,8 @@ export function createPlan(root, index, { profile, id, selections }) {
     const destination = `resources/${entry.name}/${name === 'SKILL.md' ? 'skill-instructions.md' : name}`;
     requireThat(!payload.has(destination.toLowerCase()), `Case-insensitive destination conflict: ${destination}`);
     payload.set(destination.toLowerCase(), { bytes,
-      meta: { path: destination, catalog: entry.name, sourceFile, type: resource.type, sha256: digest(bytes), sourceMapping: resource.source } });
+      meta: { path: destination, catalog: entry.name, sourceFile, type: resource.type, sha256: digest(bytes), sourceMapping: resource.source,
+        licenses: resource.licenses?.length ? resource.licenses : entry.upstream.licenses } });
   }
 
   for (const item of requested) {
@@ -152,18 +153,18 @@ export function install(plan, target, expectedHash) {
   });
 }
 
-function listFiles(root, prefix = '') {
-  const files = [];
+function inventoryPack(root, prefix = '') {
+  const paths = [];
   for (const item of fs.readdirSync(path.join(root, prefix), { withFileTypes: true })) {
     const relative = path.posix.join(prefix, item.name);
     requireThat(!item.isSymbolicLink(), `Unexpected link in pack: ${relative}`);
-    if (item.isDirectory()) files.push(...listFiles(root, relative));
+    if (item.isDirectory()) paths.push(`${relative}/`, ...inventoryPack(root, relative));
     else {
       requireThat(item.isFile(), `Unexpected pack file type: ${relative}`);
-      files.push(relative);
+      paths.push(relative);
     }
   }
-  return files.sort(compare);
+  return paths.sort(compare);
 }
 
 export function rollback(target, profile, id, expectedHash) {
@@ -174,7 +175,13 @@ export function rollback(target, profile, id, expectedHash) {
     const destination = safeDirectory(path.join(packs, id));
     const { manifest, sha256 } = JSON.parse(regularFile(destination, 'INSTALL.json'));
     requireThat(sha256 === expectedHash && digest(JSON.stringify(manifest)) === sha256 && manifest.id === id && manifest.profile === profile, 'Rollback requires the original installation SHA-256');
-    requireThat(JSON.stringify(listFiles(destination)) === JSON.stringify(['INSTALL.json', ...manifest.files.map(({ path }) => path)].sort(compare)), 'Pack has added or missing files');
+    const expected = new Set(['INSTALL.json']);
+    for (const file of manifest.files) {
+      const segments = relativePath(file.path).split('/');
+      for (let i = 1; i < segments.length; i++) expected.add(`${segments.slice(0, i).join('/')}/`);
+      expected.add(file.path);
+    }
+    requireThat(JSON.stringify(inventoryPack(destination)) === JSON.stringify([...expected].sort(compare)), 'Pack has added or missing files or directories');
     for (const item of manifest.files) requireThat(digest(regularFile(destination, item.path)) === item.sha256, `Pack resource changed: ${item.path}`);
     const archive = fs.mkdtempSync(path.join(packs, '.rollback-'));
     const archived = path.join(archive, id);

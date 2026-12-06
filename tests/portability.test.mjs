@@ -60,6 +60,19 @@ test('rollback preserves altered packs and reports existing locks', (t) => {
   assert.throws(() => install(next, target, next.sha256), { code: 'EEXIST' });
 });
 
+test('passive packs retain resource license scope and rollback preserves added directories', (t) => {
+  const entry = structuredClone(index.find(({ name }) => name === 'portable-agent-contract'));
+  entry.upstream.licenses = ['LicenseRef-Repository-Owner', 'LicenseRef-Scoped'];
+  entry.resources.find(({ path }) => path === 'decisions.md').licenses = ['LicenseRef-Scoped'];
+  const candidate = createPlan(root, [entry], { profile: 'local-llm', id: 'fixture', selections: [entry.name] });
+  assert.deepEqual(candidate.manifest.files.find(({ sourceFile }) => sourceFile.endsWith('decisions.md')).licenses, ['LicenseRef-Scoped']);
+  const target = stage(t);
+  const { destination } = install(candidate, target, candidate.sha256);
+  fs.mkdirSync(path.join(destination, 'local-notes'));
+  assert.throws(() => rollback(target, 'local-llm', 'fixture', candidate.sha256), /added or missing/);
+  assert(fs.statSync(path.join(destination, 'local-notes')).isDirectory());
+});
+
 test('dependencies fail closed for cycles, missing paths and executable resources', (t) => {
   const options = { profile: 'local-llm', id: 'fixture', selections: ['portable-agent-contract'] };
   const entry = structuredClone(index.find(({ name }) => name === 'portable-agent-contract'));
