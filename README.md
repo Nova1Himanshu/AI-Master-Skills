@@ -4,6 +4,8 @@ Each catalog entry lives under `skills/<name>/`. Native Codex skills have a `SKI
 
 ## Capability benchmarks
 
+[AI Brain V1 quick start](docs/ai-brain-v1.md) — unified offline demonstration, model-backed experiment, memory and validation commands.
+
 [CAP-3D-001](docs/cap-3d-001.md) compares procedural and skill-assisted mesh generation and records the evidence for reviewed recipe updates.
 
 ## Skill index

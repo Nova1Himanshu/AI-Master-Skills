@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <meta name="color-scheme" content="light">
+ <title>Admissions Studio | Northfield Academy Demo</title>
+ <link rel="stylesheet" href="/styles.css">
+ <script type="module" src="/app.mjs"></script>
+</head>
+<body>
+ <a class="skip" href="#main">Skip to content</a>
+ <header class="top"><div class="shell top-inner">
+  <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">N</span><span>Northfield <strong>Academy</strong><small>ADMISSIONS STUDIO</small></span></a>
+  <span class="demo-tag">LOCAL DEMO</span>
+ </div></header>
+ <main class="shell" id="main">
+  <section class="hero" aria-labelledby="hero-title">
+   <div><p class="eyebrow">A SIMPLER FIRST STEP</p><h1 id="hero-title">Start a new<br><em>school journey.</em></h1><p>Explore the admissions experience: request a campus appointment, receive an application reference and manage its progress in one place.</p><a class="button light" href="#application">Request a visit <span aria-hidden="true">↗</span></a></div>
+   <aside class="hero-note"><span class="number">01 / 03</span><div class="hero-symbol" aria-hidden="true">✳</div><h2>From enquiry<br>to opportunity.</h2><p>Choose a time. Submit a demo request. Follow its status.</p></aside>
+  </section>
+  <p class="privacy"><strong>Demonstration only.</strong> Use fictional aliases, not real student or parent information. No messages are sent. Staff controls are simulated.</p>
+  <section class="metrics" aria-label="Application overview">
+   <article><span>Total requests</span><strong id="total">—</strong></article><article><span>Pending review</span><strong id="pending">—</strong></article><article><span>Confirmed visits</span><strong id="confirmed">—</strong></article><article><span>Available places</span><strong id="available">—</strong></article>
+  </section>
+  <div class="workspace">
+   <section class="panel" id="application" aria-labelledby="application-title">
+    <p class="eyebrow ink">01 / PARENT EXPERIENCE</p><h2 id="application-title">Request an appointment</h2><p class="muted">Complete the three fields to create a fictional enquiry.</p>
+    <form id="enquiry">
+     <label for="alias">Demo student alias</label><input id="alias" name="alias" required minlength="2" maxlength="40" placeholder="e.g. Demo Student A" autocomplete="off" aria-describedby="alias-help"><small id="alias-help">Use letters, digits, spaces or hyphens only.</small>
+     <label for="grade">Applying for grade</label><select id="grade" name="grade" required disabled><option value="">Select grade</option></select>
+     <label for="slot">Preferred appointment</label><select id="slot" name="slot" required disabled><option value="">Select a demo slot</option></select><small>Illustrative weekly time slots, not actual calendar bookings.</small>
+     <button class="button primary" id="submit" disabled type="submit">Submit demo request <span aria-hidden="true">→</span></button>
+    </form>
+    <div id="receipt" class="receipt" role="status" aria-live="polite" hidden></div>
+   </section>
+   <section class="panel staff" aria-labelledby="staff-title">
+    <div class="staff-heading"><div><p class="eyebrow ink">02 / SIMULATED STAFF DESK</p><h2 id="staff-title">Applications</h2></div><span class="pill">DEMO ACCESS</span></div>
+    <p class="muted">Review requests and confirm or cancel appointments. Changes are saved locally.</p>
+    <label for="filter">Filter by status</label><select id="filter"><option value="all">All applications</option><option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="cancelled">Cancelled</option></select>
+    <div id="applications" class="applications"><p class="empty">Loading demo requests…</p></div>
+   </section>
+  </div>
+  <p id="message" class="message" role="status" aria-live="polite" aria-atomic="true"></p>
+ </main>
+ <footer class="shell foot"><span>Northfield Academy · Fictional school</span><span>Admissions Studio / Product capability pilot</span></footer>
+</body>
+</html>
