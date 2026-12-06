@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Portable Capability Interface",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "id", "kind", "purpose", "resources", "requires", "effects", "verification"],
+  "properties": {
+    "version": { "const": 1 },
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 64 },
+    "kind": { "enum": ["skill", "knowledge", "tool", "memory", "workflow", "evaluation", "example", "project"] },
+    "purpose": { "type": "string", "minLength": 1 },
+    "resources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["catalog", "path", "sha256", "licenses"],
+        "properties": {
+          "catalog": { "type": "string" },
+          "path": { "type": "string" },
+          "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+          "licenses": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["repository", "revision", "path"],
+            "properties": {
+              "repository": { "type": "string", "format": "uri" },
+              "revision": { "type": "string", "pattern": "^[a-f0-9]{40}([a-f0-9]{24})?$" },
+              "path": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "requires": { "type": "array", "uniqueItems": true, "items": { "type": "string" } },
+    "effects": { "enum": ["none", "read", "approval-required"] },
+    "verification": { "enum": ["unverified", "static", "synthetic", "live"] }
+  }
+}

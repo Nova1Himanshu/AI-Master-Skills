@@ -1,0 +1,42 @@
+{
+  "codex": {
+    "delivery": "explicit-reference",
+    "documentedNativeSkillPath": ".agents/skills/<id>/SKILL.md",
+    "nativeActivation": "separate existing skill:sync flow for eligible entries",
+    "toolMemoryHookSetup": "host managed; excluded from portable installation",
+    "verification": "public documentation; native detection not tested in Phase 005",
+    "source": "https://developers.openai.com/codex/skills"
+  },
+  "claude-code": {
+    "delivery": "explicit-reference",
+    "documentedNativeSkillPath": ".claude/skills/<id>/SKILL.md",
+    "nativeActivation": "separate host installation; supports disable-model-invocation for manual skills",
+    "toolMemoryHookSetup": "host managed; excluded from portable installation",
+    "verification": "public documentation; native detection not tested in Phase 005",
+    "source": "https://code.claude.com/docs/en/skills"
+  },
+  "cursor": {
+    "delivery": "explicit-reference",
+    "documentedNativeSkillPath": ".cursor/skills/<id>/SKILL.md",
+    "nativeActivation": "separate host installation; behavior depends on Cursor version",
+    "toolMemoryHookSetup": "host managed; excluded from portable installation",
+    "verification": "first-party 2.4 release evidence; current runtime not verified",
+    "source": "https://prod.cursor.com/changelog/2-4"
+  },
+  "gemini": {
+    "delivery": "explicit-reference",
+    "documentedNativeSkillPath": ".gemini/skills/<id>/SKILL.md",
+    "nativeActivation": "separate Gemini CLI activation with host consent and folder access",
+    "toolMemoryHookSetup": "host managed; excluded from portable installation",
+    "verification": "Gemini CLI documentation; native detection not tested in Phase 005",
+    "source": "https://geminicli.com/docs/cli/skills/"
+  },
+  "local-llm": {
+    "delivery": "explicit-prompt-context",
+    "documentedNativeSkillPath": null,
+    "nativeActivation": "requires a harness to load selected references",
+    "toolMemoryHookSetup": "optional harness features; no assumed provider support",
+    "verification": "Phase 005 runner supports local Ollama; see measured results",
+    "source": "https://docs.ollama.com/api/chat"
+  }
+}

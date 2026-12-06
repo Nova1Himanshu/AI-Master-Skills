@@ -10,8 +10,10 @@
     "skill:discover": "node scripts/skills.mjs discover",
     "skill:inspect": "node scripts/skills.mjs inspect",
     "skill:sync": "node scripts/skills.mjs sync",
+    "portability": "node scripts/portability.mjs",
+    "recovery:cluster": "node scripts/phase005-cluster.mjs",
     "capability": "node capabilities/cap-3d-001/cli.mjs",
-    "test": "node --test tests/registry.test.mjs tests/capability-3d.test.mjs"
+    "test": "node --test tests/registry.test.mjs tests/capability-3d.test.mjs tests/portability.test.mjs"
   },
   "dependencies": { "yaml": "2.9.1" }
 }

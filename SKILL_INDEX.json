@@ -81240,6 +81240,217 @@
       "activationReason": "Retained executable examples, runtime configuration, or browser content require separate activation review."
     },
     {
+      "kind": "knowledge",
+      "description": "Move agent roles, memory policy, hook intents and MCP capability descriptors between platforms without importing live configuration.",
+      "capabilities": [
+        "portable agent role",
+        "hook intent",
+        "MCP permission",
+        "memory scope",
+        "exact approval",
+        "provider bounds"
+      ],
+      "compatibility": [
+        "portable reference",
+        "offline review"
+      ],
+      "entryPoints": [
+        "contract.md"
+      ],
+      "resources": [
+        {
+          "path": "contract.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [
+            "decisions.md"
+          ],
+          "licenses": [],
+          "source": null
+        },
+        {
+          "path": "decisions.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        }
+      ],
+      "resourceTypes": [
+        "documentation"
+      ],
+      "verification": {
+        "status": "tested",
+        "registry": "passed",
+        "summary": "Verified passive dependency selection and synthetic evaluation with repository tests. No host runs native hooks or connectors through this reference."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": false,
+      "name": "portable-agent-contract",
+      "path": "skills/portable-agent-contract/contract.md",
+      "dependencies": [
+        "Host-specific authorization and adapters for live operations"
+      ],
+      "upstream": {
+        "kind": "dependency",
+        "repository": "https://github.com/Nova1Himanshu/AI-Master-Skills",
+        "commit": "1bf472ba4558aa83d62e39b708821c5bfdb69f03",
+        "sourcePath": "docs/cap-orchestration-001.md",
+        "sourceKind": "blob",
+        "licenses": [
+          "LicenseRef-Repository-Owner"
+        ],
+        "licenseFiles": [],
+        "dependencies": [
+          "Host-specific authorization and adapters for live operations"
+        ],
+        "changes": "Original Phase 005 contract informed by the pinned repository orchestration policy. No installed skill, plugin, policy configuration or credentials copied.",
+        "validation": "Verified passive dependency selection and synthetic evaluation with repository tests. No host runs native hooks or connectors through this reference.",
+        "review": "Static review of original text and generated fixtures. Commands, endpoints and secrets are outside the portable representation."
+      },
+      "activation": "reference"
+    },
+    {
+      "kind": "knowledge",
+      "description": "Bind evaluation and replay outcomes to immutable evidence; distinguish recorded failure, contradictory proof, missing evidence and successful execution.",
+      "capabilities": [
+        "portable evaluation evidence",
+        "deterministic replay",
+        "artifact digest",
+        "result provenance",
+        "trace redaction",
+        "malformed evidence"
+      ],
+      "compatibility": [
+        "portable reference",
+        "offline review"
+      ],
+      "entryPoints": [
+        "evidence.md"
+      ],
+      "resources": [
+        {
+          "path": "evidence.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        }
+      ],
+      "resourceTypes": [
+        "documentation"
+      ],
+      "verification": {
+        "status": "tested",
+        "registry": "passed",
+        "summary": "Exercised original synthetic fixtures and recorded transport and oracle outcomes independently. No connector or upstream code executed."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": false,
+      "name": "portable-evaluation-evidence",
+      "path": "skills/portable-evaluation-evidence/evidence.md",
+      "dependencies": [
+        "A trusted fixture source and an independent oracle for behavioral claims"
+      ],
+      "upstream": {
+        "kind": "dependency",
+        "repository": "https://github.com/Nova1Himanshu/AI-Master-Skills",
+        "commit": "1bf472ba4558aa83d62e39b708821c5bfdb69f03",
+        "sourcePath": "docs/orchestration/run-template.md",
+        "sourceKind": "blob",
+        "licenses": [
+          "LicenseRef-Repository-Owner"
+        ],
+        "licenseFiles": [],
+        "dependencies": [
+          "A trusted fixture source and an independent oracle for behavioral claims"
+        ],
+        "changes": "Original evidence rules extending the pinned repository run template. No installed evaluation, memory or tracing implementation copied.",
+        "validation": "Exercised original synthetic fixtures and recorded transport and oracle outcomes independently. No connector or upstream code executed.",
+        "review": "Static review of evidence fields and scope. Samples require no account, native hook or private memory."
+      },
+      "activation": "reference"
+    },
+    {
+      "kind": "example",
+      "description": "Verify portable desktop indexing, assistive pointer fallback, read-only scene evidence, media gates and browser or scroll evidence with synthetic data.",
+      "capabilities": [
+        "document index freshness",
+        "keyboard pointer fallback",
+        "Blender scene inspection",
+        "clip caption bounds",
+        "timestamped browser capture",
+        "reduced motion scroll chapters"
+      ],
+      "compatibility": [
+        "portable reference",
+        "offline review",
+        "Node.js 22+"
+      ],
+      "entryPoints": [
+        "workflows.md"
+      ],
+      "resources": [
+        {
+          "path": "fixtures.mjs",
+          "type": "script",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        },
+        {
+          "path": "workflows.md",
+          "type": "documentation",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        }
+      ],
+      "resourceTypes": [
+        "documentation",
+        "script"
+      ],
+      "verification": {
+        "status": "tested",
+        "registry": "passed",
+        "summary": "Repository tests exercise in-memory SQLite and synthetic pointer, scene, media, browser and scroll fixtures. Live devices, browser, Blender and codecs were not used."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": false,
+      "name": "portable-workflow-fixtures",
+      "path": "skills/portable-workflow-fixtures/workflows.md",
+      "dependencies": [
+        "Node.js 22+ with node:sqlite for the optional synthetic fixture implementation"
+      ],
+      "upstream": {
+        "kind": "dependency",
+        "repository": "https://github.com/Nova1Himanshu/AI-Master-Skills",
+        "commit": "1bf472ba4558aa83d62e39b708821c5bfdb69f03",
+        "sourcePath": "docs/testgrid-acquisition.md",
+        "sourceKind": "blob",
+        "licenses": [
+          "LicenseRef-Repository-Owner"
+        ],
+        "licenseFiles": [],
+        "dependencies": [
+          "Node.js 22+ with node:sqlite for the optional synthetic fixture implementation"
+        ],
+        "changes": "Original synthetic workflow examples using generated inputs and pinned repository verification conventions. No local project or upstream bundle copied.",
+        "validation": "Repository tests exercise in-memory SQLite and synthetic pointer, scene, media, browser and scroll fixtures. Live devices, browser, Blender and codecs were not used.",
+        "review": "Pure data checks with in-memory SQLite. The implementation is explicit source for tests and is omitted by passive installation unless reviewed separately for execution."
+      },
+      "activation": "reference"
+    },
+    {
       "kind": "skill",
       "description": "Design reusable 2D character pose libraries, action cycles, and expression states for data-driven animation.",
       "capabilities": [

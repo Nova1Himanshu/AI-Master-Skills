@@ -1,0 +1,164 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createPlan, preview, install, rollback } from '../scripts/portability.mjs';
+import { readIndex, discover } from '../scripts/discover.mjs';
+import { digest } from '../scripts/registry.mjs';
+import { cluster } from '../scripts/phase005-cluster.mjs';
+import { authorizeIntent, judgeEvidence } from '../portability/contracts.mjs';
+import { documentIndex, pointerDelta, sceneEvidence, reviewTimeline, captureEvidence, chapterAt } from '../skills/portable-workflow-fixtures/fixtures.mjs';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const index = readIndex(root);
+const profiles = ['codex', 'claude-code', 'cursor', 'gemini', 'local-llm'];
+const stage = (t) => {
+  const directory = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'portable-test-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  return directory;
+};
+const plan = (profile = 'local-llm') => createPlan(root, index, { profile, id: 'fixture', selections: ['portable-agent-contract'] });
+
+test('selective discovery opens only the chosen entry, preserving dependency order through a plan', () => {
+  const found = discover(index, { positionals: ['exact', 'approval'], values: { kind: 'knowledge' } });
+  assert(found.some(({ name }) => name === 'portable-agent-contract'));
+  assert.deepEqual(plan().manifest.files.map(({ sourceFile }) => sourceFile), ['portable-agent-contract/contract.md', 'portable-agent-contract/decisions.md']);
+  const selections = ['portable-agent-contract', 'portable-evaluation-evidence'];
+  const combined = (selection) => createPlan(root, index, { profile: 'local-llm', id: 'fixture', selections: selection });
+  assert.equal(combined(selections).sha256, combined([...selections].reverse()).sha256);
+  assert.throws(() => createPlan(root, index, { profile: 'unknown', id: 'fixture', selections: ['portable-agent-contract'] }), /Unsupported profile/);
+});
+
+test('all profiles preview without writes and explicitly install and roll back passive references', (t) => {
+  const target = stage(t);
+  for (const profile of profiles) assert.equal(preview(plan(profile), target).conflict, false);
+  assert.deepEqual(fs.readdirSync(target), []);
+  for (const profile of profiles) {
+    const candidate = plan(profile);
+    assert.throws(() => install(candidate, target, 'bad'), /exact preview/);
+    const installed = install(candidate, target, candidate.sha256);
+    assert.equal(preview(candidate, target).conflict, true);
+    assert.throws(() => install(candidate, target, candidate.sha256), /conflicts/);
+    const result = rollback(target, profile, 'fixture', candidate.sha256);
+    assert.equal(fs.existsSync(installed.destination), false);
+    assert.equal(fs.existsSync(path.join(result.archived, 'INSTALL.json')), true);
+  }
+  assert.deepEqual(fs.readdirSync(target), ['.agent-portability']);
+});
+
+test('rollback preserves altered packs and reports existing locks', (t) => {
+  const target = stage(t), candidate = plan();
+  const installed = install(candidate, target, candidate.sha256);
+  const packFile = path.join(installed.destination, candidate.manifest.files[0].path);
+  fs.appendFileSync(packFile, 'local change');
+  assert.throws(() => rollback(target, 'local-llm', 'fixture', candidate.sha256), /resource changed/);
+  assert(fs.readFileSync(packFile, 'utf8').endsWith('local change'));
+  fs.writeFileSync(path.join(path.dirname(installed.destination), 'another.lock'), 'active', { flag: 'wx' });
+  const next = createPlan(root, index, { profile: 'local-llm', id: 'another', selections: ['portable-evaluation-evidence'] });
+  assert.throws(() => install(next, target, next.sha256), { code: 'EEXIST' });
+});
+
+test('dependencies fail closed for cycles, missing paths and executable resources', (t) => {
+  const options = { profile: 'local-llm', id: 'fixture', selections: ['portable-agent-contract'] };
+  const entry = structuredClone(index.find(({ name }) => name === 'portable-agent-contract'));
+  entry.resources.find(({ path }) => path === 'decisions.md').requires = ['contract.md'];
+  assert.throws(() => createPlan(root, [entry], options), /Resource cycle/);
+  entry.resources.find(({ path }) => path === 'decisions.md').requires = ['missing.md'];
+  assert.throws(() => createPlan(root, [entry], options), /Unknown resource/);
+  const restricted = createPlan(root, index, { ...options, selections: ['portable-workflow-fixtures:fixtures.mjs'] });
+  assert.equal(restricted.manifest.blocked.length, 1);
+  const target = stage(t);
+  assert.throws(() => install(restricted, target, restricted.sha256), /unsupported/);
+  assert.deepEqual(fs.readdirSync(target), []);
+});
+
+test('a preexisting unrelated file at the managed path is preserved', (t) => {
+  const target = stage(t), candidate = plan();
+  const file = path.join(target, '.agent-portability');
+  fs.writeFileSync(file, 'untouched');
+  assert.throws(() => preview(candidate, target), /real directory/);
+  assert.throws(() => install(candidate, target, candidate.sha256), /real directory/);
+  assert.equal(fs.readFileSync(file, 'utf8'), 'untouched');
+});
+
+test('a linked management root is preserved', (t) => {
+  const target = stage(t), other = stage(t), candidate = plan();
+  const link = path.join(target, '.agent-portability');
+  try { fs.symlinkSync(other, link, process.platform === 'win32' ? 'junction' : 'dir'); }
+  catch (error) {
+    if (!['EPERM', 'EACCES'].includes(error.code)) throw error;
+    t.skip('Host denied link creation in the isolated fixture');
+    return;
+  }
+  assert.throws(() => preview(candidate, target), /linked ancestors/);
+  assert.throws(() => install(candidate, target, candidate.sha256), /linked ancestors/);
+  assert.deepEqual(fs.readdirSync(other), []);
+});
+
+test('clustering preserves rows and separates exact content from approximate capability and dependency', () => {
+  const audit = ['cap-1', 'cap-2'].map((id) => ({ id, type: 'skill', evidence: { provenance: [], matches: {}, witnesses: [{ normalized: 'shared' }] } }));
+  const meta = audit.map(({ id }) => ({ id, name: 'Synthetic file search', purpose: 'Verify freshness of an index.', dependencies: ['SQLite'] }));
+  const result = cluster(audit, meta);
+  assert.deepEqual(cluster([...audit].reverse(), meta), result);
+  assert.equal(result.records.length, 2);
+  assert.deepEqual(result.clusters.find(({ dimension }) => dimension === 'content').members, ['cap-1', 'cap-2']);
+  assert(result.clusters.some(({ dimension }) => dimension === 'dependency'));
+  assert(result.clusters.some(({ dimension }) => dimension === 'similarity'));
+});
+
+test('portable approvals deny writes and broad memory and bind the candidate and target', () => {
+  const grant = { candidate: 'a'.repeat(40), target: 'b'.repeat(40), role: 'observer', action: 'scene.inspect' };
+  const request = { ...grant, event: 'tool.requested', memory: { scope: 'run', disclosure: 'internal', retentionDays: 7 } };
+  assert.equal(authorizeIntent(request, grant), 'authorized');
+  assert.equal(authorizeIntent({ ...request, event: 'unmapped' }, grant), 'unsupported');
+  assert.equal(authorizeIntent({ ...request, event: 'tool.completed' }, grant), 'denied');
+  assert.equal(authorizeIntent({ ...request, action: 'scene.update' }, { ...grant, action: 'scene.update' }), 'denied');
+  assert.equal(authorizeIntent({ ...request, memory: { ...request.memory, scope: 'project' } }, grant), 'denied');
+  assert.equal(authorizeIntent({ ...request, target: grant.candidate }, grant), 'denied');
+});
+
+test('replay evidence distinguishes malformed witnesses, digest identity, failure and correctness', () => {
+  const reference = { runner: 'test-runner', fixture: 'a'.repeat(40), candidate: 'b'.repeat(40), target: 'c'.repeat(40), expectedValue: 12 };
+  const result = (outcome, value) => {
+    const bytes = Buffer.from(JSON.stringify({ ...reference, outcome, value }));
+    return [{ ...reference, outcome, artifactSha256: digest(bytes) }, bytes];
+  };
+  assert.equal(judgeEvidence(reference, ...result('passed', 12)), 'verified');
+  assert.equal(judgeEvidence(reference, ...result('passed', 13)), 'contradicted');
+  assert.equal(judgeEvidence(reference, ...result('failed', 12)), 'contradicted');
+  assert.equal(judgeEvidence(reference, ...result('timeout', 12)), 'unverified');
+  assert.equal(judgeEvidence(reference, result('passed', 12)[0], Buffer.from('{}')), 'unverified');
+});
+
+test('synthetic workflow fixtures cover index freshness, pointer fallback and scene inspection', () => {
+  const db = documentIndex();
+  try {
+    db.replace([{ id: 'group/a.txt', body: 'glass' }, { id: 'b.txt', body: 'glass' }]);
+    assert.deepEqual(db.find('glass'), ['b.txt', 'group/a.txt']);
+    db.replace([{ id: 'b.txt', body: 'plastic' }]);
+    assert.deepEqual(db.find('glass'), []);
+    assert.throws(() => db.replace([{ id: '../escape.txt', body: 'glass' }]), /Invalid/);
+    assert.deepEqual(db.find('plastic'), ['b.txt']);
+  } finally { db.close(); }
+  assert.equal(pointerDelta({ kind: 'motion', tracking: false, dx: 1, dy: 2 }), null);
+  assert.deepEqual(pointerDelta({ kind: 'keyboard', key: 'ArrowRight' }), [1, 0]);
+  assert.deepEqual(sceneEvidence('scene.inspect', ['b', 'a']), sceneEvidence('scene.inspect', ['a', 'b']));
+  assert.equal(sceneEvidence('scene.update', ['a']).status, 'denied');
+});
+
+test('synthetic workflow fixtures bind media and capture evidence and preserve reduced motion', () => {
+  const clips = [{ id: 'intro', start: 0, end: 50, captions: [{ start: 0, end: 20, text: 'intro' }] }];
+  const review = reviewTimeline(clips);
+  assert.equal(review.status, 'reviewed');
+  assert.equal(reviewTimeline(clips, review.sha256).status, 'authorized');
+  assert.equal(reviewTimeline([{ ...clips[0], id: 'other' }], review.sha256).status, 'reviewed');
+  assert.equal(reviewTimeline([{ ...clips[0], end: 10 }]).status, 'invalid');
+  const frames = [{ milliseconds: 0, bytes: Buffer.from('a') }, { milliseconds: 8, bytes: Buffer.from('b') }];
+  assert.equal(captureEvidence(frames).frames[1].sha256, digest('b'));
+  assert.equal(captureEvidence([...frames].reverse()).status, 'invalid');
+  assert.deepEqual(chapterAt(0.25, [0, 10, 20], false), { chapter: 0, state: 5 });
+  assert.deepEqual(chapterAt(0.25, [0, 10, 20], true), { chapter: 0, state: 0 });
+  assert.deepEqual(chapterAt(0.5, [0, 10, 20], true), { chapter: 1, state: 10 });
+});
