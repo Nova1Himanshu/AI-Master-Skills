@@ -1,0 +1,33 @@
+name: CAP-3D-002 Blender evidence
+on:
+  pull_request:
+    paths:
+      - 'capabilities/cap-3d-002/**'
+      - '.github/workflows/capability-3d-002.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Metric regression controls
+        run: python3 capabilities/cap-3d-002/benchmark.py --self-test
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+          blender --version
+      - name: Execute paired renders
+        run: blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python capabilities/cap-3d-002/benchmark.py -- --out capability-runs/cap-3d-002
+      - name: Upload raw evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cap-3d-002-evidence
+          path: capability-runs/cap-3d-002/
+          if-no-files-found: warn

@@ -28,3 +28,10 @@ jobs:
       - if: github.event_name == 'pull_request'
         run: npm run capability -- verify --base ${{ github.event.pull_request.base.sha }}
       - run: npm run capability -- run --out capability-runs/ci --repeats 2
+      - run: npm run brain -- demo capability-runs/brain-ci
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: brain-demo-${{ matrix.os }}
+          path: capability-runs/brain-ci/
+          if-no-files-found: warn
