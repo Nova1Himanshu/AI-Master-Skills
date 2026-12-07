@@ -23,8 +23,22 @@ function requireId(id) {
 
 function safeDirectory(directory) {
   const resolved = path.resolve(directory);
+  // Walk every ancestor so symlinks and NTFS junctions fail closed even when
+  // Windows 8.3 short-path aliases (e.g. RUNNER~1) differ from native long names.
+  let current = resolved;
+  while (true) {
+    const stat = fs.lstatSync(current);
+    requireThat(stat.isDirectory() && !stat.isSymbolicLink(), 'Expected a real directory without linked ancestors');
+    const parent = path.dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
   const real = fs.realpathSync.native(resolved);
-  requireThat((process.platform === 'win32' ? real.toLowerCase() === resolved.toLowerCase() : real === resolved) && fs.lstatSync(resolved).isDirectory(), 'Expected a real directory without linked ancestors');
+  const canonical = process.platform === 'win32'
+    ? fs.realpathSync(resolved).toLowerCase() === resolved.toLowerCase() &&
+      real.slice(0, 2).toLowerCase() === resolved.slice(0, 2).toLowerCase()
+    : real === resolved;
+  requireThat(canonical, 'Expected a real directory without linked ancestors');
   return real;
 }
 

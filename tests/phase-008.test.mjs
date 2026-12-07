@@ -173,3 +173,41 @@ test('discover --any ranks by matched-term count, preserves strict default, and 
   const partial = discover(synthetic, { positionals: ['alpha', 'beta', 'gamma'], values: { limit: '5', any: true } });
   assert.deepEqual(partial.map((r) => r.name), ['three-detail-hits', 'two-strong-hits']);
 });
+
+test('portability accepts legitimate Windows 8.3 short-path aliases and rejects linked ancestors', (t) => {
+  const realBase = stage(t);
+  const longDir = path.join(realBase, 'runneradmin-style-long-name');
+  fs.mkdirSync(longDir);
+
+  if (process.platform === 'win32') {
+    if (fs.existsSync('C:\\PROGRA~1')) {
+      const progPlan = createPlan(root, index, { profile: 'antigravity', id: 'short-preview', selections: ['portable-agent-contract'] });
+      assert.equal(preview(progPlan, 'C:\\PROGRA~1').conflict, false);
+    }
+    const shortPath = execFileSync('cmd.exe', ['/d', '/c', `for %I in (${longDir}) do @echo %~sI`], {
+      encoding: 'utf8',
+      windowsHide: true,
+    }).trim().replace(/^"|"$/g, '');
+    const shortPlan = createPlan(root, index, { profile: 'antigravity', id: 'short-alias', selections: ['portable-agent-contract'] });
+    assert.equal(preview(shortPlan, shortPath).conflict, false);
+    const installed = install(shortPlan, shortPath, shortPlan.sha256);
+    assert.ok(fs.existsSync(path.join(installed.destination, 'INSTALL.json')));
+    const rolledBack = rollback(shortPath, 'antigravity', 'short-alias', shortPlan.sha256);
+    assert.equal(fs.existsSync(installed.destination), false);
+    assert.ok(fs.existsSync(path.join(rolledBack.archived, 'INSTALL.json')));
+  }
+
+  const linkTarget = stage(t);
+  const linkedParent = path.join(realBase, 'linked-parent');
+  try {
+    fs.symlinkSync(linkTarget, linkedParent, process.platform === 'win32' ? 'junction' : 'dir');
+  } catch (err) {
+    if (!['EPERM', 'EACCES'].includes(err.code)) throw err;
+    return;
+  }
+  const nestedTarget = path.join(linkedParent, 'nested');
+  fs.mkdirSync(path.join(linkTarget, 'nested'));
+  const blockedPlan = createPlan(root, index, { profile: 'antigravity', id: 'blocked-link', selections: ['portable-agent-contract'] });
+  assert.throws(() => preview(blockedPlan, nestedTarget), /linked ancestors/);
+  assert.throws(() => install(blockedPlan, nestedTarget, blockedPlan.sha256), /linked ancestors/);
+});
