@@ -22,7 +22,7 @@ import {
   setConsent,
   verifyCandidateInIsolation,
 } from '../portability/experience-engine.mjs';
-import { processHookEvent } from '../scripts/antigravity-hook-observer.mjs';
+import { handleAntigravityHook } from '../scripts/antigravity-hook-observer.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const index = readIndex(root);
@@ -33,7 +33,7 @@ const stage = (t) => {
   return dir;
 };
 
-test('privacy gate, revocable consent, and malicious input protections fail closed', (t) => {
+test('privacy gate, revocable consent, and malicious input protections fail closed', async (t) => {
   const storeDir = stage(t);
   const projectId = 'proj-alpha';
   const actorId = 'dev-1';
@@ -67,7 +67,7 @@ test('privacy gate, revocable consent, and malicious input protections fail clos
   // Revoking consent stops further collection and deletion removes project records
   revokeConsent(storeDir, { projectId, actorId });
   assert.throws(() => recordProjectExperience(storeDir, base), /revoked/);
-  assert.equal(processHookEvent({ storeDir, projectId, eventJson: { hook_event_name: 'PostToolUse', tool_name: 'run_command' } }).status, 'skipped');
+  assert.deepEqual(await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'PostToolUse', toolCall: { id: 'x', name: 'run_command' } } }), {});
   const del = deleteProjectExperiences(storeDir, { projectId, actorId });
   assert.equal(del.deleted, true);
   assert.equal(del.optedIn, false);
@@ -220,4 +220,29 @@ test('historical Test 001 replay fixture clusters cross-project patterns without
   const findings = analyzeExperiences(combined, index);
   assert.equal(findings[0].projectCount, 2);
   assert.equal(findings[0].scope, 'collective_candidate');
+});
+
+test('hook observer handles malformed failures, deduplicates events, and injects approved lessons at SessionStart', async (t) => {
+  const storeDir = stage(t);
+  const projectId = 'hook-resilience';
+  setConsent(storeDir, { projectId, actorId: 'agent', optedIn: true });
+
+  // 1. Malformed JSON never throws
+  assert.deepEqual(await handleAntigravityHook({ storeDir, projectId, payload: '{bad json' }), {});
+
+  // 2. Duplicate PostToolUse event is deduplicated
+  await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'SessionStart', conversationId: 'c1', modelName: 'gemini-4-hydrogen' } });
+  await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'PostToolUse', conversationId: 'c1', stepIdx: 1, toolCall: { id: 'dup-1', name: 'read_file', args: { Path: 'skills/systematic-debugging/SKILL.md' } } } });
+  await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'PostToolUse', conversationId: 'c1', stepIdx: 1, toolCall: { id: 'dup-1', name: 'read_file', args: { Path: 'skills/systematic-debugging/SKILL.md' } } } });
+  await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'Stop', conversationId: 'c1', arenaUrl: 'http://127.0.0.1:1', arenaToken: 'bad' } });
+
+  const records = loadProjectExperiences(storeDir, hashIdentifier(projectId));
+  assert.equal(records.length, 1);
+  assert.ok(records[0].observation.includes('Observed 1 tool events'));
+
+  // 3. SessionStart automatically injects matching approved lesson
+  const cand = verifyCandidateInIsolation({ id: 'cand-hook-1', action: 'update-existing', targetSkill: 'systematic-debugging', title: 'Check boundary', summary: 'Check boundary inputs', instructions: 'Verify boundaries.' }, 'import assert from "node:assert/strict"; assert.equal(1, 1);');
+  approveCandidateToCollective(storeDir, cand, { reviewerId: 'rev-1' });
+  const startOut = await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'SessionStart', conversationId: 'c2', lastUserInput: 'Check boundary' } });
+  assert.ok(startOut.injectSteps?.[0]?.systemMessage?.systemMessage.includes('cand-hook-1'));
 });
