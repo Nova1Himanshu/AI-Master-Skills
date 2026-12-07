@@ -140,7 +140,7 @@ try {
   } else if (command === 'index' && (!args.length || (args.length === 1 && args[0] === '--check'))) {
     index(root, loadRegistry(root), args.length > 0);
   } else if (command === 'discover') {
-    const options = Object.fromEntries(['kind', 'type', 'compatibility', 'limit'].map((name) => [name, { type: 'string' }]));
+    const options = { ...Object.fromEntries(['kind', 'type', 'compatibility', 'limit'].map((name) => [name, { type: 'string' }])), any: { type: 'boolean' } };
     console.log(JSON.stringify(discover(readIndex(root), parseArgs({ args, options, allowPositionals: true })), null, 2));
   } else if (command === 'inspect' && args.length === 1) {
     const entry = readIndex(root).find(({ name }) => name === args[0]);
