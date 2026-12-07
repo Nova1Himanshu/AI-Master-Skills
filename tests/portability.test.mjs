@@ -13,7 +13,7 @@ import { documentIndex, pointerDelta, sceneEvidence, reviewTimeline, captureEvid
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const index = readIndex(root);
-const profiles = ['codex', 'claude-code', 'cursor', 'gemini', 'local-llm'];
+const profiles = ['codex', 'claude-code', 'cursor', 'gemini', 'antigravity', 'local-llm'];
 const stage = (t) => {
   const directory = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'portable-test-'));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));

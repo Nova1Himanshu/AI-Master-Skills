@@ -31,6 +31,14 @@
     "verification": "Gemini CLI documentation; native detection not tested in Phase 005",
     "source": "https://geminicli.com/docs/cli/skills/"
   },
+  "antigravity": {
+    "delivery": "explicit-reference",
+    "documentedNativeSkillPath": ".agents/skills/<id>/SKILL.md",
+    "nativeActivation": "progressive disclosure of skill name and description; full SKILL.md loaded on explicit model or user activation",
+    "toolMemoryHookSetup": "host managed via .agents/rules, plugins, hooks.json, mcp_config.json, and ~/.gemini/config; excluded from portable installation",
+    "verification": "verified against Antigravity customization specification (agy-customizations); preview/install/rollback tested in Phase 008",
+    "source": "local:agy-customizations/SKILL.md"
+  },
   "local-llm": {
     "delivery": "explicit-prompt-context",
     "documentedNativeSkillPath": null,
