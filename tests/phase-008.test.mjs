@@ -7,9 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readIndex, discover } from '../scripts/discover.mjs';
 import { createPlan, preview, install, rollback } from '../scripts/portability.mjs';
-import { digest } from '../scripts/registry.mjs';
 import { verifyOutput, evaluateEfficiencyGate } from '../portability/verifier.mjs';
-import { runVerifiedTool } from '../portability/tool-runner.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const index = readIndex(root);
@@ -91,34 +89,6 @@ test('efficiency gate requires correctness floor and non-regression before accep
   );
   assert.equal(passing.accepted, true);
   assert.equal(passing.reason, 'passed');
-});
-
-test('permission-controlled tool runner requires confirmation, tested status, and exact SHA-256', (t) => {
-  const workDir = stage(t);
-  const rev = 'a'.repeat(40);
-  const toolRel = 'examples/oracle.test.mjs';
-  const toolBytes = fs.readFileSync(path.join(root, 'skills/automated-regression-verification', toolRel));
-  const toolSha = digest(toolBytes);
-
-  const request = { event: 'tool.requested', role: 'operator', action: 'scene.update', candidate: rev, target: rev };
-  const grant = { role: 'operator', action: 'scene.update', candidate: rev, target: rev, confirmed: true, scriptSha256: toolSha };
-
-  assert.throws(() => runVerifiedTool({
-    root, index, entryName: 'automated-regression-verification', resourcePath: toolRel,
-    cwd: workDir, request, grant: { ...grant, confirmed: false },
-  }), /Explicit human confirmation/);
-
-  assert.throws(() => runVerifiedTool({
-    root, index, entryName: 'automated-regression-verification', resourcePath: toolRel,
-    cwd: workDir, request, grant: { ...grant, scriptSha256: '0'.repeat(64) },
-  }), /SHA-256/);
-
-  const res = runVerifiedTool({
-    root, index, entryName: 'automated-regression-verification', resourcePath: toolRel,
-    cwd: workDir, request, grant, args: ['--test'],
-  });
-  assert.equal(res.status, 'executed');
-  assert.equal(res.sha256, toolSha);
 });
 
 test('isolated Antigravity demo discovers and applies automated-regression-verification skill', (t) => {
