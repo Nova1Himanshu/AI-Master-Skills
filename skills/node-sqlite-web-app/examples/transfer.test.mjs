@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 
-// Transfer check 1: equipment reservation with capacity bounds.
-test('atomic BEGIN IMMEDIATE reservation prevents overbooking across requests', () => {
+// Transfer check 1: single-connection sequential capacity bounds via BEGIN IMMEDIATE.
+test('BEGIN IMMEDIATE reservation prevents overbooking on sequential requests', () => {
   const db = new DatabaseSync(':memory:');
   try {
     db.exec(`
@@ -35,27 +35,44 @@ test('atomic BEGIN IMMEDIATE reservation prevents overbooking across requests', 
   }
 });
 
-// Transfer check 2: clinic intake secondary-verifier PII masking and CSRF token check.
-test('secondary verifier gates PII lookup and constant-time CSRF check rejects mismatches', () => {
-  const db = new DatabaseSync(':memory:');
-  try {
-    db.exec(`
-      CREATE TABLE intake (ref TEXT PRIMARY KEY, patient TEXT NOT NULL, dob TEXT NOT NULL, phone TEXT NOT NULL) STRICT;
-      INSERT INTO intake (ref, patient, dob, phone) VALUES ('CLN-101', 'Alex Rivera', '1992-04-10', '555-019-4420');
-    `);
-    const lookup = (ref, dob) => {
-      const row = db.prepare('SELECT ref, patient, dob, phone FROM intake WHERE ref = ?').get(ref);
-      if (!row || row.dob !== dob) return null;
-      return { ref: row.ref, initials: 'A. R.', phoneMasked: `***-***-${row.phone.slice(-4)}` };
-    };
-    assert.equal(lookup('CLN-101', '1999-01-01'), null);
-    assert.deepEqual(lookup('CLN-101', '1992-04-10'), { ref: 'CLN-101', initials: 'A. R.', phoneMasked: '***-***-4420' });
+// Transfer check 2: salted scrypt auth, HMAC session expiry, rate limiting, and CSRF verification.
+test('clinic portal transfer enforces salted scrypt auth, session expiry, rate limit, and constant-time CSRF', () => {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = `${salt}:${crypto.scryptSync('Clinic-Pass-2026!', salt, 64).toString('hex')}`;
+  const verifyPass = (pw, stored) => {
+    const [s, k] = stored.split(':');
+    const derived = crypto.scryptSync(pw, s, 64);
+    const expected = Buffer.from(k, 'hex');
+    return derived.length === expected.length && crypto.timingSafeEqual(derived, expected);
+  };
+  assert.equal(verifyPass('Clinic-Pass-2026!', hash), true);
+  assert.equal(verifyPass('wrong-password', hash), false);
 
-    const expected = Buffer.from('a1b2c3d4', 'utf8');
-    const bad = Buffer.from('a1b2c3d5', 'utf8');
-    assert.equal(crypto.timingSafeEqual(expected, bad), false);
-    assert.equal(crypto.timingSafeEqual(expected, expected), true);
-  } finally {
-    db.close();
-  }
+  const secret = crypto.randomBytes(32).toString('hex');
+  const sign = (exp) => {
+    const body = Buffer.from(JSON.stringify({ role: 'staff', exp })).toString('base64url');
+    const sig = crypto.createHmac('sha256', secret).update(body).digest('base64url');
+    return `${body}.${sig}`;
+  };
+  const verifyToken = (tok, now = Date.now()) => {
+    const [body, sig] = tok.split('.');
+    const expected = crypto.createHmac('sha256', secret).update(body).digest();
+    const actual = Buffer.from(sig, 'base64url');
+    if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) return null;
+    const data = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    return data.exp > now ? data : null;
+  };
+
+  assert.ok(verifyToken(sign(Date.now() + 60_000)));
+  assert.equal(verifyToken(sign(Date.now() - 1000)), null);
+
+  let hits = 0;
+  const allow = () => ++hits <= 2;
+  assert.equal(allow(), true);
+  assert.equal(allow(), true);
+  assert.equal(allow(), false);
+
+  const csrfExpected = Buffer.from('token-1234', 'utf8');
+  const csrfBad = Buffer.from('token-1235', 'utf8');
+  assert.equal(crypto.timingSafeEqual(csrfExpected, csrfBad), false);
 });

@@ -78192,12 +78192,12 @@
     },
     {
       "kind": "skill",
-      "description": "Build zero-dependency Node.js web applications using node:sqlite STRICT tables, atomic BEGIN IMMEDIATE transactions, scrypt/HMAC/CSRF auth, CSP headers, and WCAG 2.2 AA accessible UI.",
+      "description": "Build zero-dependency Node.js web applications using node:sqlite STRICT tables, atomic BEGIN IMMEDIATE transactions, salted scrypt/HMAC/CSRF auth, CSP headers, and accessible HTML/CSS structure.",
       "capabilities": [
         "node sqlite web app",
         "atomic transactions",
         "web security headers",
-        "wcag accessibility"
+        "accessible html structure"
       ],
       "compatibility": [
         "Antigravity",
@@ -78216,16 +78216,14 @@
           "type": "instructions",
           "description": "",
           "capabilities": [],
-          "requires": [
-            "examples/transfer.test.mjs"
-          ],
+          "requires": [],
           "licenses": [],
           "source": null
         },
         {
           "path": "examples/transfer.test.mjs",
           "type": "example",
-          "description": "Cross-domain transfer fixtures verifying BEGIN IMMEDIATE capacity enforcement and CSRF/PII-masking invariants.",
+          "description": "Cross-domain transfer fixtures verifying sequential BEGIN IMMEDIATE capacity bounds, salted scrypt auth, HMAC session expiry, rate limiting, and CSRF checks.",
           "capabilities": [],
           "requires": [],
           "licenses": [],
@@ -78239,14 +78237,14 @@
       "verification": {
         "status": "tested",
         "registry": "passed",
-        "summary": "Tested 5/5 functional, security, and WCAG 2.2 AA structural checks on school-admissions (Node 24.19.0) and 2/2 cross-domain transfer checks in examples/transfer.test.mjs (Node 24.19.0)."
+        "summary": "Tested 5/5 structural, functional, and security checks on school-admissions (Node 24.19.0) and 2/2 cross-domain transfer checks in examples/transfer.test.mjs (executed explicitly in tests/phase-008.test.mjs). Automated checks verify structural invariants only and do not establish full WCAG 2.2 AA conformance."
       },
       "omittedResources": [],
       "omissionsRecorded": false,
       "name": "node-sqlite-web-app",
       "path": "skills/node-sqlite-web-app/SKILL.md",
       "dependencies": [
-        "Node.js 24.19.0 (tested); Node.js >= 22.13 unflagged or 22.5-22.12 with --experimental-sqlite"
+        "Node.js 24.19.0 (host-tested); Node.js >= 22.13 unflagged or 22.5-22.12 with --experimental-sqlite"
       ],
       "upstream": {
         "kind": "dependency",
@@ -78259,11 +78257,11 @@
         ],
         "licenseFiles": [],
         "dependencies": [
-          "Node.js 24.19.0 (tested); Node.js >= 22.13 unflagged or 22.5-22.12 with --experimental-sqlite"
+          "Node.js 24.19.0 (host-tested); Node.js >= 22.13 unflagged or 22.5-22.12 with --experimental-sqlite"
         ],
         "changes": "Original repository-authored skill derived from Real-World Capability Test 001 (school-admissions) and verified on independent equipment-reservation and clinic-intake transfer fixtures.",
-        "validation": "Tested 5/5 functional, security, and WCAG 2.2 AA structural checks on school-admissions (Node 24.19.0) and 2/2 cross-domain transfer checks in examples/transfer.test.mjs (Node 24.19.0).",
-        "review": "Static and behavioral review of zero-dependency Node.js + node:sqlite patterns. No external runtime, credentials, or auto-activated hooks included."
+        "validation": "Tested 5/5 structural, functional, and security checks on school-admissions (Node 24.19.0) and 2/2 cross-domain transfer checks in examples/transfer.test.mjs (executed explicitly in tests/phase-008.test.mjs). Automated checks verify structural invariants only and do not establish full WCAG 2.2 AA conformance.",
+        "review": "Follows the repository-owner license convention (LicenseRef-Repository-Owner) used by existing original repository capabilities; no third-party code, credentials, or auto-activated hooks included. Passive packs deliver SKILL.md only and exclude examples/transfer.test.mjs (.mjs)."
       },
       "activation": "manual"
     },

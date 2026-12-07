@@ -211,3 +211,19 @@ test('portability accepts legitimate Windows 8.3 short-path aliases and rejects 
   assert.throws(() => preview(blockedPlan, nestedTarget), /linked ancestors/);
   assert.throws(() => install(blockedPlan, nestedTarget, blockedPlan.sha256), /linked ancestors/);
 });
+
+test('node-sqlite-web-app passive pack excludes .mjs and transfer fixtures pass explicitly', (t) => {
+  const target = stage(t);
+  const pack = createPlan(root, index, { profile: 'antigravity', id: 'sqlite-skill', selections: ['node-sqlite-web-app'] });
+  assert.deepEqual(pack.manifest.blocked, []);
+  assert.deepEqual(pack.manifest.files.map((f) => f.sourceFile), ['node-sqlite-web-app/SKILL.md']);
+  const installed = install(pack, target, pack.sha256);
+  assert.ok(fs.existsSync(path.join(installed.destination, 'resources/node-sqlite-web-app/skill-instructions.md')));
+  assert.ok(rollback(target, 'antigravity', 'sqlite-skill', pack.sha256));
+
+  execFileSync(process.execPath, ['--test', path.join(root, 'skills/node-sqlite-web-app/examples/transfer.test.mjs')], {
+    cwd: root,
+    env: { ...process.env, NODE_TEST_CONTEXT: undefined },
+    windowsHide: true,
+  });
+});
