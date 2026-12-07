@@ -60,6 +60,14 @@ export function revokeConsent(storeDir, { projectId, actorId }) {
   return setConsent(storeDir, { projectId, actorId, optedIn: false });
 }
 
+export function deleteProjectExperiences(storeDir, { projectId, actorId }) {
+  const state = revokeConsent(storeDir, { projectId, actorId });
+  const projectDir = path.join(storeDir, 'projects', state.projectHash);
+  const existed = fs.existsSync(projectDir);
+  if (existed) fs.rmSync(projectDir, { recursive: true, force: true });
+  return { deleted: existed, projectHash: state.projectHash, optedIn: state.optedIn };
+}
+
 export function sanitizeExperience(record) {
   requireThat(record && typeof record === 'object' && !Array.isArray(record), 'Experience must be an object');
   requireThat(!hasUnsafeKeys(record), 'Rejected unsafe object key');
@@ -305,7 +313,12 @@ export function verifyCandidateInIsolation(candidate, testSource) {
       ? { SystemRoot: process.env.SystemRoot || 'C:\\Windows', PATH: path.dirname(process.execPath) }
       : { PATH: path.dirname(process.execPath) };
 
-    const stdout = execFileSync(process.execPath, ['--test', testFile], {
+    const stdout = execFileSync(process.execPath, [
+      '--permission',
+      `--allow-fs-read=${sandbox}`,
+      `--allow-fs-write=${sandbox}`,
+      testFile,
+    ], {
       cwd: sandbox,
       env: cleanEnv,
       encoding: 'utf8',
@@ -320,6 +333,7 @@ export function verifyCandidateInIsolation(candidate, testSource) {
       heldOutVerification: {
         regressionPassed: true,
         comparativeEffectivenessClaimed: false,
+        permissionRestricted: true,
         evidenceSha256: digest(stdout),
         sandboxedEnvKeys: Object.keys(cleanEnv),
       },

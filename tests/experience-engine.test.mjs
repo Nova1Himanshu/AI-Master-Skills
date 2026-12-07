@@ -10,6 +10,7 @@ import {
   analyzeExperiences,
   approveCandidateToCollective,
   createAntigravityObserver,
+  deleteProjectExperiences,
   generateCandidate,
   hashIdentifier,
   loadProjectExperiences,
@@ -21,6 +22,7 @@ import {
   setConsent,
   verifyCandidateInIsolation,
 } from '../portability/experience-engine.mjs';
+import { processHookEvent } from '../scripts/antigravity-hook-observer.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const index = readIndex(root);
@@ -62,9 +64,14 @@ test('privacy gate, revocable consent, and malicious input protections fail clos
   const inert = recordProjectExperience(storeDir, { ...base, observation: '<script>alert(1)</script> $(echo pwn)' });
   assert.equal(inert.observation, '<script>alert(1)</script> $(echo pwn)');
 
-  // Revoking consent stops further collection
+  // Revoking consent stops further collection and deletion removes project records
   revokeConsent(storeDir, { projectId, actorId });
   assert.throws(() => recordProjectExperience(storeDir, base), /revoked/);
+  assert.equal(processHookEvent({ storeDir, projectId, eventJson: { hook_event_name: 'PostToolUse', tool_name: 'run_command' } }).status, 'skipped');
+  const del = deleteProjectExperiences(storeDir, { projectId, actorId });
+  assert.equal(del.deleted, true);
+  assert.equal(del.optedIn, false);
+  assert.deepEqual(loadProjectExperiences(storeDir, hashIdentifier(projectId)), []);
 });
 
 test('live automatic Antigravity observation captures 5-stage usage, generates candidate, verifies on unfamiliar task, and retrieves lesson', (t) => {
