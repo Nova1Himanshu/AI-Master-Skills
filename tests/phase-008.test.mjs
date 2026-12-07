@@ -127,3 +127,49 @@ test('boundary and negative control', () => {
   assert.equal(fs.existsSync(installed.destination), false);
   assert.ok(fs.existsSync(path.join(rolledBack.archived, 'INSTALL.json')));
 });
+
+test('discover --any ranks by matched-term count, preserves strict default, and excludes irrelevant entries', () => {
+  const synthetic = [
+    {
+      name: 'two-strong-hits',
+      kind: 'skill',
+      description: 'alpha beta',
+      capabilities: ['alpha', 'beta'],
+      dependencies: [],
+      compatibility: [],
+      entryPoints: ['SKILL.md'],
+      verification: { status: 'tested' },
+      resources: [{ path: 'SKILL.md', type: 'instructions', description: 'alpha beta', capabilities: ['alpha', 'beta'] }],
+    },
+    {
+      name: 'three-detail-hits',
+      kind: 'skill',
+      description: 'alpha beta gamma',
+      capabilities: [],
+      dependencies: [],
+      compatibility: [],
+      entryPoints: ['SKILL.md'],
+      verification: { status: 'tested' },
+      resources: [{ path: 'SKILL.md', type: 'instructions', description: '', capabilities: [] }],
+    },
+    {
+      name: 'unrelated-entry',
+      kind: 'skill',
+      description: 'delta epsilon',
+      capabilities: ['delta'],
+      dependencies: [],
+      compatibility: [],
+      entryPoints: ['SKILL.md'],
+      verification: { status: 'tested' },
+      resources: [{ path: 'SKILL.md', type: 'instructions', description: '', capabilities: [] }],
+    },
+  ];
+
+  // Strict default excludes partial matches (only three-detail-hits has all 3 terms)
+  const strict = discover(synthetic, { positionals: ['alpha', 'beta', 'gamma'], values: { limit: '5' } });
+  assert.deepEqual(strict.map((r) => r.name), ['three-detail-hits']);
+
+  // --any returns partial matches, ranks 3-hit entry above 2-hit entry, and excludes 0-hit irrelevant entry
+  const partial = discover(synthetic, { positionals: ['alpha', 'beta', 'gamma'], values: { limit: '5', any: true } });
+  assert.deepEqual(partial.map((r) => r.name), ['three-detail-hits', 'two-strong-hits']);
+});
