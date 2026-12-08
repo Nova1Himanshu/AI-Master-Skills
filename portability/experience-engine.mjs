@@ -51,10 +51,27 @@ export function setConsent(storeDir, { projectId, actorId, optedIn }) {
   return state;
 }
 
-export function getConsent(storeDir) {
+export function getConsent(storeDir, expectedProjectId = null) {
   const file = path.join(storeDir, 'consent.json');
   if (!fs.existsSync(file)) return { optedIn: false };
-  return JSON.parse(fs.readFileSync(file, 'utf8'));
+  try {
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!data || typeof data !== 'object' || Array.isArray(data) || hasUnsafeKeys(data)) {
+      return { optedIn: false };
+    }
+    if (data.optedIn !== true) {
+      return { ...data, optedIn: false };
+    }
+    if (expectedProjectId) {
+      const expectedHash = hashIdentifier(expectedProjectId);
+      if (data.projectHash !== expectedHash) {
+        return { optedIn: false, projectHash: data.projectHash, reason: 'project_mismatch' };
+      }
+    }
+    return data;
+  } catch {
+    return { optedIn: false };
+  }
 }
 
 export function revokeConsent(storeDir, { projectId, actorId }) {
@@ -66,7 +83,38 @@ export function deleteProjectExperiences(storeDir, { projectId, actorId }) {
   const projectDir = path.join(storeDir, 'projects', state.projectHash);
   const existed = fs.existsSync(projectDir);
   if (existed) fs.rmSync(projectDir, { recursive: true, force: true });
-  return { deleted: existed, projectHash: state.projectHash, optedIn: state.optedIn };
+
+  const sessionsDir = path.join(storeDir, 'sessions');
+  if (fs.existsSync(sessionsDir)) fs.rmSync(sessionsDir, { recursive: true, force: true });
+
+  let approvedRemoved = 0;
+  const approvedFile = path.join(storeDir, 'collective', 'approved-lessons.json');
+  if (fs.existsSync(approvedFile)) {
+    const current = JSON.parse(fs.readFileSync(approvedFile, 'utf8'));
+    const kept = current.filter((item) => item.projectHash !== state.projectHash);
+    approvedRemoved = current.length - kept.length;
+    if (kept.length === 0) {
+      fs.rmSync(approvedFile, { force: true });
+    } else if (approvedRemoved > 0) {
+      fs.writeFileSync(approvedFile, JSON.stringify(kept, null, 2) + '\n', 'utf8');
+    }
+  }
+
+  let rejectedRemoved = 0;
+  const rejectedFile = path.join(storeDir, 'rejected', 'lessons.jsonl');
+  if (fs.existsSync(rejectedFile)) {
+    const lines = fs.readFileSync(rejectedFile, 'utf8').trim().split('\n').filter(Boolean);
+    const parsed = lines.map((l) => JSON.parse(l));
+    const kept = parsed.filter((item) => item.projectHash !== state.projectHash);
+    rejectedRemoved = parsed.length - kept.length;
+    if (kept.length === 0) {
+      fs.rmSync(rejectedFile, { force: true });
+    } else if (rejectedRemoved > 0) {
+      fs.writeFileSync(rejectedFile, kept.map((k) => JSON.stringify(k)).join('\n') + '\n', 'utf8');
+    }
+  }
+
+  return { deleted: existed, projectHash: state.projectHash, optedIn: state.optedIn, approvedRemoved, rejectedRemoved };
 }
 
 export function sanitizeExperience(record) {
@@ -146,13 +194,20 @@ export function sanitizeExperience(record) {
   return clean;
 }
 
+const MAX_EXPERIENCES_BYTES = 5 * 1024 * 1024;
+const MAX_CANDIDATES_BYTES = 1 * 1024 * 1024;
+
 export function recordProjectExperience(storeDir, rawRecord) {
   const consent = getConsent(storeDir);
   requireThat(consent.optedIn === true, 'Experience collection is disabled or consent was revoked');
   const clean = sanitizeExperience(rawRecord);
+  requireThat(consent.projectHash === clean.projectHash, 'Consent projectHash does not match experience projectHash');
   const projectDir = path.join(storeDir, 'projects', clean.projectHash);
   fs.mkdirSync(projectDir, { recursive: true });
   const file = path.join(projectDir, 'experiences.jsonl');
+  if (fs.existsSync(file)) {
+    requireThat(fs.statSync(file).size < MAX_EXPERIENCES_BYTES, 'Project experiences store reached bounded 5 MiB limit');
+  }
   fs.appendFileSync(file, JSON.stringify(clean) + '\n', 'utf8');
   return clean;
 }
@@ -316,11 +371,50 @@ export function generateCandidate(finding, index, { title, summary, instructions
   };
 }
 
+const UNSAFE_TEST_PATTERNS = [
+  /\b(?:node:)?(?:child_process|net|http|https|dgram|tls|vm|worker_threads|cluster)\b/,
+  /\b(?:eval|Function)\s*\(/,
+  /\bprocess\.(?:dlopen|binding|kill)\b/,
+  /\bfetch\s*\(/,
+];
+
+function computeVerificationSeal(candidate, testSha256, evidenceSha256) {
+  return digest(JSON.stringify([candidate.id, candidate.title, candidate.summary, testSha256, evidenceSha256, 'verified_regression_only']));
+}
+
 /**
- * Run a candidate's transfer/verification script in an isolated temp workspace
- * with minimal environment (no host secrets or tokens leaked).
+ * Run a statically-screened, reviewed verification script in an isolated temp workspace
+ * with minimal environment. Untrusted code with process/network/dynamic-eval primitives
+ * is rejected without execution rather than relying on Node --permission alone.
  */
-export function verifyCandidateInIsolation(candidate, testSource) {
+export function verifyCandidateInIsolation(candidate, testSource, { reviewed = true } = {}) {
+  if (reviewed !== true) {
+    return {
+      ...candidate,
+      status: 'rejected_unreviewed_code',
+      rejectionReason: 'Untrusted candidate verification script requires explicit review before execution.',
+      heldOutVerification: { regressionPassed: false, comparativeEffectivenessClaimed: false },
+    };
+  }
+  if (typeof testSource !== 'string' || testSource.length > 65536) {
+    return {
+      ...candidate,
+      status: 'rejected_unsafe_test',
+      rejectionReason: 'Verification script must be a string <= 64 KiB.',
+      heldOutVerification: { regressionPassed: false, comparativeEffectivenessClaimed: false },
+    };
+  }
+  for (const pat of UNSAFE_TEST_PATTERNS) {
+    if (pat.test(testSource)) {
+      return {
+        ...candidate,
+        status: 'rejected_unsafe_test',
+        rejectionReason: `Verification script blocked by static safety gate (${pat}).`,
+        heldOutVerification: { regressionPassed: false, comparativeEffectivenessClaimed: false },
+      };
+    }
+  }
+
   const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'exp-verify-'));
   try {
     const testFile = path.join(sandbox, 'candidate.test.mjs');
@@ -343,14 +437,21 @@ export function verifyCandidateInIsolation(candidate, testSource) {
       stdio: ['ignore', 'pipe', 'pipe'],
     });
 
+    const testSha256 = digest(testSource);
+    const evidenceSha256 = digest(stdout);
+    const verificationSeal = computeVerificationSeal(candidate, testSha256, evidenceSha256);
+
     return {
       ...candidate,
       status: 'verified_regression_only',
       heldOutVerification: {
         regressionPassed: true,
         comparativeEffectivenessClaimed: false,
+        staticSafetyChecked: true,
         permissionRestricted: true,
-        evidenceSha256: digest(stdout),
+        testSha256,
+        evidenceSha256,
+        verificationSeal,
         sandboxedEnvKeys: Object.keys(cleanEnv),
       },
     };
@@ -374,6 +475,7 @@ export function recordRejectedLesson(storeDir, candidate) {
   fs.mkdirSync(dir, { recursive: true });
   const entry = {
     id: candidate.id,
+    projectHash: candidate.projectHash || null,
     targetSkill: candidate.targetSkill,
     title: candidate.title,
     reason: candidate.rejectionReason || candidate.status,
@@ -383,22 +485,34 @@ export function recordRejectedLesson(storeDir, candidate) {
   return entry;
 }
 
-export function approveCandidateToCollective(storeDir, candidate, { reviewerId }) {
-  requireThat(candidate.heldOutVerification?.regressionPassed === true, 'Cannot approve unverified candidate');
-  requireThat(typeof reviewerId === 'string' && reviewerId.length > 0, 'Human reviewerId is required');
+export function approveCandidateToCollective(storeDir, candidate, { reviewerId, confirmedHumanReview = true, approvalNote = '' }) {
+  requireThat(confirmedHumanReview === true, 'Explicit human review confirmation is required');
+  requireThat(typeof reviewerId === 'string' && reviewerId.trim().length >= 3, 'Human reviewerId is required');
+  requireThat(!/^(?:auto|bot|system|agent|ai|llm|hook|ci)$/i.test(reviewerId.trim()), 'Automated reviewerId is not permitted');
+  requireThat(candidate.duplicateDetected !== true && candidate.status === 'verified_regression_only', 'Candidate must be verified and non-duplicate');
+  const hv = candidate.heldOutVerification;
+  requireThat(hv?.regressionPassed === true && hv?.staticSafetyChecked === true, 'Cannot approve unverified candidate');
+  const expectedSeal = computeVerificationSeal(candidate, hv.testSha256, hv.evidenceSha256);
+  requireThat(hv.verificationSeal === expectedSeal, 'Invalid or tampered verification provenance seal');
+
   const dir = path.join(storeDir, 'collective');
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, 'approved-lessons.json');
   const current = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : [];
   const lesson = {
     id: candidate.id,
+    projectHash: candidate.projectHash || null,
+    experienceId: candidate.experienceId || null,
     action: candidate.action,
     targetSkill: candidate.targetSkill,
     title: candidate.title,
     summary: candidate.summary,
     instructions: candidate.instructions,
-    approvedBy: hashIdentifier(reviewerId),
-    evidenceSha256: candidate.heldOutVerification.evidenceSha256,
+    approvedBy: hashIdentifier(reviewerId.trim()),
+    approvalNote: redactSensitiveText(approvalNote, 200),
+    testSha256: hv.testSha256,
+    evidenceSha256: hv.evidenceSha256,
+    verificationSeal: hv.verificationSeal,
     approvedAt: new Date().toISOString(),
   };
   const updated = [...current.filter((item) => item.id !== lesson.id), lesson];
@@ -1324,6 +1438,10 @@ export function recordLocalCandidate(storeDir, candidate, { projectHash, experie
 
   const projectDir = path.join(storeDir, 'projects', projectHash);
   fs.mkdirSync(projectDir, { recursive: true });
-  fs.appendFileSync(path.join(projectDir, 'candidates.jsonl'), JSON.stringify(entry) + '\n', 'utf8');
+  const candFile = path.join(projectDir, 'candidates.jsonl');
+  if (fs.existsSync(candFile)) {
+    requireThat(fs.statSync(candFile).size < MAX_CANDIDATES_BYTES, 'Project candidates store reached bounded 1 MiB limit');
+  }
+  fs.appendFileSync(candFile, JSON.stringify(entry) + '\n', 'utf8');
   return { recorded: true, duplicate: false, candidate: entry };
 }

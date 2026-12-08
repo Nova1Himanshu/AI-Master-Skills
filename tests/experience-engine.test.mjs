@@ -280,7 +280,7 @@ test('hook observer understands successful CSV task from transcript, persists lo
   await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'PostToolUse', conversationId: 'csv-1', stepIdx: 1, toolCall: { id: 't1', name: 'write_file', args: { Path: 'Learning-Lab/src/csv-cleaner.mjs' } } } });
   await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'PostToolUse', conversationId: 'csv-1', stepIdx: 2, toolCall: { id: 't2', name: 'write_file', args: { Path: 'Learning-Lab/tests/csv-cleaner.test.mjs' } } } });
   await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'PostToolUse', conversationId: 'csv-1', stepIdx: 3, toolCall: { id: 't3', name: 'run_command', args: { CommandLine: 'npm test' } } } });
-  await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'Stop', conversationId: 'csv-1', terminationReason: 'NO_TOOL_CALL', transcriptPath } });
+  await handleAntigravityHook({ storeDir, projectId, trustedTranscriptDirs: [transcriptDir], payload: { hookEventName: 'Stop', conversationId: 'csv-1', terminationReason: 'NO_TOOL_CALL', transcriptPath } });
 
   const records = loadProjectExperiences(storeDir, projectHash);
   assert.equal(records.length, 1);
@@ -315,7 +315,7 @@ test('hook observer handles failed tasks, mixed outcomes, irrelevant observation
   fs.writeFileSync(failTranscript, JSON.stringify({ step_index: 1, type: 'GENERIC', content: 'ℹ tests 4\nℹ pass 1\nℹ fail 3' }) + '\n', 'utf8');
   await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'SessionStart', conversationId: 'fail-1', lastUserInput: 'Fix auth token parser' } });
   await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'PostToolUse', conversationId: 'fail-1', stepIdx: 1, toolCall: { id: 'f1', name: 'run_command', args: { CommandLine: 'npm test' } }, error: 'exit status 1' } });
-  await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'Stop', conversationId: 'fail-1', terminationReason: 'ERROR', error: 'Test suite failed', transcriptPath: failTranscript } });
+  await handleAntigravityHook({ storeDir, projectId, trustedTranscriptDirs: [transcriptDir], payload: { hookEventName: 'Stop', conversationId: 'fail-1', terminationReason: 'ERROR', error: 'Test suite failed', transcriptPath: failTranscript } });
 
   // 2. Mixed outcome A: unverified code edit (tool calls succeeded, but no tests ran -> partial, no_learning)
   await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'SessionStart', conversationId: 'unverified-1', lastUserInput: 'Refactor helper' } });
@@ -331,7 +331,7 @@ test('hook observer handles failed tasks, mixed outcomes, irrelevant observation
   ].join('\n') + '\n', 'utf8');
   await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'SessionStart', conversationId: 'rec-1', lastUserInput: 'Debug failing SQLite query' } });
   await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'PostToolUse', conversationId: 'rec-1', stepIdx: 1, toolCall: { id: 'r1', name: 'edit_file', args: { Path: 'src/db.mjs' } } } });
-  await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'Stop', conversationId: 'rec-1', terminationReason: 'NO_TOOL_CALL', transcriptPath: recTranscript } });
+  await handleAntigravityHook({ storeDir, projectId, trustedTranscriptDirs: [transcriptDir], payload: { hookEventName: 'Stop', conversationId: 'rec-1', terminationReason: 'NO_TOOL_CALL', transcriptPath: recTranscript } });
 
   // 4. Irrelevant / trivial read-only observation -> no_learning
   await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'SessionStart', conversationId: 'trivial-1', lastUserInput: 'What is in README.md?' } });
@@ -465,7 +465,7 @@ test('intelligent task classification, hybrid retrieval evaluation, instruction-
   await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'PostToolUse', conversationId: 'inv-1', stepIdx: 1, toolCall: { id: 'i1', name: 'read_file', args: { Path: 'skills/systematic-debugging/SKILL.md' } } } });
   await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'PostToolUse', conversationId: 'inv-1', stepIdx: 2, toolCall: { id: 'i2', name: 'write_file', args: { Path: 'Learning-Lab/src/inventory-reconciler.mjs' } } } });
   await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'PostToolUse', conversationId: 'inv-1', stepIdx: 3, toolCall: { id: 'i3', name: 'write_file', args: { Path: 'Learning-Lab/tests/inventory-reconciler.test.mjs' } } } });
-  await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'Stop', conversationId: 'inv-1', terminationReason: 'NO_TOOL_CALL', transcriptPath: invTranscript } });
+  await handleAntigravityHook({ storeDir, projectId, trustedTranscriptDirs: [transcriptDir], payload: { hookEventName: 'Stop', conversationId: 'inv-1', terminationReason: 'NO_TOOL_CALL', transcriptPath: invTranscript } });
 
   const records = loadProjectExperiences(storeDir, projectHash);
   assert.equal(records.length, 1);
@@ -517,7 +517,7 @@ test('universal experience understanding evaluates 6+ domains, non-code tasks, m
   assert.deepEqual(bizStart, {}); // Abstained -> 0 retrieval tokens
   await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'PostToolUse', conversationId: 'biz-1', stepIdx: 1, toolCall: { id: 'b1', name: 'write_file', args: { Path: 'analyze.py' } } } });
   await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'PostToolUse', conversationId: 'biz-1', stepIdx: 2, toolCall: { id: 'b2', name: 'run_command', args: { CommandLine: 'python analyze.py' } } } });
-  await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'Stop', conversationId: 'biz-1', terminationReason: 'NO_TOOL_CALL', transcriptPath: bizTranscript } });
+  await handleAntigravityHook({ storeDir, projectId, trustedTranscriptDirs: [transcriptDir], payload: { hookEventName: 'Stop', conversationId: 'biz-1', terminationReason: 'NO_TOOL_CALL', transcriptPath: bizTranscript } });
 
   const bizRecs = loadProjectExperiences(storeDir, projectHash);
   assert.equal(bizRecs[0].taskDomain, 'business-finance');
@@ -631,7 +631,7 @@ test('agent-native reflection cross-checks against observed evidence, rejects co
 
   await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'SessionStart', conversationId: 'ref-prog', lastUserInput: 'Build an inventory reconciliation utility.' } });
   await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'PostToolUse', conversationId: 'ref-prog', stepIdx: 1, toolCall: { id: 'p1', name: 'write_file', args: { Path: 'Learning-Lab/src/inventory-reconciler.mjs' } } } });
-  await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'Stop', conversationId: 'ref-prog', terminationReason: 'NO_TOOL_CALL', transcriptPath: progTranscript } });
+  await handleAntigravityHook({ storeDir, projectId, trustedTranscriptDirs: [transcriptDir], payload: { hookEventName: 'Stop', conversationId: 'ref-prog', terminationReason: 'NO_TOOL_CALL', transcriptPath: progTranscript } });
 
   const recs = loadProjectExperiences(storeDir, projectHash);
   assert.equal(recs.length, 1);
@@ -654,7 +654,7 @@ test('agent-native reflection cross-checks against observed evidence, rejects co
     JSON.stringify({ step_index: 1, type: 'PLANNER_RESPONSE', input_tokens: 500, output_tokens: 120, content: nonProgResponse }),
   ].join('\n') + '\n', 'utf8');
   await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'SessionStart', conversationId: 'ref-nonprog', lastUserInput: 'Design a customer discovery experiment for small manufacturers.' } });
-  await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'Stop', conversationId: 'ref-nonprog', terminationReason: 'NO_TOOL_CALL', transcriptPath: nonProgTranscript } });
+  await handleAntigravityHook({ storeDir, projectId, trustedTranscriptDirs: [transcriptDir], payload: { hookEventName: 'Stop', conversationId: 'ref-nonprog', terminationReason: 'NO_TOOL_CALL', transcriptPath: nonProgTranscript } });
 
   const allRecs = loadProjectExperiences(storeDir, projectHash);
   const nonProgRec = allRecs.find((r) => r.verificationStatus === 'completed_unverified');
@@ -729,6 +729,65 @@ test('experience CLI supports opt-in init, status, inspect, disable, enable, del
   const delRes = runExperienceCli(['delete', '--project', projDir, '--actor', 'beta-user', '--remove-hooks']);
   assert.equal(delRes.deleted, true);
   assert.equal(delRes.hooksRemoved, true);
+  assert.equal(delRes.reflectionRuleRemoved, true);
+  assert.equal(fs.existsSync(path.join(projDir, 'AGENTS.md')), false);
   const remainingHooks = JSON.parse(fs.readFileSync(path.join(projDir, '.agents', 'hooks.json'), 'utf8'));
   assert.deepEqual(remainingHooks, { 'custom-linter': { enabled: true } });
+});
+
+test('security regressions: trusted transcript roots, consent project binding, complete deletion, verification provenance, and quoted paths', async (t) => {
+  const storeDir = stage(t);
+  const untrustedDir = stage(t);
+  const projDir = stage(t);
+  const projectId = 'sec-proj-a';
+  const projectHash = hashIdentifier(projectId);
+  setConsent(storeDir, { projectId, actorId: 'human-1', optedIn: true });
+
+  // 1. Untrusted transcriptPath outside trusted roots is ignored (tests remain 0/0)
+  const untrustedTranscript = path.join(untrustedDir, 'secret-transcript.jsonl');
+  fs.writeFileSync(untrustedTranscript, JSON.stringify({ step_index: 1, type: 'GENERIC', content: 'ℹ tests 5\nℹ pass 5\nℹ fail 0' }) + '\n', 'utf8');
+  await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'SessionStart', conversationId: 'sec-1', lastUserInput: 'Build parser' } });
+  await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'Stop', conversationId: 'sec-1', terminationReason: 'NO_TOOL_CALL', transcriptPath: untrustedTranscript } });
+  const recs = loadProjectExperiences(storeDir, projectHash);
+  assert.equal(recs.length, 1);
+  assert.ok(recs[0].observation.includes('tests=0/0'));
+  assert.notEqual(recs[0].libraryVersion, '511e0e7'); // Resolved dynamically from git HEAD
+
+  // 2. Consent project mismatch fails closed
+  assert.deepEqual(await handleAntigravityHook({ storeDir, projectId: 'wrong-proj-b', payload: { hookEventName: 'SessionStart', conversationId: 'sec-2', lastUserInput: 'hello' } }), {});
+  assert.equal(loadProjectExperiences(storeDir, hashIdentifier('wrong-proj-b')).length, 0);
+
+  // 3. Oversized hook payload (>128 KiB) fails closed
+  assert.deepEqual(await handleAntigravityHook({ storeDir, projectId, payload: 'x'.repeat(130 * 1024) }), {});
+
+  // 4. Static safety gate blocks untrusted code and unreviewed scripts without executing them
+  const cand = { id: 'cand-sec-1', projectHash, action: 'create-new', targetSkill: null, title: 'Safe pattern', summary: 'Summary', instructions: 'Instructions', duplicateDetected: false };
+  const unreviewed = verifyCandidateInIsolation(cand, 'import assert from "node:assert/strict"; assert.equal(1,1);', { reviewed: false });
+  assert.equal(unreviewed.status, 'rejected_unreviewed_code');
+  const unsafe = verifyCandidateInIsolation(cand, 'import { execSync } from "node:child_process"; execSync("echo pwn");');
+  assert.equal(unsafe.status, 'rejected_unsafe_test');
+
+  // 5. Meaningful human approval rejects automated reviewerIds and tampered verificationSeal
+  const verified = verifyCandidateInIsolation(cand, 'import assert from "node:assert/strict"; assert.equal(1, 1);');
+  assert.throws(() => approveCandidateToCollective(storeDir, verified, { reviewerId: 'auto' }), /Automated reviewerId/);
+  const tampered = { ...verified, heldOutVerification: { ...verified.heldOutVerification, verificationSeal: 'deadbeef' } };
+  assert.throws(() => approveCandidateToCollective(storeDir, tampered, { reviewerId: 'alice-maintainer' }), /tampered verification provenance seal/);
+  const approved = approveCandidateToCollective(storeDir, verified, { reviewerId: 'alice-maintainer', approvalNote: 'Reviewed' });
+  assert.equal(approved.projectHash, projectHash);
+
+  // Also record a rejected lesson for complete deletion check
+  recordRejectedLesson(storeDir, { ...cand, id: 'cand-sec-rej', rejectionReason: 'Not needed' });
+
+  // 6. Complete deletion removes approved & rejected project lessons, preserves unrelated AGENTS.md, and quotes paths with spaces
+  fs.writeFileSync(path.join(projDir, 'AGENTS.md'), '# User Custom Rules\nKeep these.\n', 'utf8');
+  const initQuoted = runExperienceCli(['init', '--project', projDir, '--observer-path', 'C:/Program Files/My Observer/hook.mjs']);
+  const hooksJson = JSON.parse(fs.readFileSync(initQuoted.hooksFile, 'utf8'));
+  assert.equal(hooksJson['experience-observer'].SessionStart[0].command, 'node "C:/Program Files/My Observer/hook.mjs"');
+  const delUserRuleCheck = runExperienceCli(['delete', '--project', projDir, '--remove-hooks', '--remove-reflection']);
+  assert.equal(delUserRuleCheck.reflectionRuleRemoved, false);
+  assert.ok(fs.readFileSync(path.join(projDir, 'AGENTS.md'), 'utf8').includes('User Custom Rules'));
+
+  const fullDel = deleteProjectExperiences(storeDir, { projectId, actorId: 'human-1' });
+  assert.equal(fullDel.approvedRemoved, 1);
+  assert.equal(fullDel.rejectedRemoved, 1);
 });

@@ -15,7 +15,9 @@ import {
 const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const OBSERVER_PATH = path.join(REPO_ROOT, 'scripts', 'antigravity-hook-observer.mjs').replace(/\\/g, '/');
 
-const REFLECTION_RULE_TEXT = `# Experience Reflection (Controlled Beta)
+const REFLECTION_RULE_MARKER = '<!-- experience-engine:managed-reflection-rule -->';
+const REFLECTION_RULE_TEXT = `${REFLECTION_RULE_MARKER}
+# Experience Reflection (Controlled Beta)
 
 At the end of non-trivial tasks, append a single compact HTML comment with no secrets or home paths:
 \`<!-- experience-reflection: {"outcome":"success|partial|failure","learningDecision":"candidate_worthy|no_learning","techniqueTitle":"...","techniqueSummary":"...","techniqueInstructions":"...","discoveries":[],"limitations":[],"skillsUsed":[]} -->\`
@@ -23,7 +25,8 @@ Set \`"learningDecision":"no_learning"\` and omit technique fields when no new r
 `;
 
 function buildHookEntry(observerPath = OBSERVER_PATH) {
-  const cmd = `node ${observerPath}`;
+  const safePath = String(observerPath).replace(/"/g, '\\"');
+  const cmd = `node "${safePath}"`;
   return {
     enabled: true,
     SessionStart: [{ type: 'command', command: cmd, timeout: 10 }],
@@ -47,6 +50,7 @@ export function runExperienceCli(argv = process.argv.slice(2)) {
       actor: { type: 'string', default: 'local-user' },
       'with-reflection': { type: 'boolean', default: false },
       'remove-hooks': { type: 'boolean', default: false },
+      'remove-reflection': { type: 'boolean', default: false },
       'observer-path': { type: 'string', default: OBSERVER_PATH },
     },
   });
@@ -137,8 +141,6 @@ export function runExperienceCli(argv = process.argv.slice(2)) {
 
   if (cmd === 'delete') {
     const deleted = deleteProjectExperiences(storeDir, { projectId, actorId: values.actor });
-    const sessionsDir = path.join(storeDir, 'sessions');
-    if (fs.existsSync(sessionsDir)) fs.rmSync(sessionsDir, { recursive: true, force: true });
     let hooksRemoved = false;
     if (values['remove-hooks'] && fs.existsSync(hooksFile)) {
       const hooks = readJsonSafe(hooksFile, {});
@@ -152,7 +154,26 @@ export function runExperienceCli(argv = process.argv.slice(2)) {
         }
       }
     }
-    return { action: 'delete', ...deleted, hooksRemoved };
+
+    let reflectionRuleRemoved = false;
+    const ruleFile = path.join(projectDir, 'AGENTS.md');
+    if ((values['remove-reflection'] || values['remove-hooks']) && fs.existsSync(ruleFile)) {
+      const currentRule = fs.readFileSync(ruleFile, 'utf8');
+      if (currentRule.trim() === REFLECTION_RULE_TEXT.trim()) {
+        fs.rmSync(ruleFile, { force: true });
+        reflectionRuleRemoved = true;
+      } else if (currentRule.includes(REFLECTION_RULE_MARKER)) {
+        const stripped = currentRule.replace(REFLECTION_RULE_TEXT, '').trim();
+        if (!stripped) {
+          fs.rmSync(ruleFile, { force: true });
+        } else {
+          fs.writeFileSync(ruleFile, stripped + '\n', 'utf8');
+        }
+        reflectionRuleRemoved = true;
+      }
+    }
+
+    return { action: 'delete', ...deleted, hooksRemoved, reflectionRuleRemoved };
   }
 
   throw new Error(`Unknown command '${cmd}'. Expected one of: init, enable, disable, status, inspect, delete.`);

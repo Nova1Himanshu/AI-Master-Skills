@@ -1,4 +1,6 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -23,6 +25,82 @@ import { digest } from '../scripts/registry.mjs';
 
 const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const MAX_TRANSCRIPT_BYTES = 2 * 1024 * 1024;
+const MAX_PAYLOAD_BYTES = 128 * 1024;
+const MAX_SEEN_EVENT_KEYS = 500;
+
+let cachedVersion = null;
+function resolveLibraryVersion() {
+  if (cachedVersion) return cachedVersion;
+  try {
+    cachedVersion = execFileSync('git', ['rev-parse', '--short', 'HEAD'], {
+      cwd: REPO_ROOT,
+      encoding: 'utf8',
+      timeout: 2000,
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim() || 'unknown';
+  } catch {
+    try {
+      const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
+      cachedVersion = String(pkg.version || 'unknown');
+    } catch {
+      cachedVersion = 'unknown';
+    }
+  }
+  return cachedVersion;
+}
+
+function hasLinkedAncestor(targetPath) {
+  let current = path.resolve(targetPath);
+  while (true) {
+    if (fs.existsSync(current)) {
+      try {
+        if (fs.lstatSync(current).isSymbolicLink()) return true;
+      } catch {
+        return true;
+      }
+    }
+    const parent = path.dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+  return false;
+}
+
+function getTrustedTranscriptRoots(extraDirs = []) {
+  const home = os.homedir();
+  const defaults = [
+    path.join(home, '.gemini', 'antigravity'),
+    path.join(home, '.gemini', 'antigravity-cli'),
+    path.join(home, '.gemini', 'antigravity-ide'),
+  ];
+  const envDirs = (process.env.EXPERIENCE_TRUSTED_TRANSCRIPT_DIRS || '')
+    .split(path.delimiter)
+    .map((d) => d.trim())
+    .filter(Boolean);
+
+  const roots = [];
+  for (const dir of [...defaults, ...envDirs, ...extraDirs]) {
+    try {
+      if (!fs.existsSync(dir) || hasLinkedAncestor(dir)) continue;
+      const real = fs.realpathSync.native(dir);
+      if (!roots.includes(real)) roots.push(real);
+    } catch {
+      // Skip invalid/untrusted dir
+    }
+  }
+  return roots;
+}
+
+function isWithinTrustedRoot(canonicalPath, trustedRoots) {
+  for (const root of trustedRoots) {
+    const rel = path.relative(root, canonicalPath);
+    if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) {
+      return true;
+    }
+  }
+  return false;
+}
 
 let cachedIndex = null;
 function getCatalogIndex() {
@@ -155,7 +233,7 @@ export function parseTestOutput(text) {
  * Safely parse Antigravity transcript.jsonl (when present) to recover tool outputs,
  * test results, token usage, user objective, and errors without storing raw transcript data.
  */
-function parseTranscriptEvidence(transcriptPath) {
+function parseTranscriptEvidence(transcriptPath, trustedDirs = []) {
   const empty = {
     firstUserInput: '',
     userTurns: 0,
@@ -170,10 +248,13 @@ function parseTranscriptEvidence(transcriptPath) {
   };
   if (typeof transcriptPath !== 'string' || !transcriptPath.trim()) return empty;
   try {
-    if (!fs.existsSync(transcriptPath)) return empty;
+    if (!fs.existsSync(transcriptPath) || hasLinkedAncestor(transcriptPath)) return empty;
     const stat = fs.lstatSync(transcriptPath);
     if (stat.isSymbolicLink() || !stat.isFile() || stat.size > MAX_TRANSCRIPT_BYTES) return empty;
-    const lines = fs.readFileSync(transcriptPath, 'utf8').split('\n').filter(Boolean);
+    const canonicalPath = fs.realpathSync.native(transcriptPath);
+    const trustedRoots = getTrustedTranscriptRoots(trustedDirs);
+    if (!isWithinTrustedRoot(canonicalPath, trustedRoots)) return empty;
+    const lines = fs.readFileSync(canonicalPath, 'utf8').split('\n').filter(Boolean);
     const out = { ...empty, testRuns: [], calculationRuns: [], transcriptErrors: [], evidenceChunks: [] };
 
     for (const line of lines) {
@@ -269,14 +350,16 @@ export async function handleAntigravityHook({
   storeDir,
   projectId,
   payload,
-  libraryVersion = '511e0e7',
+  libraryVersion = resolveLibraryVersion(),
+  trustedTranscriptDirs = [],
   arenaUrl = process.env.ARENA_URL || '',
   arenaToken = process.env.MAINTAINER_TOKEN || '',
 }) {
   try {
     if (process.env.EXPERIENCE_DISABLED === '1') return {};
-    const consent = getConsent(storeDir);
-    if (!consent.optedIn) return {};
+    if (typeof payload === 'string' && payload.length > MAX_PAYLOAD_BYTES) return {};
+    const consent = getConsent(storeDir, projectId);
+    if (consent.optedIn !== true) return {};
 
     const event = typeof payload === 'string' ? JSON.parse(payload) : payload;
     if (!event || typeof event !== 'object') return {};
@@ -316,7 +399,12 @@ export async function handleAntigravityHook({
       if (toolCall.id && state.seenEventKeys.includes(dedupeKey)) {
         return {};
       }
-      if (toolCall.id) state.seenEventKeys.push(dedupeKey);
+      if (toolCall.id) {
+        state.seenEventKeys.push(dedupeKey);
+        if (state.seenEventKeys.length > MAX_SEEN_EVENT_KEYS) {
+          state.seenEventKeys = state.seenEventKeys.slice(-MAX_SEEN_EVENT_KEYS);
+        }
+      }
       state.toolCount += 1;
 
       if (event.lastUserInput && !state.lastUserInput) {
@@ -395,7 +483,7 @@ export async function handleAntigravityHook({
     if (hookEvent === 'Stop') {
       const state = readSession(file) || createInitialState(event, projectHash);
       const durationMs = Math.max(0, Date.now() - (state.startedAt || Date.now()));
-      const transcript = parseTranscriptEvidence(event.transcriptPath);
+      const transcript = parseTranscriptEvidence(event.transcriptPath, trustedTranscriptDirs);
 
       const rawUserInput = state.lastUserInput || transcript.firstUserInput || String(event.lastUserInput || '');
       const allTestRuns = [...state.testRuns, ...transcript.testRuns];

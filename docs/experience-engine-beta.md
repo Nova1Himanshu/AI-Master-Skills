@@ -31,18 +31,20 @@ npm run experience -- disable --project /path/to/your-project --actor your-id
 # Re-enable collection
 npm run experience -- enable --project /path/to/your-project --actor your-id
 
-# Delete all project experiences, candidates, sessions, and optionally remove hooks
-npm run experience -- delete --project /path/to/your-project --actor your-id --remove-hooks
+# Delete all project experiences, candidates, sessions, approved/rejected project lessons, hooks, and engine-installed reflection rules
+npm run experience -- delete --project /path/to/your-project --actor your-id --remove-hooks --remove-reflection
 ```
 
 To bypass hooks temporarily for a single command or environment without editing files, set `EXPERIENCE_DISABLED=1`.
 
 ## Safety, Privacy, and Approval Boundaries
 
-- **Fail-safe host execution**: When disabled, unconsented, or encountering unreadable files or malformed payloads, `scripts/antigravity-hook-observer.mjs` returns `{}` and exits `0` so ordinary tasks are never blocked.
-- **Privacy gate**: Secrets, API tokens, private keys, emails, local home paths, and unsafe object keys (`__proto__`, `constructor`, `prototype`) are redacted or rejected before persistence.
-- **Verification tiers**: Outcomes distinguish `completed_unverified` (no automated check), `self_checked` (in-session tests or quantitative script exit `0`), and `independently_verified` (held-out sandbox verification via `verifyCandidateInIsolation` under Node `--permission`).
-- **Human approval**: Generated candidates are stored locally with `requiresHumanApproval: true` and `autoPromoted: false`. Promotion to `collective/approved-lessons.json` requires passing `verifyCandidateInIsolation` and explicit `approveCandidateToCollective(..., { reviewerId })`.
+- **Fail-safe host execution**: When disabled, unconsented, or encountering unreadable files or malformed/oversized payloads (`> 128 KiB`), `scripts/antigravity-hook-observer.mjs` returns `{}` and exits `0` so ordinary tasks are never blocked. Hook commands in `.agents/hooks.json` quote executable paths safely.
+- **Trusted transcript & canonical path enforcement**: Transcript reads are restricted to canonical paths inside trusted host directories (`~/.gemini/antigravity*` or `EXPERIENCE_TRUSTED_TRANSCRIPT_DIRS`), rejecting symlinks, linked ancestors, and files `> 2 MiB`.
+- **Strict consent & complete deletion**: Consent requires `optedIn === true` matching the project's `projectHash`. Deletion removes project experiences, candidates, sessions, and project-owned entries in `collective/approved-lessons.json` and `rejected/lessons.jsonl`, while preserving unrelated hooks and user-authored `AGENTS.md` content.
+- **Privacy & storage bounds**: Secrets, API tokens, private keys, emails, local home paths, and unsafe object keys (`__proto__`, `constructor`, `prototype`) are redacted or rejected before persistence; local `experiences.jsonl` (`5 MiB`) and `candidates.jsonl` (`1 MiB`) are size-bounded.
+- **Verification tiers & execution safety**: Outcomes distinguish `completed_unverified`, `self_checked`, and `independently_verified`. `verifyCandidateInIsolation` statically blocks `child_process`, network, `vm`, `worker_threads`, and dynamic `eval`/`Function` primitives and requires `reviewed === true` rather than relying on Node `--permission` alone for hostile code.
+- **Human approval & provenance**: Generated candidates are stored locally with `requiresHumanApproval: true` and `autoPromoted: false`. Promotion to `collective/approved-lessons.json` requires a non-automated human `reviewerId`, `confirmedHumanReview: true`, and a matching `verificationSeal` bound to `testSha256` and `evidenceSha256`.
 - **Local LLM disabled**: Deterministic analysis is the default; `analyzeWithLocalModel` is never invoked by default hooks.
 
 ## Pilot Evidence Provenance
