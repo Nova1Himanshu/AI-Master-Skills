@@ -43,3 +43,8 @@ The release candidate (`antigravity/phase-008-rc`) from `main` includes only the
 - `portability/verifier.mjs` (hardened output verifier & efficiency gate)
 - `docs/operating-guide.md` & `docs/phase-008.md`
 - `tests/phase-008.test.mjs` & `package.json` test registration
+
+## 7. Windows 8.3 Short-Path Lesson (PR #23 CI Fix)
+
+- **Root cause:** On Windows runners where the account name exceeds 8 characters (e.g., `runneradmin`), `os.tmpdir()` returns an 8.3 short path (`C:\Users\RUNNER~1\AppData\Local\Temp`). `fs.realpathSync()` preserves 8.3 short names, whereas `fs.realpathSync.native()` (`GetFinalPathNameByHandleW`) expands them to long names (`runneradmin`), causing `real.toLowerCase() === resolved.toLowerCase()` in `scripts/portability.mjs` `safeDirectory()` to fail on legitimate paths.
+- **Fix:** `safeDirectory()` now walks every ancestor directory via `fs.lstatSync` (`isDirectory() && !isSymbolicLink()`) to fail closed on symlinks and NTFS junctions, while validating `fs.realpathSync(resolved)` and drive-prefix parity on Windows so legitimate 8.3 short-path aliases succeed without weakening link or traversal protections.

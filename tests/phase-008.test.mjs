@@ -127,3 +127,103 @@ test('boundary and negative control', () => {
   assert.equal(fs.existsSync(installed.destination), false);
   assert.ok(fs.existsSync(path.join(rolledBack.archived, 'INSTALL.json')));
 });
+
+test('discover --any ranks by matched-term count, preserves strict default, and excludes irrelevant entries', () => {
+  const synthetic = [
+    {
+      name: 'two-strong-hits',
+      kind: 'skill',
+      description: 'alpha beta',
+      capabilities: ['alpha', 'beta'],
+      dependencies: [],
+      compatibility: [],
+      entryPoints: ['SKILL.md'],
+      verification: { status: 'tested' },
+      resources: [{ path: 'SKILL.md', type: 'instructions', description: 'alpha beta', capabilities: ['alpha', 'beta'] }],
+    },
+    {
+      name: 'three-detail-hits',
+      kind: 'skill',
+      description: 'alpha beta gamma',
+      capabilities: [],
+      dependencies: [],
+      compatibility: [],
+      entryPoints: ['SKILL.md'],
+      verification: { status: 'tested' },
+      resources: [{ path: 'SKILL.md', type: 'instructions', description: '', capabilities: [] }],
+    },
+    {
+      name: 'unrelated-entry',
+      kind: 'skill',
+      description: 'delta epsilon',
+      capabilities: ['delta'],
+      dependencies: [],
+      compatibility: [],
+      entryPoints: ['SKILL.md'],
+      verification: { status: 'tested' },
+      resources: [{ path: 'SKILL.md', type: 'instructions', description: '', capabilities: [] }],
+    },
+  ];
+
+  // Strict default excludes partial matches (only three-detail-hits has all 3 terms)
+  const strict = discover(synthetic, { positionals: ['alpha', 'beta', 'gamma'], values: { limit: '5' } });
+  assert.deepEqual(strict.map((r) => r.name), ['three-detail-hits']);
+
+  // --any returns partial matches, ranks 3-hit entry above 2-hit entry, and excludes 0-hit irrelevant entry
+  const partial = discover(synthetic, { positionals: ['alpha', 'beta', 'gamma'], values: { limit: '5', any: true } });
+  assert.deepEqual(partial.map((r) => r.name), ['three-detail-hits', 'two-strong-hits']);
+});
+
+test('portability accepts legitimate Windows 8.3 short-path aliases and rejects linked ancestors', (t) => {
+  const realBase = stage(t);
+  const longDir = path.join(realBase, 'runneradmin-style-long-name');
+  fs.mkdirSync(longDir);
+
+  if (process.platform === 'win32') {
+    if (fs.existsSync('C:\\PROGRA~1')) {
+      const progPlan = createPlan(root, index, { profile: 'antigravity', id: 'short-preview', selections: ['portable-agent-contract'] });
+      assert.equal(preview(progPlan, 'C:\\PROGRA~1').conflict, false);
+    }
+    const shortPath = execFileSync('cmd.exe', ['/d', '/c', `for %I in (${longDir}) do @echo %~sI`], {
+      encoding: 'utf8',
+      windowsHide: true,
+    }).trim().replace(/^"|"$/g, '');
+    const shortPlan = createPlan(root, index, { profile: 'antigravity', id: 'short-alias', selections: ['portable-agent-contract'] });
+    assert.equal(preview(shortPlan, shortPath).conflict, false);
+    const installed = install(shortPlan, shortPath, shortPlan.sha256);
+    assert.ok(fs.existsSync(path.join(installed.destination, 'INSTALL.json')));
+    const rolledBack = rollback(shortPath, 'antigravity', 'short-alias', shortPlan.sha256);
+    assert.equal(fs.existsSync(installed.destination), false);
+    assert.ok(fs.existsSync(path.join(rolledBack.archived, 'INSTALL.json')));
+  }
+
+  const linkTarget = stage(t);
+  const linkedParent = path.join(realBase, 'linked-parent');
+  try {
+    fs.symlinkSync(linkTarget, linkedParent, process.platform === 'win32' ? 'junction' : 'dir');
+  } catch (err) {
+    if (!['EPERM', 'EACCES'].includes(err.code)) throw err;
+    return;
+  }
+  const nestedTarget = path.join(linkedParent, 'nested');
+  fs.mkdirSync(path.join(linkTarget, 'nested'));
+  const blockedPlan = createPlan(root, index, { profile: 'antigravity', id: 'blocked-link', selections: ['portable-agent-contract'] });
+  assert.throws(() => preview(blockedPlan, nestedTarget), /linked ancestors/);
+  assert.throws(() => install(blockedPlan, nestedTarget, blockedPlan.sha256), /linked ancestors/);
+});
+
+test('node-sqlite-web-app passive pack excludes .mjs and transfer fixtures pass explicitly', (t) => {
+  const target = stage(t);
+  const pack = createPlan(root, index, { profile: 'antigravity', id: 'sqlite-skill', selections: ['node-sqlite-web-app'] });
+  assert.deepEqual(pack.manifest.blocked, []);
+  assert.deepEqual(pack.manifest.files.map((f) => f.sourceFile), ['node-sqlite-web-app/SKILL.md']);
+  const installed = install(pack, target, pack.sha256);
+  assert.ok(fs.existsSync(path.join(installed.destination, 'resources/node-sqlite-web-app/skill-instructions.md')));
+  assert.ok(rollback(target, 'antigravity', 'sqlite-skill', pack.sha256));
+
+  execFileSync(process.execPath, ['--test', path.join(root, 'skills/node-sqlite-web-app/examples/transfer.test.mjs')], {
+    cwd: root,
+    env: { ...process.env, NODE_TEST_CONTEXT: undefined },
+    windowsHide: true,
+  });
+});

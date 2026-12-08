@@ -14,7 +14,7 @@ export function readIndex(root) {
 
 export function discover(skills, args) {
   const { values, positionals } = args;
-  const { kind, type, compatibility, limit = '5' } = values;
+  const { kind, type, compatibility, limit = '5', any = false } = values;
   requireThat(!kind || catalogKinds.includes(kind), `Unknown catalog kind: ${kind}`);
   requireThat(!type || resourceTypes.includes(type), `Unknown resource type: ${type}`);
   requireThat(/^(?:[1-9]|1[0-9]|20)$/.test(limit), '--limit must be an integer between 1 and 20');
@@ -32,16 +32,19 @@ export function discover(skills, args) {
       resource,
       keywords: new Set(tokens([resource.path, resource.type, resource.description, ...resource.capabilities].join(' '))),
     }));
-    // A candidate must match every term in one entry/resource pair, so different
-    // files cannot jointly match a request for a resource neither file explains.
+    // By default a candidate must match every term in one entry/resource pair.
+    // Pass --any to allow partial multi-topic matches ranked by hit count.
     const ranked = candidates.flatMap(({ resource, keywords }) => {
       const weights = query.map((term) => (main.has(term) ? 5 : 0) + (detail.has(term) ? 2 : 0) + (keywords.has(term) ? 3 : 0));
-      if (weights.includes(0)) return [];
+      if (!any && weights.includes(0)) return [];
+      if (any && query.length && weights.every((w) => w === 0)) return [];
+      const hits = weights.filter((w) => w > 0).length;
       const score = weights.reduce((sum, weight) => sum + weight, 0);
       const priority = query.some((term) => keywords.has(term)) ? 2 : Number(skill.entryPoints.includes(resource.path));
-      return [{ resource, score, priority }];
-    }).sort((a, b) => b.priority - a.priority || b.score - a.score || compare(a.resource.path, b.resource.path));
+      return [{ resource, hits, score, priority }];
+    }).sort((a, b) => b.hits - a.hits || b.priority - a.priority || b.score - a.score || compare(a.resource.path, b.resource.path));
     if (ranked.length) results.push({
+      hits: Math.max(...ranked.map(({ hits }) => hits)),
       score: Math.max(...ranked.map(({ score }) => score)),
       name: skill.name, kind: skill.kind, description: skill.description,
       entryPoints: skill.entryPoints.map((point) => `skills/${skill.name}/${point}`),
@@ -52,6 +55,6 @@ export function discover(skills, args) {
       })),
     });
   }
-  return results.sort((a, b) => b.score - a.score || compare(a.name, b.name)).slice(0, Number(limit))
-    .map(({ score, ...result }) => result);
+  return results.sort((a, b) => b.hits - a.hits || b.score - a.score || compare(a.name, b.name)).slice(0, Number(limit))
+    .map(({ hits, score, ...result }) => result);
 }
