@@ -13,6 +13,7 @@
     "portability": "node scripts/portability.mjs",
     "recovery:cluster": "node scripts/phase005-cluster.mjs",
     "capability": "node capabilities/cap-3d-001/cli.mjs",
+    "experience": "node scripts/experience.mjs",
     "test": "node --test tests/registry.test.mjs tests/capability-3d.test.mjs tests/portability.test.mjs tests/phase-008.test.mjs tests/experience-engine.test.mjs"
   },
   "dependencies": { "yaml": "2.9.1" }

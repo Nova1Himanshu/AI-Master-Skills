@@ -1,17 +1,39 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   analyzeExperiences,
+  analyzeTaskSpecification,
+  classifyTaskDomain,
+  extractStructuredLearning,
   generateCandidate,
   getConsent,
   hashIdentifier,
   loadProjectExperiences,
+  parseAgentReflection,
+  recordLocalCandidate,
   recordProjectExperience,
-  retrieveLessons,
+  redactSensitiveText,
+  selectRelevantCapabilities,
+  summarizeTaskObjective,
+  verifyAgentReflection,
 } from '../portability/experience-engine.mjs';
 import { readIndex } from '../scripts/discover.mjs';
+import { digest } from '../scripts/registry.mjs';
 
-const REPO_ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
+const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
+const MAX_TRANSCRIPT_BYTES = 2 * 1024 * 1024;
+
+let cachedIndex = null;
+function getCatalogIndex() {
+  if (cachedIndex) return cachedIndex;
+  try {
+    cachedIndex = readIndex(REPO_ROOT);
+  } catch {
+    cachedIndex = [];
+  }
+  return cachedIndex;
+}
 
 function sessionFile(storeDir, conversationId) {
   const safeId = String(conversationId || 'default').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64);
@@ -28,8 +50,218 @@ function writeSession(file, data) {
   fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n', 'utf8');
 }
 
+function createInitialState(event, projectHash) {
+  return {
+    conversationId: event.conversationId || 'default',
+    projectHash,
+    model: String(event.modelName || 'antigravity-agent'),
+    startedAt: Date.now(),
+    lastUserInput: redactSensitiveText(String(event.lastUserInput || ''), 600),
+    retrievalInjected: false,
+    seenEventKeys: [],
+    discovered: [],
+    selected: [],
+    read: [],
+    applied: [],
+    toolFailures: [],
+    filesModified: [],
+    testFilesModified: [],
+    commands: [],
+    testRuns: [],
+    toolCount: 0,
+    inputTokens: 0,
+    outputTokens: 0,
+    retrievalTokens: 0,
+  };
+}
+
+function safeBasename(filePath) {
+  if (typeof filePath !== 'string' || !filePath.trim()) return null;
+  const normalized = filePath.replace(/\\/g, '/').trim();
+  const base = path.posix.basename(normalized);
+  if (!base || base === '.' || base === '..') return null;
+  return redactSensitiveText(base, 80);
+}
+
+function extractFileArg(args) {
+  if (!args || typeof args !== 'object') return null;
+  return args.Path || args.TargetFile || args.AbsolutePath || args.path || args.file || null;
+}
+
+function classifyCommand(cmd) {
+  const text = String(cmd || '').toLowerCase();
+  if (/\b(npm\s+test|node\s+--test|pytest|vitest|jest|mocha|cargo\s+test|go\s+test)\b/.test(text)) return 'test';
+  if (/\b(eslint|lint|tsc|typecheck|validate|index:check)\b/.test(text)) return 'lint';
+  if (/\b(build|compile|bundle)\b/.test(text)) return 'build';
+  if (/\bgit\b/.test(text)) return 'git';
+  if (/\bnode\b/.test(text)) return 'node';
+  return 'shell';
+}
+
 /**
- * Process an Antigravity native hook event (SessionStart, PostToolUse, Stop)
+ * Parse test counts from tool output text (node --test, jest/vitest, pytest, mocha).
+ */
+export function parseTestOutput(text) {
+  if (typeof text !== 'string' || !text.trim()) return null;
+
+  // Node.js test runner TAP/spec summary
+  const nodeTests = /ℹ\s*tests\s+(\d+)/i.exec(text);
+  const nodePass = /ℹ\s*pass\s+(\d+)/i.exec(text);
+  const nodeFail = /ℹ\s*fail\s+(\d+)/i.exec(text);
+  const nodeSkip = /ℹ\s*skipped\s+(\d+)/i.exec(text);
+  if (nodeTests && (nodePass || nodeFail)) {
+    const total = Number(nodeTests[1]);
+    const passed = Number(nodePass?.[1] ?? 0);
+    const failed = Number(nodeFail?.[1] ?? 0);
+    const skipped = Number(nodeSkip?.[1] ?? 0);
+    return { runner: 'node:test', total, passed, failed, skipped, passedAll: failed === 0 && total > 0 };
+  }
+
+  // Jest / Vitest summary
+  const jestMatch = /Tests:\s*(?:(\d+)\s+failed,\s*)?(?:(\d+)\s+skipped,\s*)?(\d+)\s+passed,\s*(\d+)\s+total/i.exec(text);
+  if (jestMatch) {
+    const failed = Number(jestMatch[1] ?? 0);
+    const skipped = Number(jestMatch[2] ?? 0);
+    const passed = Number(jestMatch[3]);
+    const total = Number(jestMatch[4]);
+    return { runner: 'jest/vitest', total, passed, failed, skipped, passedAll: failed === 0 && total > 0 };
+  }
+
+  // Pytest summary
+  const pytestPass = /(\d+)\s+passed/.exec(text);
+  const pytestFail = /(\d+)\s+failed/.exec(text);
+  if (pytestPass || pytestFail) {
+    const passed = Number(pytestPass?.[1] ?? 0);
+    const failed = Number(pytestFail?.[1] ?? 0);
+    const total = passed + failed;
+    if (total > 0) {
+      return { runner: 'pytest', total, passed, failed, skipped: 0, passedAll: failed === 0 };
+    }
+  }
+
+  // Generic X/Y passed
+  const ratioMatch = /\b(\d+)\/(\d+)\s+(?:tests?\s+)?passed\b/i.exec(text);
+  if (ratioMatch) {
+    const passed = Number(ratioMatch[1]);
+    const total = Number(ratioMatch[2]);
+    const failed = Math.max(0, total - passed);
+    return { runner: 'generic', total, passed, failed, skipped: 0, passedAll: failed === 0 && total > 0 };
+  }
+
+  return null;
+}
+
+/**
+ * Safely parse Antigravity transcript.jsonl (when present) to recover tool outputs,
+ * test results, token usage, user objective, and errors without storing raw transcript data.
+ */
+function parseTranscriptEvidence(transcriptPath) {
+  const empty = {
+    firstUserInput: '',
+    userTurns: 0,
+    testRuns: [],
+    calculationRuns: [],
+    hasFinalResponse: false,
+    lastPlannerContent: '',
+    transcriptErrors: [],
+    evidenceChunks: [],
+    inputTokens: 0,
+    outputTokens: 0,
+  };
+  if (typeof transcriptPath !== 'string' || !transcriptPath.trim()) return empty;
+  try {
+    if (!fs.existsSync(transcriptPath)) return empty;
+    const stat = fs.statSync(transcriptPath);
+    if (!stat.isFile() || stat.size > MAX_TRANSCRIPT_BYTES) return empty;
+    const lines = fs.readFileSync(transcriptPath, 'utf8').split('\n').filter(Boolean);
+    const out = { ...empty, testRuns: [], calculationRuns: [], transcriptErrors: [], evidenceChunks: [] };
+
+    for (const line of lines) {
+      let entry;
+      try {
+        entry = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      if (entry.type === 'USER_INPUT' && typeof entry.content === 'string') {
+        out.userTurns += 1;
+        if (!out.firstUserInput) {
+          out.firstUserInput = entry.content;
+        }
+      } else if (entry.type === 'PLANNER_RESPONSE') {
+        out.hasFinalResponse = true;
+        if (typeof entry.content === 'string' && entry.content.trim()) {
+          out.lastPlannerContent = entry.content;
+        }
+        if (Number.isSafeInteger(entry.input_tokens)) out.inputTokens += entry.input_tokens;
+        if (Number.isSafeInteger(entry.output_tokens)) out.outputTokens += entry.output_tokens;
+      } else if (entry.type === 'ERROR_MESSAGE' && entry.error) {
+        out.transcriptErrors.push(redactSensitiveText(String(entry.error), 120));
+      } else if (entry.type === 'GENERIC' && typeof entry.content === 'string') {
+        const parsedTest = parseTestOutput(entry.content);
+        if (parsedTest) {
+          out.testRuns.push(parsedTest);
+          out.evidenceChunks.push(redactSensitiveText(entry.content, 500));
+        } else if (/Command exited with code 0/i.test(entry.content)) {
+          const numericMatches = entry.content.match(/\b\d+(?:\.\d+)?%?\b/g) || [];
+          if (numericMatches.length >= 2) {
+            out.calculationRuns.push({
+              exitCode: 0,
+              numericOutputsCount: numericMatches.length,
+            });
+            out.evidenceChunks.push(redactSensitiveText(entry.content, 500));
+          }
+        }
+      }
+    }
+    return out;
+  } catch {
+    return empty;
+  }
+}
+
+function formatRetrievalMessage(retrieval) {
+  const lines = [];
+  for (const lesson of retrieval.collectiveLessons.slice(0, 2)) {
+    lines.push(`- [Lesson ${lesson.id}] ${lesson.title}: ${lesson.instructions}`);
+  }
+  for (const skill of retrieval.catalogSkills.slice(0, 3)) {
+    const entry = skill.entryPoints?.[0] || `skills/${skill.name}/SKILL.md`;
+    lines.push(`- [Skill ${skill.name}] ${skill.description} (entry: ${entry})`);
+  }
+  if (lines.length === 0) return null;
+  const msg = `[AI-Master-Skills Selective Context]\n${lines.join('\n')}`;
+  return redactSensitiveText(msg, 600);
+}
+
+function buildRetrievalResponse(storeDir, query, state, index) {
+  if (!query || state.retrievalInjected) return {};
+  const retrieval = selectRelevantCapabilities(storeDir, query, index, {
+    projectHash: state.projectHash,
+    limit: 3,
+  });
+  for (const skill of retrieval.catalogSkills) {
+    if (!state.discovered.includes(skill.name)) {
+      state.discovered.push(skill.name);
+    }
+  }
+  const msg = formatRetrievalMessage(retrieval);
+  state.retrievalInjected = true;
+  if (!msg) return {};
+  state.retrievalTokens = (state.retrievalTokens || 0) + Math.ceil(msg.length / 4);
+  return {
+    injectSteps: [
+      {
+        systemMessage: {
+          systemMessage: msg,
+        },
+      },
+    ],
+  };
+}
+
+/**
+ * Process an Antigravity native hook event (SessionStart, PreInvocation, PostToolUse, Stop)
  * using the camelCase protojson stdin/stdout contract.
  * Never throws on malformed payloads and never stores raw transcripts or private paths.
  */
@@ -42,6 +274,7 @@ export async function handleAntigravityHook({
   arenaToken = process.env.MAINTAINER_TOKEN || '',
 }) {
   try {
+    if (process.env.EXPERIENCE_DISABLED === '1') return {};
     const consent = getConsent(storeDir);
     if (!consent.optedIn) return {};
 
@@ -52,54 +285,32 @@ export async function handleAntigravityHook({
     const conversationId = event.conversationId || 'default';
     const file = sessionFile(storeDir, conversationId);
     const projectHash = hashIdentifier(projectId);
+    const index = getCatalogIndex();
 
     if (hookEvent === 'SessionStart') {
-      writeSession(file, {
-        conversationId,
-        projectHash,
-        model: String(event.modelName || 'antigravity-agent'),
-        startedAt: Date.now(),
-        seenEventKeys: [],
-        discovered: [],
-        selected: [],
-        read: [],
-        applied: [],
-        failures: [],
-        toolCount: 0,
-      });
+      const state = createInitialState(event, projectHash);
+      const query = String(event.lastUserInput || '').slice(0, 300);
+      const response = buildRetrievalResponse(storeDir, query, state, index);
+      writeSession(file, state);
+      return response;
+    }
 
-      const query = String(event.lastUserInput || '').slice(0, 200);
-      const { collective } = query ? retrieveLessons(storeDir, query, { projectHash }) : { collective: [] };
-      if (collective.length > 0) {
-        const top = collective[0];
-        return {
-          injectSteps: [
-            {
-              systemMessage: {
-                systemMessage: `[AI-Master-Skills Collective Lesson ${top.id}] ${top.title}: ${top.instructions}`,
-              },
-            },
-          ],
-        };
+    if (hookEvent === 'PreInvocation') {
+      const state = readSession(file) || createInitialState(event, projectHash);
+      const rawInput = String(event.lastUserInput || '');
+      if (rawInput && !state.lastUserInput) {
+        state.lastUserInput = redactSensitiveText(rawInput, 600);
+      }
+      if (!state.retrievalInjected && rawInput) {
+        const response = buildRetrievalResponse(storeDir, rawInput.slice(0, 300), state, index);
+        writeSession(file, state);
+        return response;
       }
       return {};
     }
 
     if (hookEvent === 'PostToolUse') {
-      const state = readSession(file) || {
-        conversationId,
-        projectHash,
-        model: String(event.modelName || 'antigravity-agent'),
-        startedAt: Date.now(),
-        seenEventKeys: [],
-        discovered: [],
-        selected: [],
-        read: [],
-        applied: [],
-        failures: [],
-        toolCount: 0,
-      };
-
+      const state = readSession(file) || createInitialState(event, projectHash);
       const toolCall = event.toolCall || {};
       const dedupeKey = `${toolCall.id || ''}:${event.stepIdx ?? ''}`;
       if (toolCall.id && state.seenEventKeys.includes(dedupeKey)) {
@@ -108,26 +319,73 @@ export async function handleAntigravityHook({
       if (toolCall.id) state.seenEventKeys.push(dedupeKey);
       state.toolCount += 1;
 
+      if (event.lastUserInput && !state.lastUserInput) {
+        state.lastUserInput = redactSensitiveText(String(event.lastUserInput), 600);
+      }
+
       const toolName = String(toolCall.name || event.tool_name || 'unknown');
-      const argsStr = JSON.stringify(toolCall.args || {});
+      const args = toolCall.args && typeof toolCall.args === 'object' ? toolCall.args : {};
+      const argsStr = JSON.stringify(args);
 
-      // Detect skill reads without storing raw file contents or user home paths
+      // Detect skill reads only for real skills without storing private home paths
       const skillMatch = /skills[/\\]([a-z0-9-]+)[/\\]/i.exec(argsStr);
-      if (skillMatch && !state.read.includes(skillMatch[1])) {
-        state.read.push(skillMatch[1]);
-        if (!state.selected.includes(skillMatch[1])) state.selected.push(skillMatch[1]);
-      }
-
-      if (toolName === 'run_command' && /skill:discover|portability\s+--\s+discover/i.test(argsStr)) {
-        state.discovered.push('catalog-query');
-      }
-      if (toolName === 'write_file' || toolName === 'edit_file') {
-        for (const s of state.read) {
-          if (!state.applied.includes(s)) state.applied.push(s);
+      if (skillMatch) {
+        const skillName = skillMatch[1];
+        const isKnownSkill = index.length === 0 || index.some((e) => e.name === skillName);
+        if (isKnownSkill) {
+          if (!state.read.includes(skillName)) state.read.push(skillName);
+          if (!state.selected.includes(skillName)) state.selected.push(skillName);
+          if (!state.discovered.includes(skillName)) state.discovered.push(skillName);
         }
       }
+
+      if (toolName === 'run_command') {
+        const cmdLine = String(args.CommandLine || args.command || '');
+        const cmdKind = classifyCommand(cmdLine);
+        if (!state.commands.includes(cmdKind)) state.commands.push(cmdKind);
+        if (/skill:discover|portability\s+--\s+discover|discover\.mjs/i.test(cmdLine)) {
+          if (!state.discovered.includes('catalog-query')) state.discovered.push('catalog-query');
+        }
+        // Only mark a read skill as applied if its directory/script is directly invoked
+        for (const s of state.read) {
+          if (cmdLine.includes(s) && !state.applied.includes(s)) {
+            state.applied.push(s);
+          }
+        }
+      }
+
+      if (/write_file|edit_file|replace_file_content|multi_replace_file_content|write_to_file/.test(toolName)) {
+        const base = safeBasename(extractFileArg(args));
+        if (base) {
+          if (/(?:test|spec)\./i.test(base)) {
+            if (!state.testFilesModified.includes(base)) state.testFilesModified.push(base);
+          } else if (!state.filesModified.includes(base)) {
+            state.filesModified.push(base);
+          }
+        }
+        // Attribute skill as applied only when its domain/capabilities align with the modified file or objective
+        const contextCorpus = `${base || ''} ${state.lastUserInput}`.toLowerCase();
+        for (const s of state.read) {
+          const entry = index.find((e) => e.name === s);
+          const capTokens = entry ? [entry.name, ...(entry.capabilities || [])].join(' ').toLowerCase().split(/[^a-z0-9]+/) : [s];
+          if (capTokens.some((tok) => tok.length >= 4 && contextCorpus.includes(tok)) && !state.applied.includes(s)) {
+            state.applied.push(s);
+          }
+        }
+      }
+
+      // Optional test output if provided directly on event in test/custom harnesses
+      const inlineOutput = event.toolOutput || event.result;
+      if (typeof inlineOutput === 'string') {
+        const parsed = parseTestOutput(inlineOutput);
+        if (parsed) state.testRuns.push(parsed);
+      }
+
       if (event.error) {
-        state.failures.push(`${toolName}:${String(event.error).slice(0, 120)}`);
+        state.toolFailures.push({
+          tool: toolName,
+          reason: redactSensitiveText(String(event.error), 120),
+        });
       }
 
       writeSession(file, state);
@@ -135,10 +393,133 @@ export async function handleAntigravityHook({
     }
 
     if (hookEvent === 'Stop') {
-      const state = readSession(file);
-      if (!state) return {};
+      const state = readSession(file) || createInitialState(event, projectHash);
       const durationMs = Math.max(0, Date.now() - (state.startedAt || Date.now()));
-      const hasFailure = state.failures.length > 0;
+      const transcript = parseTranscriptEvidence(event.transcriptPath);
+
+      const rawUserInput = state.lastUserInput || transcript.firstUserInput || String(event.lastUserInput || '');
+      const allTestRuns = [...state.testRuns, ...transcript.testRuns];
+      const latestRun = allTestRuns.at(-1) || null;
+      const testResults = latestRun
+        ? {
+            runs: allTestRuns.length,
+            passed: latestRun.passed,
+            failed: latestRun.failed,
+            skipped: latestRun.skipped,
+            total: latestRun.total,
+            lastRunPassed: latestRun.passedAll,
+          }
+        : { runs: 0, passed: 0, failed: 0, skipped: 0, total: 0, lastRunPassed: null };
+
+      const combinedFailures = [
+        ...state.toolFailures,
+        ...transcript.transcriptErrors.map((err) => ({ tool: 'transcript', reason: err })),
+      ];
+      if (event.error) {
+        combinedFailures.push({ tool: 'stop', reason: redactSensitiveText(String(event.error), 120) });
+      }
+
+      const earlierFailure = combinedFailures.length > 0 || allTestRuns.some((r) => !r.passedAll);
+      const recoveredFromFailure = earlierFailure && Boolean(latestRun?.passedAll);
+      const allModified = [...state.filesModified, ...state.testFilesModified];
+
+      const taskSpec = analyzeTaskSpecification(rawUserInput);
+      const taskSummary = summarizeTaskObjective(rawUserInput, {
+        files: allModified,
+        testSummary: testResults.total > 0 ? testResults : null,
+      });
+      // Classify domain from original objective independently of implementation filenames and test summaries
+      const taskDomain = rawUserInput
+        ? taskSpec.taskDomain
+        : classifyTaskDomain('', { files: allModified, commands: state.commands });
+
+      const calculationVerified = transcript.calculationRuns.length > 0 && combinedFailures.length === 0;
+      const totalNumericOutputs = transcript.calculationRuns.reduce((sum, r) => sum + r.numericOutputsCount, 0);
+
+      const learning = extractStructuredLearning({
+        taskObjective: taskSpec.taskObjective,
+        taskDomain,
+        taskSpec,
+        testResults,
+        calculationEvidence: {
+          executedScripts: state.filesModified,
+          verified: calculationVerified,
+          numericOutputsCount: totalNumericOutputs,
+          summary: calculationVerified
+            ? `Executed ${transcript.calculationRuns.length} quantitative command(s) with exit=0 (${totalNumericOutputs} numeric outputs).`
+            : '',
+        },
+        deliverableEvidence: {
+          hasFinalResponse: transcript.hasFinalResponse,
+          verified: transcript.hasFinalResponse && combinedFailures.length === 0,
+        },
+        toolFailures: combinedFailures,
+        corrections: {
+          recoveredFromFailure,
+          retryCount: Math.max(combinedFailures.length, allTestRuns.filter((r) => !r.passedAll).length),
+          userCorrections: Math.max(0, transcript.userTurns - 1),
+        },
+        filesModified: state.filesModified,
+        testFilesModified: state.testFilesModified,
+        catalogUsage: {
+          discovered: state.discovered,
+          selected: state.selected,
+          read: state.read,
+          applied: state.applied,
+          demonstrablyUseful: [],
+        },
+        terminationReason: String(event.terminationReason || 'NO_TOOL_CALL'),
+        stopError: String(event.error || ''),
+        toolCount: state.toolCount,
+      }, index, { repoRoot: REPO_ROOT });
+
+      const parsedReflection = parseAgentReflection(transcript.lastPlannerContent);
+      const reflectionCheck = parsedReflection.found && parsedReflection.reflection
+        ? verifyAgentReflection(parsedReflection.reflection, {
+            outcome: learning.outcome,
+            verificationStatus: learning.verificationStatus,
+            taskSpec,
+            toolUsageRole: learning.toolUsageRole,
+            catalogUsage: { read: state.read },
+          }, index, { repoRoot: REPO_ROOT })
+        : { accepted: false, status: parsedReflection.invalid || 'none' };
+
+      const finalLearningDecision = reflectionCheck.accepted
+        ? reflectionCheck.learningDecision
+        : learning.learningDecision;
+      const finalCandidateSpec = reflectionCheck.accepted
+        ? reflectionCheck.candidateSpec
+        : learning.candidateSpec;
+
+      // Never treat passing tests as proof that a skill caused success
+      const demonstrablyUseful = [];
+      const evidenceSha256 = transcript.evidenceChunks.length > 0
+        ? digest(transcript.evidenceChunks.join('\n'))
+        : null;
+
+      const mergedDiscoveries = [...new Set([
+        ...(learning.universalModel?.discoveries || []),
+        ...(reflectionCheck.discoveries || []),
+      ].map((d) => redactSensitiveText(String(d), 200)).filter(Boolean))].slice(0, 10);
+
+      const mergedLimitations = [...new Set([
+        ...(learning.universalModel?.evidence?.limitations || []),
+        ...(reflectionCheck.limitations || []),
+      ].map((l) => redactSensitiveText(String(l), 200)).filter(Boolean))].slice(0, 10);
+
+      const obsParts = [
+        `Observed ${state.toolCount} tool events`,
+        `intent=${taskSpec.taskIntent}`,
+        `failures=${combinedFailures.length}`,
+        `tests=${testResults.passed}/${testResults.total}`,
+        `verification=${learning.verificationStatus}`,
+        `tier=${learning.verificationTier}`,
+        `skills_read=${state.read.join(',') || 'none'}`,
+        `learning=${finalLearningDecision}`,
+        `reflection=${reflectionCheck.status}`,
+        `causal_verified=false`,
+      ];
+
       const record = recordProjectExperience(storeDir, {
         schemaVersion: 1,
         consent: true,
@@ -146,37 +527,48 @@ export async function handleAntigravityHook({
         host: 'antigravity',
         model: state.model || 'antigravity-agent',
         libraryVersion,
-        taskDomain: 'native-hook-session',
-        taskSummary: `Native Antigravity session (${state.toolCount} tool calls)`,
-        signalKind: hasFailure ? 'failure' : 'success_pattern',
-        outcome: hasFailure ? 'partial' : 'success',
+        taskDomain,
+        taskSummary,
+        signalKind: learning.signalKind,
+        outcome: learning.outcome,
         evidenceType: 'observed',
-        verificationStatus: 'unverified',
-        targetSkill: state.read[0] || null,
+        verificationStatus: learning.verificationStatus,
+        verificationTier: learning.verificationTier,
+        targetSkill: learning.targetSkill,
         catalogUsage: {
           discovered: state.discovered,
           selected: state.selected,
           read: state.read,
           applied: state.applied,
-          demonstrablyUseful: hasFailure ? [] : state.applied,
+          demonstrablyUseful,
         },
-        observation: `Observed ${state.toolCount} tool events; failures=${state.failures.length}; skills_read=${state.read.join(',') || 'none'}`,
-        metrics: { inputTokens: null, outputTokens: null, durationMs },
+        observation: redactSensitiveText(obsParts.join('; '), 400),
+        discoveries: mergedDiscoveries,
+        limitations: mergedLimitations,
+        evidenceSha256,
+        metrics: {
+          inputTokens: transcript.inputTokens > 0 ? transcript.inputTokens : null,
+          outputTokens: transcript.outputTokens > 0 ? transcript.outputTokens : null,
+          retrievalTokens: state.retrievalTokens || 0,
+          durationMs,
+        },
       });
 
-      // Generate evidence-backed candidate only if failure/gap occurred
       let candidate = null;
-      if (hasFailure) {
-        const index = readIndex(REPO_ROOT);
-        const findings = analyzeExperiences(loadProjectExperiences(storeDir, projectHash), index);
-        const target = findings.find((f) => f.signalKind === 'failure');
-        if (target) {
-          candidate = generateCandidate(target, index, {
-            title: `Address observed ${state.failures[0].split(':')[0]} failure`,
-            summary: `Observed tool failure during native session: ${state.failures[0]}`,
-            instructions: 'Review tool preconditions and add boundary checks before execution.',
-          });
-        }
+      if (finalLearningDecision === 'candidate_worthy' && finalCandidateSpec) {
+        const finding = {
+          key: `${learning.signalKind}::${learning.targetSkill || 'new'}::${taskDomain}`,
+          action: learning.action,
+          targetSkill: learning.targetSkill,
+        };
+        const generated = generateCandidate(finding, index, finalCandidateSpec);
+        const persisted = recordLocalCandidate(storeDir, generated, {
+          projectHash,
+          experienceId: record.id,
+          confidence: finalCandidateSpec.confidence,
+          learningReason: reflectionCheck.accepted ? 'Agent reflection cross-checked by deterministic verifier' : learning.learningReason,
+        });
+        candidate = persisted.candidate;
       }
 
       // Optional Arena sync only when explicitly configured with endpoint + token
@@ -218,7 +610,7 @@ export async function handleAntigravityHook({
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'))) {
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
   const defaultProjectRoot = path.basename(process.cwd()) === '.agents' ? path.resolve(process.cwd(), '..') : process.cwd();
   const storeDir = process.env.EXPERIENCE_STORE_DIR || path.join(defaultProjectRoot, '.experience-store');
   const projectId = process.env.EXPERIENCE_PROJECT_ID || path.basename(defaultProjectRoot);

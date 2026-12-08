@@ -1,0 +1,164 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import {
+  deleteProjectExperiences,
+  getConsent,
+  hashIdentifier,
+  loadLocalCandidates,
+  loadProjectExperiences,
+  revokeConsent,
+  setConsent,
+} from '../portability/experience-engine.mjs';
+
+const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
+const OBSERVER_PATH = path.join(REPO_ROOT, 'scripts', 'antigravity-hook-observer.mjs').replace(/\\/g, '/');
+
+const REFLECTION_RULE_TEXT = `# Experience Reflection (Controlled Beta)
+
+At the end of non-trivial tasks, append a single compact HTML comment with no secrets or home paths:
+\`<!-- experience-reflection: {"outcome":"success|partial|failure","learningDecision":"candidate_worthy|no_learning","techniqueTitle":"...","techniqueSummary":"...","techniqueInstructions":"...","discoveries":[],"limitations":[],"skillsUsed":[]} -->\`
+Set \`"learningDecision":"no_learning"\` and omit technique fields when no new reusable technique was learned.
+`;
+
+function buildHookEntry(observerPath = OBSERVER_PATH) {
+  const cmd = `node ${observerPath}`;
+  return {
+    enabled: true,
+    SessionStart: [{ type: 'command', command: cmd, timeout: 10 }],
+    PreInvocation: [{ type: 'command', command: cmd, timeout: 10 }],
+    PostToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: cmd, timeout: 10 }] }],
+    Stop: [{ type: 'command', command: cmd, timeout: 15 }],
+  };
+}
+
+function readJsonSafe(file, fallback) {
+  if (!fs.existsSync(file)) return fallback;
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
+}
+
+export function runExperienceCli(argv = process.argv.slice(2)) {
+  const { positionals, values } = parseArgs({
+    args: argv,
+    allowPositionals: true,
+    options: {
+      project: { type: 'string', default: process.cwd() },
+      actor: { type: 'string', default: 'local-user' },
+      'with-reflection': { type: 'boolean', default: false },
+      'remove-hooks': { type: 'boolean', default: false },
+      'observer-path': { type: 'string', default: OBSERVER_PATH },
+    },
+  });
+
+  const cmd = positionals[0] || 'status';
+  const projectDir = path.resolve(values.project);
+  const projectId = path.basename(projectDir);
+  const projectHash = hashIdentifier(projectId);
+  const storeDir = path.join(projectDir, '.experience-store');
+  const hooksFile = path.join(projectDir, '.agents', 'hooks.json');
+
+  if (cmd === 'init') {
+    fs.mkdirSync(path.dirname(hooksFile), { recursive: true });
+    const hooks = readJsonSafe(hooksFile, {});
+    hooks['experience-observer'] = buildHookEntry(values['observer-path']);
+    fs.writeFileSync(hooksFile, JSON.stringify(hooks, null, 2) + '\n', 'utf8');
+
+    let reflectionRuleAdded = false;
+    if (values['with-reflection']) {
+      const ruleFile = path.join(projectDir, 'AGENTS.md');
+      if (!fs.existsSync(ruleFile)) {
+        fs.writeFileSync(ruleFile, REFLECTION_RULE_TEXT, 'utf8');
+        reflectionRuleAdded = true;
+      }
+    }
+
+    const consent = setConsent(storeDir, { projectId, actorId: values.actor, optedIn: true });
+    return { action: 'init', projectDir, hooksFile, reflectionRuleAdded, consent };
+  }
+
+  if (cmd === 'enable') {
+    const consent = setConsent(storeDir, { projectId, actorId: values.actor, optedIn: true });
+    if (fs.existsSync(hooksFile)) {
+      const hooks = readJsonSafe(hooksFile, {});
+      if (hooks['experience-observer']) {
+        hooks['experience-observer'].enabled = true;
+        fs.writeFileSync(hooksFile, JSON.stringify(hooks, null, 2) + '\n', 'utf8');
+      }
+    }
+    return { action: 'enable', projectDir, consent };
+  }
+
+  if (cmd === 'disable') {
+    const consent = revokeConsent(storeDir, { projectId, actorId: values.actor });
+    if (fs.existsSync(hooksFile)) {
+      const hooks = readJsonSafe(hooksFile, {});
+      if (hooks['experience-observer']) {
+        hooks['experience-observer'].enabled = false;
+        fs.writeFileSync(hooksFile, JSON.stringify(hooks, null, 2) + '\n', 'utf8');
+      }
+    }
+    return { action: 'disable', projectDir, consent };
+  }
+
+  if (cmd === 'status') {
+    const consent = getConsent(storeDir);
+    const experiences = loadProjectExperiences(storeDir, projectHash);
+    const candidates = loadLocalCandidates(storeDir, projectHash);
+    const approvedFile = path.join(storeDir, 'collective', 'approved-lessons.json');
+    const rejectedFile = path.join(storeDir, 'rejected', 'lessons.jsonl');
+    const approvedCount = fs.existsSync(approvedFile) ? JSON.parse(fs.readFileSync(approvedFile, 'utf8')).length : 0;
+    const rejectedCount = fs.existsSync(rejectedFile) ? fs.readFileSync(rejectedFile, 'utf8').trim().split('\n').filter(Boolean).length : 0;
+    const hooks = readJsonSafe(hooksFile, {});
+    const hooksEnabled = Boolean(hooks['experience-observer'] && hooks['experience-observer'].enabled !== false);
+    return {
+      action: 'status',
+      projectDir,
+      projectHash,
+      optedIn: Boolean(consent.optedIn),
+      hooksEnabled,
+      experienceCount: experiences.length,
+      candidateCount: candidates.length,
+      approvedCount,
+      rejectedCount,
+    };
+  }
+
+  if (cmd === 'inspect') {
+    const consent = getConsent(storeDir);
+    return {
+      action: 'inspect',
+      projectHash,
+      optedIn: Boolean(consent.optedIn),
+      experiences: loadProjectExperiences(storeDir, projectHash),
+      candidates: loadLocalCandidates(storeDir, projectHash),
+    };
+  }
+
+  if (cmd === 'delete') {
+    const deleted = deleteProjectExperiences(storeDir, { projectId, actorId: values.actor });
+    const sessionsDir = path.join(storeDir, 'sessions');
+    if (fs.existsSync(sessionsDir)) fs.rmSync(sessionsDir, { recursive: true, force: true });
+    let hooksRemoved = false;
+    if (values['remove-hooks'] && fs.existsSync(hooksFile)) {
+      const hooks = readJsonSafe(hooksFile, {});
+      if ('experience-observer' in hooks) {
+        delete hooks['experience-observer'];
+        hooksRemoved = true;
+        if (Object.keys(hooks).length === 0) {
+          fs.rmSync(hooksFile, { force: true });
+        } else {
+          fs.writeFileSync(hooksFile, JSON.stringify(hooks, null, 2) + '\n', 'utf8');
+        }
+      }
+    }
+    return { action: 'delete', ...deleted, hooksRemoved };
+  }
+
+  throw new Error(`Unknown command '${cmd}'. Expected one of: init, enable, disable, status, inspect, delete.`);
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
+  const result = runExperienceCli();
+  process.stdout.write(JSON.stringify(result, null, 2) + '\n');
+}

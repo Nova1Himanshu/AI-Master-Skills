@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { discover } from '../scripts/discover.mjs';
 import { compare, digest, requireThat } from '../scripts/registry.mjs';
 
@@ -101,10 +102,22 @@ export function sanitizeExperience(record) {
     inputTokens: nullableInt(m.inputTokens),
     outputTokens: nullableInt(m.outputTokens),
     durationMs: nullableInt(m.durationMs),
+    ...(m.retrievalTokens !== undefined ? { retrievalTokens: nullableInt(m.retrievalTokens) } : {}),
   };
 
   const evidenceSha = record.evidenceSha256 ?? null;
   if (evidenceSha !== null) requireThat(/^[a-f0-9]{64}$/.test(evidenceSha), 'Invalid evidenceSha256');
+
+  const sanitizeList = (arr, field) => {
+    if (arr === undefined || arr === null) return [];
+    requireThat(Array.isArray(arr) && arr.length <= 10, `Invalid list field: ${field}`);
+    return arr.map((item, idx) => {
+      assertSafeText(item, `${field}[${idx}]`);
+      return item;
+    });
+  };
+  const cleanDiscoveries = sanitizeList(record.discoveries, 'discoveries');
+  const cleanLimitations = sanitizeList(record.limitations, 'limitations');
 
   const clean = {
     schemaVersion: EXPERIENCE_SCHEMA_VERSION,
@@ -120,9 +133,12 @@ export function sanitizeExperience(record) {
     outcome: record.outcome,
     evidenceType: record.evidenceType,
     verificationStatus: record.verificationStatus || 'unverified',
+    ...(record.verificationTier ? { verificationTier: record.verificationTier } : {}),
     targetSkill: record.targetSkill ?? null,
     catalogUsage: cleanUsage,
     observation: record.observation,
+    ...(cleanDiscoveries.length > 0 ? { discoveries: cleanDiscoveries } : {}),
+    ...(cleanLimitations.length > 0 ? { limitations: cleanLimitations } : {}),
     evidenceSha256: evidenceSha,
     metrics: cleanMetrics,
     createdAt: record.createdAt || new Date().toISOString(),
@@ -407,4 +423,907 @@ export function retrieveLessons(storeDir, query, { projectHash = null } = {}) {
       .filter((p) => p.hits > 0)
       .sort((a, b) => b.hits - a.hits),
   };
+}
+
+const STOP_WORDS = new Set([
+  'the', 'and', 'for', 'with', 'that', 'this', 'from', 'into', 'your', 'have', 'will',
+  'are', 'was', 'were', 'been', 'being', 'about', 'after', 'before', 'between', 'under',
+  'over', 'only', 'also', 'just', 'make', 'made', 'using', 'used', 'need', 'needs',
+  'please', 'help', 'want', 'task', 'file', 'files', 'code', 'work', 'run', 'check',
+]);
+
+/**
+ * Redact secrets, emails, and local user home paths from untrusted host text
+ * before constructing privacy-safe summaries.
+ */
+export function redactSensitiveText(value, maxLen = 400) {
+  if (typeof value !== 'string') return '';
+  let text = value
+    .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, '<redacted-key>')
+    .replace(/\b(?:sk-[a-zA-Z0-9]{16,}|ghp_[a-zA-Z0-9]{20,}|AKIA[0-9A-Z]{16}|Bearer\s+[A-Za-z0-9\-._~+/]+=*)\b/g, '<redacted-secret>')
+    .replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, '<redacted-email>')
+    .replace(/(?:[A-Za-z]:\\Users\\[^\\\s"']+|\/Users\/[^/\s"']+|\/home\/[^/\s"']+)/g, '<home-path>')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (text.length > maxLen) {
+    text = text.slice(0, Math.max(0, maxLen - 3)).trimEnd() + '...';
+  }
+  return text;
+}
+
+const GENERIC_SKILL_NOISE = new Set([
+  'utility', 'build', 'reusable', 'create', 'make', 'handle', 'process', 'system',
+  'tool', 'tools', 'file', 'files', 'record', 'records', 'report', 'reports', 'data',
+  'item', 'items', 'entry', 'entries', 'expected', 'actual', 'against', 'identifies',
+  'generate', 'generates', 'structured', 'existing', 'latest', 'native', 'experience',
+  'perform', 'inspection', 'task', 'tasks', 'check', 'checks', 'test', 'tests',
+  'synthetic', 'practical', 'actions', 'improve', 'following', 'analyze', 'recommend',
+]);
+
+const SPECIALIZED_DOMAIN_GUARD = [
+  { domainTerms: /\b(3d|blender|mesh|rigging|character|armature|skeleton|gltf|fbx|obj|uv|shader|render)\b/i, skillNames: /\b(character-rigging|blender|mesh|3d|showcase)\b/i },
+  { domainTerms: /\b(godot|gdscript|unity|unreal|game)\b/i, skillNames: /\b(godot)\b/i },
+  { domainTerms: /\b(robot|robotics|mujoco|franka|so101|yam|aloha|gripper|servo|kinematics)\b/i, skillNames: /\b(mujoco|fr3|so101|i2rt|robotics|visual-servoing|motion-planning|pick-and-place)\b/i },
+  { domainTerms: /\b(flutter|dart|widget|pubspec)\b/i, skillNames: /\b(flutter|dart-)\b/i },
+  { domainTerms: /\b(xcode|swift|ios|macos|pbxproj)\b/i, skillNames: /\b(xcode)\b/i },
+  { domainTerms: /\b(firebase|firestore|apphosting|crashlytics)\b/i, skillNames: /\b(firebase|firestore)\b/i },
+  { domainTerms: /\b(bigquery|dataform|dbt|dataproc|spark|dataflow|composer)\b/i, skillNames: /\b(bigquery|dataform|dbt|gcp-spark|gcp-dataflow|gcp-pipeline)\b/i },
+  { domainTerms: /\b(orchestration|multi-agent|subagent|swarm|hook|harness|ecc|bot|discord|slack)\b/i, skillNames: /\b(ecc-agent-orchestration|ecc-harness|ecc-skills-reference|create-external-bot)\b/i },
+  { domainTerms: /\b(comfyui|stable-diffusion|workflow|image-generation|flux|lora|checkpoint)\b/i, skillNames: /\b(comfyui)\b/i },
+  { domainTerms: /\b(testgrid|oscilloscope|circuit|pyserial|loopback|pcb|firmware|embedded)\b/i, skillNames: /\b(testgrid-)\b/i },
+  { domainTerms: /\b(screen\s*recording|screencast|video|mp4|ffmpeg|capture\s*screen)\b/i, skillNames: /\b(synthetic-screen-recording|video)\b/i },
+];
+
+const SEMANTIC_CONCEPT_MAP = [
+  [/\b(reconcil\w*|discrepanc\w*|mismatch\w*|inventory|stock|ledger|compare|diff)\b/i, ['reconciliation', 'comparison', 'deduplication', 'validation', 'data-processing']],
+  [/\b(csv|tsv|json|yaml|parse|parser|sanitiz\w*|normaliz\w*)\b/i, ['parsing', 'normalization', 'sanitization', 'schema-validation']],
+  [/\b(debug\w*|bug|crash|stack|trace|broken|root-cause)\b/i, ['debugging', 'systematic-debugging', 'root-cause']],
+  [/\b(regression|boundary|edge-case|negative-control|invariant|oracle)\b/i, ['regression', 'boundary', 'verification', 'automated-regression-verification']],
+  [/\b(sql|sqlite|postgres|database|migration|transaction)\b/i, ['database', 'sqlite', 'transactions']],
+  [/\b(security|auth|token|secret|xss|injection|permission|sandbox)\b/i, ['security', 'sanitization', 'sandboxing']],
+];
+
+/**
+ * Strip prompt wrapper tags and extract ONLY the user's original task objective
+ * without mixing in implementation filenames or test summaries.
+ */
+export function extractOriginalObjective(rawInput) {
+  const cleaned = String(rawInput || '')
+    .replace(/<ADDITIONAL_METADATA>[\s\S]*?<\/ADDITIONAL_METADATA>/gi, ' ')
+    .replace(/<USER_SETTINGS_CHANGE>[\s\S]*?<\/USER_SETTINGS_CHANGE>/gi, ' ')
+    .replace(/<\/?USER_REQUEST>/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned) return '';
+  const firstSentence = cleaned.split(/(?<=[.!?])\s+|\r?\n/)[0] || cleaned;
+  return redactSensitiveText(firstSentence, 180);
+}
+
+/**
+ * Strip prompt wrapper tags and extract a concise, privacy-safe task summary.
+ */
+export function summarizeTaskObjective(rawInput, { files = [], testSummary = null } = {}) {
+  const objective = extractOriginalObjective(rawInput) ||
+    (files.length > 0 ? `Update ${files.slice(0, 3).join(', ')}` : 'Workspace development task');
+
+  const parts = [objective];
+  if (files.length > 0 && !files.some((f) => objective.includes(f))) {
+    parts.push(`files: ${files.slice(0, 4).join(', ')}`);
+  }
+  if (testSummary && testSummary.total > 0) {
+    parts.push(`tests: ${testSummary.passed}/${testSummary.total} passed`);
+  }
+  return redactSensitiveText(parts.join('; '), 240);
+}
+
+/**
+ * Classify the original task objective independently of filenames, helper scripts, and test summaries,
+ * separating taskDomain, taskIntent, requiredCapabilities, and verificationRequirements across all domains.
+ */
+export function analyzeTaskSpecification(rawInput) {
+  const objective = extractOriginalObjective(rawInput);
+  const lower = objective.toLowerCase();
+
+  const hasSoftwareDeliverableNoun = /\b(utility|module|library|package|cli|api|endpoint|server|app|application|component|function|class|script|plugin|hook|pipeline)\b/.test(lower);
+
+  let taskIntent = 'analyze';
+  if (/\b(read-only|inspect|inspection|check status|what is|audit|review)\b/.test(lower) && !/\b(build|create|implement|fix|write|add|update|refactor|analyze|solve|design)\b/.test(lower)) {
+    taskIntent = 'inspect';
+  } else if (/\b(fix|debug|resolve|repair|diagnose|patch)\b/.test(lower)) {
+    taskIntent = 'fix';
+  } else if (/\b(refactor|clean up|cleanup|modularize|simplify)\b/.test(lower)) {
+    taskIntent = 'refactor';
+  } else if (/\b(verify|test|benchmark|validate)\b/.test(lower) && !hasSoftwareDeliverableNoun) {
+    taskIntent = 'verify';
+  } else if (/\b(solve|prove|derive|compute|calculate|optimize)\b/.test(lower) && !hasSoftwareDeliverableNoun) {
+    taskIntent = 'solve';
+  } else if (/\b(teach|explain|tutor|lesson|curriculum|quiz|rubric)\b/.test(lower) && !hasSoftwareDeliverableNoun) {
+    taskIntent = 'teach';
+  } else if (/\b(research|investigate|survey|synthesize|literature|study)\b/.test(lower) && !hasSoftwareDeliverableNoun) {
+    taskIntent = 'research';
+  } else if (/\b(analyze|evaluate|assess|compare|forecast|profitability|margin|recommend)\b/.test(lower) && !hasSoftwareDeliverableNoun) {
+    taskIntent = 'analyze';
+  } else if (/\b(design|wireframe|layout|story|narrative|poem|draft|compose|write)\b/.test(lower) && !hasSoftwareDeliverableNoun) {
+    taskIntent = 'create';
+  } else if (/\b(document|readme|docs|guide)\b/.test(lower) && !hasSoftwareDeliverableNoun) {
+    taskIntent = 'document';
+  } else if (/\b(build|create|implement|develop|add|update)\b/.test(lower) || hasSoftwareDeliverableNoun) {
+    taskIntent = 'implement';
+  }
+
+  // Domain classification across software, business, math, research, design, education, creative
+  const domainRules = [
+    ['security', /\b(security|auth|token|secret|sanitize|permission|sandbox|crypto|hash|xss|injection|privacy|consent)\b/],
+    ['business-finance', /\b(business|profitability|profit|revenue|margin|cost|pricing|market|customer|budget|roi|sales|financial|operating|expense|unit economics)\b/],
+    ['mathematics', /\b(equation|proof|theorem|matrix|integral|derivative|probability|statistics|optimization|algebra|geometry|calculus|eigenvalue|variance)\b/],
+    ['education-pedagogy', /\b(lesson|curriculum|student|quiz|rubric|learning objective|pedagogy|tutorial|syllabus|teaching)\b/],
+    ['design-ux', /\b(wireframe|typography|layout|accessibility|wcag|color contrast|interface|ux|ui design|prototype|figma)\b/],
+    ['creative-writing', /\b(story|narrative|poem|screenplay|dialogue|character arc|fiction|copywriting|editorial)\b/],
+    ['research-analysis', /\b(literature|citation|methodology|hypothesis|systematic review|meta-analysis|empirical|survey|findings)\b/],
+    ['data-analysis', /\b(inventory|reconcil\w*|stock|ledger|csv|tsv|json|yaml|xml|parse|parser|clean|cleaner|normalize|schema|etl|transform|dedupe|deduplicat\w*|discrepanc\w*|dataset|cohort|anomaly)\b/],
+    ['database', /\b(sql|sqlite|postgres|database|query|migration|table)\b/],
+    ['web-app', /\b(html|css|react|next|express|http|server|api|endpoint|frontend|dom|browser)\b/],
+    ['cli-tooling', /\b(cli|argv|stdin|stdout|hook|observer|automation|script)\b/],
+    ['debugging', /\b(debug|bug|crash|stack|trace|broken)\b/],
+    ['testing-verification', /\b(test suite|unit test|regression test|integration test|benchmark|coverage|fixture|oracle|test harness)\b/],
+    ['documentation', /\b(readme|docs|markdown|guide|jsdoc|documentation)\b/],
+    ['code-refactoring', /\b(refactor|cleanup|modularize|extract|rename)\b/],
+  ];
+
+  let taskDomain = hasSoftwareDeliverableNoun ? 'software-engineering' : 'general-analytical';
+  for (const [domain, pattern] of domainRules) {
+    if (pattern.test(lower)) {
+      taskDomain = domain;
+      break;
+    }
+  }
+
+  const requiredCapabilities = [];
+  const capabilityChecks = [
+    ['quantitative-analysis', /\b(profitability|margin|cost|revenue|calculate|compute|statistics|variance|probability|forecast|financial|metrics?)\b/],
+    ['decision-recommendation', /\b(recommend\w*|action\w*|strateg\w*|prioritiz\w*|trade-?off)\b/],
+    ['reconciliation', /\b(reconcil\w*|compare|mismatch|discrepanc\w*|missing items?)\b/],
+    ['deduplication', /\b(dedupe|deduplicat\w*|duplicate)\b/],
+    ['validation', /\b(validat\w*|invalid|malformed|schema|boundary|verify|proof)\b/],
+    ['reporting', /\b(report|summary|structured output|synthesis)\b/],
+    ['parsing', /\b(parse|parser|csv|tsv|json|yaml)\b/],
+    ['debugging', /\b(debug|fix|diagnose|root cause|error)\b/],
+    ['regression-testing', /\b(regression|negative control|boundary test)\b/],
+    ['security-hardening', /\b(sanitize|redact|permission|sandbox|auth|token)\b/],
+    ['pedagogical-design', /\b(lesson|curriculum|quiz|rubric|teach|explain)\b/],
+    ['creative-composition', /\b(story|narrative|poem|dialogue|tone|creative)\b/],
+    ['design-evaluation', /\b(wireframe|typography|layout|accessibility|wcag|contrast)\b/],
+  ];
+  for (const [cap, pattern] of capabilityChecks) {
+    if (pattern.test(lower)) requiredCapabilities.push(cap);
+  }
+
+  let verificationRequirements = 'rubric_or_structural_check';
+  if (taskIntent === 'inspect') {
+    verificationRequirements = 'read_only_observation';
+  } else if (taskIntent === 'implement' || taskIntent === 'fix' || taskIntent === 'refactor' || taskIntent === 'verify') {
+    verificationRequirements = 'automated_tests';
+  } else if (taskIntent === 'analyze' || taskIntent === 'solve' || taskDomain === 'business-finance' || taskDomain === 'mathematics' || taskDomain === 'data-analysis') {
+    verificationRequirements = 'quantitative_check';
+  } else if (taskIntent === 'research') {
+    verificationRequirements = 'source_grounding';
+  }
+
+  return {
+    taskObjective: objective || 'Workspace task',
+    taskDomain,
+    taskIntent,
+    requiredCapabilities,
+    verificationRequirements,
+  };
+}
+
+/**
+ * Infer a structured task domain strictly from objective text (or fallback to files/commands only when objective is absent).
+ */
+export function classifyTaskDomain(objective, { files = [], commands = [] } = {}) {
+  const spec = analyzeTaskSpecification(objective);
+  if (spec.taskDomain !== 'general-analytical' && spec.taskDomain !== 'software-engineering') return spec.taskDomain;
+  if (!objective || objective === 'Workspace task' || objective === 'Workspace development task') {
+    const fallback = analyzeTaskSpecification(`${files.join(' ')} ${commands.join(' ')}`);
+    return fallback.taskDomain;
+  }
+  return spec.taskDomain;
+}
+
+function extractQueryTerms(query, maxTerms = 10) {
+  const raw = redactSensitiveText(String(query || ''), 500).toLowerCase();
+  const matches = raw.match(/[a-z0-9][a-z0-9-]{2,}/g) ?? [];
+  const unique = [];
+  for (const term of matches) {
+    if (STOP_WORDS.has(term) || GENERIC_SKILL_NOISE.has(term) || /^\d+$/.test(term)) continue;
+    if (!unique.includes(term)) unique.push(term);
+    if (unique.length >= maxTerms) break;
+  }
+  return unique;
+}
+
+function expandSemanticConcepts(text, baseTerms) {
+  const expanded = new Set(baseTerms);
+  for (const [pattern, concepts] of SEMANTIC_CONCEPT_MAP) {
+    if (pattern.test(text)) {
+      for (const c of concepts) expanded.add(c);
+    }
+  }
+  return [...expanded];
+}
+
+function tokenizeSet(text, { splitHyphens = false } = {}) {
+  const raw = String(text || '').toLowerCase();
+  const pattern = splitHyphens ? /[a-z0-9]{2,}/g : /[a-z0-9][a-z0-9-]{2,}/g;
+  return new Set((raw.match(pattern) ?? []).filter((t) => !STOP_WORDS.has(t)));
+}
+
+/**
+ * Hybrid lexical (IDF-weighted) + semantic concept capability retrieval with
+ * domain-mismatch suppression, relevance threshold, and empty-retrieval support.
+ */
+export function selectRelevantCapabilities(storeDir, query, index = [], { projectHash = null, limit = 3, minScore = 5.0 } = {}) {
+  const spec = analyzeTaskSpecification(query);
+  const terms = extractQueryTerms(spec.taskObjective || query, 8);
+  const semanticTerms = expandSemanticConcepts(spec.taskObjective || query, terms);
+  const cleanQuery = terms.join(' ');
+  const lessons = cleanQuery
+    ? retrieveLessons(storeDir, cleanQuery, { projectHash })
+    : { collective: [], project: [] };
+
+  // Do not retrieve implementation skills for pure read-only inspection queries
+  if (spec.taskIntent === 'inspect') {
+    return {
+      taskSpec: spec,
+      queryTerms: terms,
+      collectiveLessons: lessons.collective.filter((l) => l.hits >= 2).slice(0, limit),
+      projectLessons: [],
+      catalogSkills: [],
+      retrievalTokens: 0,
+    };
+  }
+
+  const NON_SOFTWARE_ANALYTICAL_DOMAINS = new Set([
+    'business-finance', 'mathematics', 'research-analysis', 'education-pedagogy', 'creative-writing',
+  ]);
+  const SOFTWARE_MEDIA_SKILL_TERMS = /\b(screen-recording|video|blender|rigging|godot|flutter|xcode|firebase|orchestration|harness|runner|ci|docker|testgrid|comfyui|keccak)\b/i;
+
+  const scored = [];
+  if (Array.isArray(index) && index.length > 0 && semanticTerms.length > 0) {
+    // Compute corpus document frequencies for IDF weighting
+    const df = new Map();
+    const skillDocs = index.map((skill) => {
+      const primaryTokens = tokenizeSet([skill.name, ...(skill.capabilities || [])].join(' '));
+      const detailTokens = tokenizeSet([skill.description, ...(skill.resources || []).map((r) => `${r.description} ${(r.capabilities || []).join(' ')}`)].join(' '));
+      const allTokens = new Set([...primaryTokens, ...detailTokens]);
+      for (const tok of allTokens) df.set(tok, (df.get(tok) ?? 0) + 1);
+      return { skill, primaryTokens, detailTokens };
+    });
+
+    const N = index.length;
+    const objectiveText = spec.taskObjective || query;
+    const isNonSoftwareTask = NON_SOFTWARE_ANALYTICAL_DOMAINS.has(spec.taskDomain);
+
+    for (const { skill, primaryTokens, detailTokens } of skillDocs) {
+      const skillText = `${skill.name} ${(skill.capabilities || []).join(' ')} ${skill.description}`;
+      if (isNonSoftwareTask && SOFTWARE_MEDIA_SKILL_TERMS.test(skillText)) {
+        continue;
+      }
+
+      let score = 0;
+      let specificHits = 0;
+      let baseTermHits = 0;
+
+      for (const term of semanticTerms) {
+        const docFreq = df.get(term) ?? 0;
+        const idf = Math.log(1 + N / (1 + docFreq));
+        const isBase = terms.includes(term);
+        const weightFactor = isBase ? 1.0 : 0.55;
+
+        if (primaryTokens.has(term)) {
+          score += 1.6 * idf * weightFactor;
+          if (idf >= 1.8) specificHits += 1;
+          if (isBase) baseTermHits += 1;
+        } else if (detailTokens.has(term)) {
+          score += 0.8 * idf * weightFactor;
+          if (idf >= 2.2) specificHits += 1;
+          if (isBase) baseTermHits += 1;
+        }
+      }
+
+      // Domain-mismatch suppression for specialized domains and meta-orchestration skills
+      for (const guard of SPECIALIZED_DOMAIN_GUARD) {
+        if (guard.skillNames.test(skillText) && !guard.domainTerms.test(objectiveText)) {
+          score *= 0.15;
+        }
+      }
+
+      // Require >= 2 base term hits (or >= 1 base hit + high multi-concept score >= 6.5) for justified retrieval
+      const passesMultiSignal = baseTermHits >= 2 || (baseTermHits >= 1 && score >= 6.5 && specificHits >= 2);
+      if (score >= minScore && specificHits >= 1 && passesMultiSignal) {
+        scored.push({
+          name: skill.name,
+          kind: skill.kind,
+          description: skill.description,
+          entryPoints: (skill.entryPoints || []).map((p) => `skills/${skill.name}/${p}`),
+          verification: skill.verification?.status || 'unverified',
+          relevanceScore: Number(score.toFixed(2)),
+          specificHits,
+          baseTermHits,
+        });
+      }
+    }
+  }
+
+  const catalogSkills = scored
+    .sort((a, b) => b.relevanceScore - a.relevanceScore || compare(a.name, b.name))
+    .slice(0, limit);
+
+  const abstentionReason = catalogSkills.length === 0
+    ? `No catalog skill met domain/capability relevance threshold for ${spec.taskDomain} (${spec.taskIntent}).`
+    : null;
+
+  return {
+    taskSpec: spec,
+    queryTerms: terms,
+    collectiveLessons: lessons.collective.slice(0, limit),
+    projectLessons: lessons.project.slice(0, limit),
+    catalogSkills,
+    retrievalAbstained: catalogSkills.length === 0,
+    abstentionReason,
+  };
+}
+
+const DEFAULT_REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
+
+/**
+ * Compare proposed learning against existing skill instructions (SKILL.md / entryPoints)
+ * as well as catalog descriptions, preventing duplicate testing/workflow candidates.
+ */
+export function checkInstructionOverlap(candidateSpec, index = [], repoRoot = DEFAULT_REPO_ROOT) {
+  const candText = `${candidateSpec.title || ''} ${candidateSpec.summary || ''} ${candidateSpec.instructions || ''}`;
+  const candTokens = new Set([...tokenizeSet(candText, { splitHyphens: true })].filter((t) => !GENERIC_SKILL_NOISE.has(t)));
+  if (candTokens.size === 0 || !Array.isArray(index) || index.length === 0) {
+    return { duplicateDetected: false, overlappingSkill: null, overlapScore: 0, reason: null };
+  }
+
+  let best = { skill: null, score: 0 };
+
+  for (const skill of index) {
+    let bodyText = `${skill.name} ${skill.description || ''} ${(skill.capabilities || []).join(' ')}`;
+    const descTokens = tokenizeSet(bodyText, { splitHyphens: true });
+    let quickHits = 0;
+    for (const t of candTokens) if (descTokens.has(t)) quickHits += 1;
+
+    if (quickHits >= 1 && repoRoot) {
+      const entry = skill.entryPoints?.[0] || 'SKILL.md';
+      const fullPath = path.join(repoRoot, 'skills', skill.name, entry);
+      if (fs.existsSync(fullPath)) {
+        try {
+          bodyText += ' ' + fs.readFileSync(fullPath, 'utf8').slice(0, 6000);
+        } catch {
+          // Ignore unreadable optional file
+        }
+      }
+    }
+
+    const skillTokens = new Set([...tokenizeSet(bodyText, { splitHyphens: true })].filter((t) => !GENERIC_SKILL_NOISE.has(t)));
+    if (skillTokens.size === 0) continue;
+
+    let intersection = 0;
+    for (const t of candTokens) {
+      if (skillTokens.has(t)) intersection += 1;
+    }
+    const containment = intersection / candTokens.size;
+    if (containment > best.score) {
+      best = { skill: skill.name, score: containment };
+    }
+  }
+
+  // Flag as redundant if >= 50% of meaningful candidate concepts already exist in a skill's instructions
+  if (best.skill && best.score >= 0.50) {
+    return {
+      duplicateDetected: true,
+      overlappingSkill: best.skill,
+      overlapScore: Number(best.score.toFixed(2)),
+      reason: `Redundant with existing skill '${best.skill}' instructions (overlap=${Number(best.score.toFixed(2))}).`,
+    };
+  }
+  return { duplicateDetected: false, overlappingSkill: best.skill, overlapScore: Number(best.score.toFixed(2)), reason: null };
+}
+
+/**
+ * Extract structured learning with verified facts separated from agent interpretations,
+ * task-specific techniques, causal-attribution guards, and instruction-overlap checks.
+ */
+export function extractStructuredLearning(evidence, index = [], { repoRoot = DEFAULT_REPO_ROOT } = {}) {
+  const {
+    taskObjective = 'Workspace task',
+    taskDomain: providedDomain = null,
+    taskSpec: providedSpec = null,
+    testResults = { runs: 0, passed: 0, failed: 0, skipped: 0, total: 0, lastRunPassed: null },
+    calculationEvidence = { executedScripts: [], verified: false, numericOutputsCount: 0, summary: '' },
+    deliverableEvidence = { hasFinalResponse: false, citedSourcesCount: 0, verified: false },
+    toolFailures = [],
+    corrections = { recoveredFromFailure: false, retryCount: 0 },
+    filesModified = [],
+    testFilesModified = [],
+    catalogUsage = { discovered: [], selected: [], read: [], applied: [], demonstrablyUseful: [] },
+    terminationReason = 'NO_TOOL_CALL',
+    stopError = '',
+    toolCount = 0,
+  } = evidence;
+
+  const taskSpec = providedSpec || analyzeTaskSpecification(taskObjective);
+  const taskDomain = providedDomain || taskSpec.taskDomain;
+
+  const isNonSoftwareIntent = ['analyze', 'solve', 'research', 'teach', 'create', 'document', 'inspect'].includes(taskSpec.taskIntent);
+  const toolUsageRole = taskSpec.taskIntent === 'inspect'
+    ? 'read_only_inspection'
+    : (isNonSoftwareIntent && filesModified.length > 0 && testFilesModified.length === 0)
+      ? 'helper_calculator'
+      : (filesModified.length > 0 || testFilesModified.length > 0)
+        ? 'primary_deliverable'
+        : 'none';
+
+  const hasTests = testResults.total > 0;
+  const testsAllPassed = hasTests && testResults.failed === 0 && testResults.lastRunPassed !== false;
+  const testsFailed = hasTests && (testResults.failed > 0 || testResults.lastRunPassed === false);
+  const hasStopError = Boolean(stopError) || terminationReason === 'ERROR' || terminationReason === 'TERMINAL_CUSTOM_HOOK';
+  const interrupted = terminationReason === 'USER_CANCELED' || terminationReason === 'MAX_INVOCATIONS' || terminationReason === 'MAX_TOKEN_BUDGET_EXCEEDED';
+
+  let outcome = 'partial';
+  let verificationStatus = 'unverified';
+  let verificationTier = 'unverified';
+  let verificationMethod = 'none';
+
+  if (hasStopError || (testsFailed && testResults.passed === 0)) {
+    outcome = 'failure';
+    verificationStatus = testsFailed ? 'tests_failed' : 'unverified';
+    verificationTier = 'failed';
+    verificationMethod = testsFailed ? 'automated_tests' : 'none';
+  } else if (interrupted) {
+    outcome = 'partial';
+    verificationStatus = testsAllPassed ? 'tests_passed' : testsFailed ? 'tests_failed' : 'unverified';
+    verificationTier = testsAllPassed ? 'self_checked' : testsFailed ? 'failed' : 'unverified';
+    verificationMethod = hasTests ? 'automated_tests' : 'none';
+  } else if (testsAllPassed) {
+    outcome = 'success';
+    verificationStatus = 'tests_passed';
+    verificationTier = evidence.independentlyVerified ? 'independently_verified' : 'self_checked';
+    verificationMethod = 'automated_tests';
+  } else if (testsFailed) {
+    outcome = 'partial';
+    verificationStatus = 'tests_failed';
+    verificationTier = 'failed';
+    verificationMethod = 'automated_tests';
+  } else if (calculationEvidence.verified && toolFailures.length === 0) {
+    outcome = 'success';
+    verificationStatus = 'calculation_verified';
+    verificationTier = evidence.independentlyVerified ? 'independently_verified' : 'self_checked';
+    verificationMethod = 'quantitative_check';
+  } else if (deliverableEvidence.verified && toolFailures.length === 0 && (isNonSoftwareIntent || taskSpec.taskIntent === 'inspect')) {
+    outcome = 'success';
+    verificationStatus = 'completed_unverified';
+    verificationTier = 'completed_unverified';
+    verificationMethod = taskSpec.verificationRequirements;
+  } else if (filesModified.length === 0 && toolFailures.length === 0 && terminationReason === 'NO_TOOL_CALL') {
+    outcome = 'success';
+    verificationStatus = isNonSoftwareIntent ? 'completed_unverified' : 'unverified';
+    verificationTier = 'completed_unverified';
+    verificationMethod = isNonSoftwareIntent ? taskSpec.verificationRequirements : 'read_only_observation';
+  } else {
+    outcome = 'partial';
+    verificationStatus = 'unverified';
+    verificationTier = 'unverified';
+    verificationMethod = 'none';
+  }
+
+  let signalKind = 'success_pattern';
+  if (outcome === 'failure' || (testsFailed && !corrections.recoveredFromFailure)) {
+    signalKind = 'failure';
+  } else if (corrections.retryCount >= 2 || (toolFailures.length >= 2 && outcome !== 'success')) {
+    signalKind = 'inefficient_workflow';
+  } else if (catalogUsage.discovered.length === 0 && outcome === 'success' && (filesModified.length > 0 || calculationEvidence.verified || deliverableEvidence.verified) && taskSpec.taskIntent !== 'inspect') {
+    signalKind = 'missing_capability';
+  } else if (catalogUsage.discovered.length > 0 && catalogUsage.read.length === 0 && outcome === 'success') {
+    signalKind = 'discovery_gap';
+  }
+
+  const targetSkill = catalogUsage.applied[0] || catalogUsage.read[0] || null;
+  const indexNames = new Set((index || []).map((e) => e.name));
+  const action = targetSkill && indexNames.has(targetSkill) ? 'update-existing' : 'create-new';
+
+  // Separate factual outputs, verified calculations, assumptions, hypotheses, recommendations, limitations
+  const factualOutputs = [];
+  if (hasTests) factualOutputs.push(`Test suite observed: ${testResults.passed}/${testResults.total} passed, ${testResults.failed} failed`);
+  if (filesModified.length > 0) factualOutputs.push(`${toolUsageRole === 'helper_calculator' ? 'Helper files' : 'Modified source files'}: ${filesModified.join(', ')}`);
+  if (testFilesModified.length > 0) factualOutputs.push(`Modified test files: ${testFilesModified.join(', ')}`);
+  factualOutputs.push(`Tool errors observed: ${toolFailures.length}`);
+
+  const verifiedCalculations = [];
+  if (calculationEvidence.verified) {
+    verifiedCalculations.push(calculationEvidence.summary || `Executed quantitative check (${calculationEvidence.numericOutputsCount} numeric outputs, exit=0).`);
+  }
+
+  const assumptions = ['Session observations reflect only tools and outputs recorded in this workspace turn.'];
+  if (isNonSoftwareIntent && /synthetic/i.test(taskSpec.taskObjective)) {
+    assumptions.push('Input dataset is synthetic and assumed representative of the target scenario.');
+  }
+
+  const causalHypotheses = [];
+  const recommendations = [];
+  const limitations = ['Single-session observation without paired control baseline; outcome does not prove skill causality.'];
+  if (verificationStatus === 'unverified' && toolUsageRole === 'primary_deliverable') {
+    limitations.push('No automated test results were observed for primary software deliverables.');
+  }
+  if (toolUsageRole === 'helper_calculator' && !calculationEvidence.verified) {
+    limitations.push('Helper script was created without observed execution output in transcript.');
+  }
+
+  const discoveries = [];
+  if (catalogUsage.discovered.length === 0 && taskSpec.taskIntent !== 'inspect') {
+    discoveries.push(`No existing catalog skill matched ${taskDomain} (${taskSpec.taskIntent}); abstained cleanly.`);
+  }
+  if (corrections.recoveredFromFailure) {
+    discoveries.push('Recovered from an earlier execution or test failure within the same session.');
+  }
+
+  const approach = toolUsageRole === 'helper_calculator'
+    ? `Analytical ${taskSpec.taskIntent} supported by helper script (${filesModified.join(', ')})`
+    : toolUsageRole === 'primary_deliverable'
+      ? `Direct ${taskSpec.taskIntent} modifying ${[...filesModified, ...testFilesModified].join(', ')}`
+      : `Direct ${taskSpec.taskIntent} without code edits`;
+
+  // Extract task-specific learning across all domains; permit explicit no_learning
+  let learningDecision = 'no_learning';
+  let learningReason = 'No new reusable technique or capability gap observed.';
+  let candidateSpec = null;
+
+  const capsLabel = taskSpec.requiredCapabilities.length > 0
+    ? taskSpec.requiredCapabilities.join(', ')
+    : taskDomain;
+
+  if (taskSpec.taskIntent === 'inspect' && toolFailures.length === 0 && !testsFailed) {
+    learningDecision = 'no_learning';
+    learningReason = 'Read-only inspection task with no new reusable technique or failures.';
+  } else if (outcome === 'failure' && (toolFailures.length > 0 || testsFailed || hasStopError)) {
+    learningDecision = 'candidate_worthy';
+    learningReason = 'Observed concrete execution or verification failure requiring diagnostic guidance.';
+    const failSource = toolFailures[0]?.tool || (testsFailed ? 'test-suite' : 'session-execution');
+    causalHypotheses.push(`Failure in ${failSource} blocked ${taskDomain} completion (${capsLabel}).`);
+    recommendations.push(`Add pre-execution checks for ${failSource} before finalizing ${taskDomain} work.`);
+    candidateSpec = {
+      title: `Diagnose ${failSource} failure in ${taskDomain} (${capsLabel})`,
+      summary: redactSensitiveText(`Address ${failSource} failure during ${taskSpec.taskObjective} (${testResults.failed}/${testResults.total} tests failed, ${toolFailures.length} tool errors).`, 240),
+      instructions: `Isolate the failing ${capsLabel} case and inspect ${failSource} error output before proceeding.`,
+      confidence: 0.6,
+    };
+  } else if (signalKind === 'inefficient_workflow') {
+    learningDecision = 'candidate_worthy';
+    learningReason = 'Observed repeated retries or failures before reaching resolution.';
+    causalHypotheses.push(`Multiple retries (${corrections.retryCount}) occurred before stabilizing ${capsLabel}.`);
+    candidateSpec = {
+      title: `Reduce retry loops in ${taskDomain} (${capsLabel})`,
+      summary: redactSensitiveText(`Validate ${capsLabel} assumptions early during ${taskSpec.taskObjective} to avoid ${corrections.retryCount} retry cycles.`, 240),
+      instructions: `Run targeted ${capsLabel} checks before broad edits.`,
+      confidence: 0.55,
+    };
+  } else if (testsAllPassed && filesModified.length > 0 && corrections.recoveredFromFailure) {
+    learningDecision = 'candidate_worthy';
+    learningReason = 'Recovered from initial failure to verified passing tests.';
+    causalHypotheses.push(`Targeted fix after initial failure resolved ${capsLabel} defect.`);
+    candidateSpec = {
+      title: `Recovery pattern for ${taskDomain} (${capsLabel})`,
+      summary: redactSensitiveText(`Resolved initial failure in ${taskSpec.taskObjective} and verified ${testResults.passed}/${testResults.total} passing tests.`, 240),
+      instructions: `Reproduce the failing ${capsLabel} edge case first, apply the minimal fix, and re-run verification.`,
+      confidence: 0.75,
+    };
+  } else if (outcome === 'success' && (verificationStatus === 'tests_passed' || verificationStatus === 'calculation_verified' || (verificationStatus === 'completed_unverified' && taskSpec.requiredCapabilities.length > 0)) && toolCount >= 1 && taskSpec.requiredCapabilities.length > 0) {
+    const methodLabel = verificationMethod === 'quantitative_check'
+      ? 'verified quantitative calculation'
+      : verificationMethod === 'automated_tests'
+        ? `${testResults.passed}/${testResults.total} passing tests`
+        : `structured ${verificationMethod}`;
+    const proposed = {
+      title: `${taskDomain} (${taskSpec.taskIntent}): ${taskSpec.requiredCapabilities.slice(0, 3).join(' + ')}`,
+      summary: redactSensitiveText(`${taskSpec.taskObjective} — approached via ${approach} (${methodLabel}).`, 240),
+      instructions: `For ${taskDomain} ${taskSpec.taskIntent} tasks, separate factual/calculated evidence from assumptions and recommendations, and verify via ${verificationMethod}.`,
+      confidence: verificationStatus === 'tests_passed' || verificationStatus === 'calculation_verified' ? 0.68 : 0.58,
+    };
+    const overlap = checkInstructionOverlap(proposed, index, repoRoot);
+    if (overlap.duplicateDetected) {
+      learningDecision = 'no_learning';
+      learningReason = overlap.reason;
+    } else {
+      learningDecision = 'candidate_worthy';
+      learningReason = `Extracted domain-independent ${taskDomain} (${taskSpec.taskIntent}) technique verified by ${verificationMethod}.`;
+      causalHypotheses.push(`Structured ${capsLabel} approach co-occurred with ${methodLabel}.`);
+      recommendations.push(`Reuse ${taskDomain} (${capsLabel}) verification pattern for similar ${taskSpec.taskIntent} tasks.`);
+      candidateSpec = proposed;
+    }
+  } else if (verificationStatus === 'unverified' && toolUsageRole === 'primary_deliverable') {
+    learningDecision = 'no_learning';
+    learningReason = 'Primary software deliverable was unverified (no test results observed); withholding candidate generation.';
+  } else {
+    learningDecision = 'no_learning';
+    learningReason = 'Routine or trivial session with no new reusable technique.';
+  }
+
+  const universalModel = {
+    objective: taskSpec.taskObjective,
+    approach,
+    outcome,
+    verificationMethod,
+    evidence: {
+      factualOutputs,
+      verifiedCalculations,
+      assumptions,
+      hypotheses: causalHypotheses,
+      recommendations,
+      limitations,
+    },
+    discoveries,
+    reusableLearning: {
+      decision: learningDecision,
+      reason: learningReason,
+      technique: candidateSpec?.title || null,
+      domain: taskDomain,
+      confidence: candidateSpec?.confidence ?? 0,
+    },
+  };
+
+  return {
+    taskSpec,
+    toolUsageRole,
+    outcome,
+    verificationMethod,
+    verificationStatus,
+    verificationTier,
+    signalKind,
+    targetSkill,
+    action,
+    verifiedFacts: factualOutputs,
+    agentInterpretations: {
+      causalHypotheses,
+      limitations,
+      causalAttributionVerified: false,
+    },
+    universalModel,
+    learningDecision,
+    learningReason,
+    candidateSpec,
+  };
+}
+
+/**
+ * Bounded optional local-model (Ollama) semantic analyzer for comparison/investigation.
+ * Never runs by default in hooks without explicit opt-in, enforces strict timeout,
+ * sends only privacy-redacted summaries, and falls back to deterministic analysis.
+ */
+export async function analyzeWithLocalModel(summaryPayload, {
+  endpoint = 'http://127.0.0.1:11434',
+  model = 'qwen2.5:3b',
+  timeoutMs = 2000,
+} = {}) {
+  const startedAt = Date.now();
+  const safeObjective = redactSensitiveText(String(summaryPayload?.taskObjective || ''), 240);
+  if (!safeObjective) {
+    return { used: false, reason: 'empty_objective', latencyMs: 0 };
+  }
+  const prompt = [
+    'Classify the following redacted task summary into JSON with keys: domain, intent, verificationMethod.',
+    `Summary: ${safeObjective}`,
+  ].join('\n');
+
+  try {
+    const res = await fetch(`${endpoint.replace(/\/$/, '')}/api/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model, prompt, stream: false, format: 'json', options: { num_predict: 120, temperature: 0 } }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!res.ok) {
+      return { used: false, reason: `http_${res.status}`, latencyMs: Date.now() - startedAt };
+    }
+    const data = await res.json();
+    const parsed = typeof data.response === 'string' ? JSON.parse(data.response) : null;
+    return {
+      used: true,
+      model,
+      latencyMs: Date.now() - startedAt,
+      tokens: (data.prompt_eval_count ?? 0) + (data.eval_count ?? 0),
+      result: parsed,
+    };
+  } catch (err) {
+    return {
+      used: false,
+      reason: err?.name === 'TimeoutError' ? 'timeout' : 'unavailable',
+      latencyMs: Date.now() - startedAt,
+    };
+  }
+}
+
+const GENERIC_REFLECTION_PHRASES = [
+  /^(?:write|add|run)\s+(?:unit\s+|regression\s+)?tests?\.?$/i,
+  /^(?:follow|use|apply)\s+best\s+practices\.?$/i,
+  /^(?:handle|check)\s+edge\s+cases\.?$/i,
+  /^(?:verify|validate)\s+(?:inputs|outputs)\.?$/i,
+];
+
+/**
+ * Parse a compact <!-- experience-reflection: {...} --> comment from an agent's final response.
+ * Returns { found, reflection, tokenOverhead } without throwing on malformed input.
+ */
+export function parseAgentReflection(text) {
+  if (typeof text !== 'string' || !text.trim()) {
+    return { found: false, reflection: null, tokenOverhead: 0 };
+  }
+  const matches = [...text.matchAll(/<!--\s*experience-reflection:\s*(\{[\s\S]*?\})\s*-->/gi)];
+  if (matches.length === 0) {
+    return { found: false, reflection: null, tokenOverhead: 0 };
+  }
+  const last = matches.at(-1);
+  const tokenOverhead = Math.ceil(last[0].length / 4);
+  try {
+    const parsed = JSON.parse(last[1]);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || hasUnsafeKeys(parsed)) {
+      return { found: true, reflection: null, invalid: 'unsafe_or_non_object', tokenOverhead };
+    }
+    return { found: true, reflection: parsed, tokenOverhead };
+  } catch {
+    return { found: true, reflection: null, invalid: 'malformed_json', tokenOverhead };
+  }
+}
+
+/**
+ * Deterministically cross-check an agent's unverified reflection against observed
+ * hook/transcript evidence, rejecting contradictions, unobserved skills, generic advice,
+ * duplicates, and unsafe content while preserving explicit no-learning outcomes.
+ */
+export function verifyAgentReflection(reflection, observed, index = [], { repoRoot = DEFAULT_REPO_ROOT } = {}) {
+  if (!reflection || typeof reflection !== 'object') {
+    return { accepted: false, status: 'none', reason: 'No valid reflection provided.' };
+  }
+
+  // 1. Privacy & safety gate (fail closed on secrets, emails, home paths)
+  const fieldsToCheck = [
+    reflection.domain,
+    reflection.intent,
+    reflection.techniqueTitle,
+    reflection.techniqueSummary,
+    reflection.techniqueInstructions,
+    ...(Array.isArray(reflection.discoveries) ? reflection.discoveries : []),
+    ...(Array.isArray(reflection.limitations) ? reflection.limitations : []),
+  ].filter((v) => typeof v === 'string');
+
+  for (const val of fieldsToCheck) {
+    for (const pattern of SECRET_OR_PII_PATTERNS) {
+      if (pattern.test(val)) {
+        return { accepted: false, status: 'rejected_unsafe', reason: 'Reflection contained sensitive/PII pattern.' };
+      }
+    }
+  }
+
+  // 2. Cross-check outcome against observed evidence
+  const obsOutcome = observed.outcome;
+  const obsVerification = observed.verificationStatus;
+  if (reflection.outcome && reflection.outcome === 'success' && obsOutcome !== 'success') {
+    return {
+      accepted: false,
+      status: 'rejected_contradiction',
+      reason: `Reflection claimed outcome='success' contradicting observed outcome='${obsOutcome}' (verification='${obsVerification}').`,
+    };
+  }
+
+  // 3. Cross-check claimed skill usage against observed reads
+  const observedReads = new Set(observed.catalogUsage?.read || []);
+  const claimedSkills = Array.isArray(reflection.skillsUsed) ? reflection.skillsUsed : [];
+  for (const s of claimedSkills) {
+    if (typeof s === 'string' && !observedReads.has(s)) {
+      return {
+        accepted: false,
+        status: 'rejected_unobserved_skill',
+        reason: `Reflection claimed skill '${s}' was used, but it was never observed in read skills.`,
+      };
+    }
+  }
+
+  // 4. Preserve explicit no-learning outcomes
+  if (reflection.learningDecision === 'no_learning' || !reflection.techniqueTitle) {
+    return {
+      accepted: true,
+      status: 'accepted_no_learning',
+      treatedAs: 'unverified_interpretation',
+      learningDecision: 'no_learning',
+      discoveries: (reflection.discoveries || []).map((d) => redactSensitiveText(d, 160)),
+      limitations: (reflection.limitations || []).map((l) => redactSensitiveText(l, 160)),
+      candidateSpec: null,
+    };
+  }
+
+  // 5. Reject learning on read-only inspection or unverified primary software deliverables
+  if (observed.taskSpec?.taskIntent === 'inspect' || (obsVerification === 'unverified' && observed.toolUsageRole === 'primary_deliverable')) {
+    return {
+      accepted: false,
+      status: 'rejected_unsupported',
+      reason: `Cannot accept reusable learning for ${observed.taskSpec?.taskIntent || 'unverified'} session.`,
+    };
+  }
+
+  // 6. Reject generic boilerplate
+  const title = redactSensitiveText(String(reflection.techniqueTitle || ''), 160);
+  const summary = redactSensitiveText(String(reflection.techniqueSummary || title), 240);
+  const instructions = redactSensitiveText(String(reflection.techniqueInstructions || summary), 300);
+
+  if (title.length < 12 || GENERIC_REFLECTION_PHRASES.some((p) => p.test(title) || p.test(summary))) {
+    return {
+      accepted: false,
+      status: 'rejected_generic',
+      reason: 'Reflection proposed generic or underspecified advice.',
+    };
+  }
+
+  // 7. Reject redundant/duplicate learning against existing SKILL.md instructions
+  const proposed = { title, summary, instructions, confidence: 0.6 };
+  const overlap = checkInstructionOverlap(proposed, index, repoRoot);
+  if (overlap.duplicateDetected) {
+    return {
+      accepted: false,
+      status: 'rejected_redundant',
+      reason: overlap.reason,
+    };
+  }
+
+  return {
+    accepted: true,
+    status: 'accepted_cross_checked',
+    treatedAs: 'unverified_interpretation',
+    learningDecision: 'candidate_worthy',
+    discoveries: (reflection.discoveries || []).map((d) => redactSensitiveText(d, 160)),
+    limitations: (reflection.limitations || []).map((l) => redactSensitiveText(l, 160)),
+    candidateSpec: proposed,
+  };
+}
+
+export function loadLocalCandidates(storeDir, projectHash) {
+  const file = path.join(storeDir, 'projects', projectHash, 'candidates.jsonl');
+  if (!fs.existsSync(file)) return [];
+  return fs.readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map((line) => JSON.parse(line));
+}
+
+/**
+ * Persist a learning candidate locally with privacy validation, provenance,
+ * deduplication, and explicit human-approval gating (even when Arena sync is off).
+ */
+export function recordLocalCandidate(storeDir, candidate, { projectHash, experienceId, confidence = 0.6, learningReason = '' }) {
+  requireThat(typeof projectHash === 'string' && /^[a-f0-9]{12}$/.test(projectHash), 'Invalid projectHash');
+  assertSafeText(candidate.title, 'candidate.title');
+  assertSafeText(candidate.summary, 'candidate.summary');
+  assertSafeText(candidate.instructions, 'candidate.instructions');
+
+  const existing = loadLocalCandidates(storeDir, projectHash);
+  const norm = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const duplicate = existing.find((c) => c.id === candidate.id || (c.targetSkill === candidate.targetSkill && norm(c.summary) === norm(candidate.summary)));
+  if (duplicate) {
+    return { recorded: false, duplicate: true, candidate: duplicate };
+  }
+
+  const entry = {
+    ...candidate,
+    projectHash,
+    experienceId,
+    confidence,
+    learningReason: redactSensitiveText(learningReason, 240),
+    requiresHumanApproval: true,
+    autoPromoted: false,
+    arenaSynced: false,
+    createdAt: new Date().toISOString(),
+  };
+
+  const projectDir = path.join(storeDir, 'projects', projectHash);
+  fs.mkdirSync(projectDir, { recursive: true });
+  fs.appendFileSync(path.join(projectDir, 'candidates.jsonl'), JSON.stringify(entry) + '\n', 'utf8');
+  return { recorded: true, duplicate: false, candidate: entry };
 }
