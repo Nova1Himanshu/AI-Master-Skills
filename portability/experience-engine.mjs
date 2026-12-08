@@ -378,21 +378,30 @@ const UNSAFE_TEST_PATTERNS = [
   /\bfetch\s*\(/,
 ];
 
-function computeVerificationSeal(candidate, testSha256, evidenceSha256) {
-  return digest(JSON.stringify([candidate.id, candidate.title, candidate.summary, testSha256, evidenceSha256, 'verified_regression_only']));
+function computeVerificationIntegrityHash(candidate, testSha256, evidenceSha256) {
+  return digest(JSON.stringify([
+    candidate.id,
+    candidate.action || null,
+    candidate.targetSkill || null,
+    candidate.title,
+    candidate.summary,
+    candidate.instructions,
+    testSha256,
+    evidenceSha256,
+    'verified_regression_only',
+  ]));
 }
 
 /**
- * Run a statically-screened, reviewed verification script in an isolated temp workspace
- * with minimal environment. Untrusted code with process/network/dynamic-eval primitives
- * is rejected without execution rather than relying on Node --permission alone.
+ * Run a statically-screened, explicitly reviewed verification script in an isolated temp workspace.
+ * Defaults `reviewed` to `false` so untrusted generated candidate scripts are never executed automatically.
  */
-export function verifyCandidateInIsolation(candidate, testSource, { reviewed = true } = {}) {
+export function verifyCandidateInIsolation(candidate, testSource, { reviewed = false } = {}) {
   if (reviewed !== true) {
     return {
       ...candidate,
       status: 'rejected_unreviewed_code',
-      rejectionReason: 'Untrusted candidate verification script requires explicit review before execution.',
+      rejectionReason: 'Execution of untrusted candidate scripts is disabled by default; explicit reviewed=true is required.',
       heldOutVerification: { regressionPassed: false, comparativeEffectivenessClaimed: false },
     };
   }
@@ -439,7 +448,7 @@ export function verifyCandidateInIsolation(candidate, testSource, { reviewed = t
 
     const testSha256 = digest(testSource);
     const evidenceSha256 = digest(stdout);
-    const verificationSeal = computeVerificationSeal(candidate, testSha256, evidenceSha256);
+    const verificationSeal = computeVerificationIntegrityHash(candidate, testSha256, evidenceSha256);
 
     return {
       ...candidate,
@@ -485,15 +494,15 @@ export function recordRejectedLesson(storeDir, candidate) {
   return entry;
 }
 
-export function approveCandidateToCollective(storeDir, candidate, { reviewerId, confirmedHumanReview = true, approvalNote = '' }) {
-  requireThat(confirmedHumanReview === true, 'Explicit human review confirmation is required');
+export function approveCandidateToCollective(storeDir, candidate, { reviewerId, confirmedHumanReview = false, approvalNote = '' }) {
+  requireThat(confirmedHumanReview === true, 'Explicit human review confirmation (confirmedHumanReview: true) is required');
   requireThat(typeof reviewerId === 'string' && reviewerId.trim().length >= 3, 'Human reviewerId is required');
   requireThat(!/^(?:auto|bot|system|agent|ai|llm|hook|ci)$/i.test(reviewerId.trim()), 'Automated reviewerId is not permitted');
   requireThat(candidate.duplicateDetected !== true && candidate.status === 'verified_regression_only', 'Candidate must be verified and non-duplicate');
   const hv = candidate.heldOutVerification;
   requireThat(hv?.regressionPassed === true && hv?.staticSafetyChecked === true, 'Cannot approve unverified candidate');
-  const expectedSeal = computeVerificationSeal(candidate, hv.testSha256, hv.evidenceSha256);
-  requireThat(hv.verificationSeal === expectedSeal, 'Invalid or tampered verification provenance seal');
+  const expectedHash = computeVerificationIntegrityHash(candidate, hv.testSha256, hv.evidenceSha256);
+  requireThat(hv.verificationSeal === expectedHash, 'Candidate or verification integrity hash mismatch');
 
   const dir = path.join(storeDir, 'collective');
   fs.mkdirSync(dir, { recursive: true });
