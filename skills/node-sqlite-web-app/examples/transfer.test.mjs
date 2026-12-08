@@ -55,7 +55,10 @@ test('clinic portal transfer enforces salted scrypt auth, session expiry, rate l
     return `${body}.${sig}`;
   };
   const verifyToken = (tok, now = Date.now()) => {
-    const [body, sig] = tok.split('.');
+    if (typeof tok !== 'string') return null;
+    const parts = tok.split('.');
+    if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
+    const [body, sig] = parts;
     const expected = crypto.createHmac('sha256', secret).update(body).digest();
     const actual = Buffer.from(sig, 'base64url');
     if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) return null;
@@ -63,8 +66,17 @@ test('clinic portal transfer enforces salted scrypt auth, session expiry, rate l
     return data.exp > now ? data : null;
   };
 
-  assert.ok(verifyToken(sign(Date.now() + 60_000)));
+  const validTok = sign(Date.now() + 60_000);
+  assert.ok(verifyToken(validTok));
   assert.equal(verifyToken(sign(Date.now() - 1000)), null);
+
+  // Explicit session-token tampering coverage: payload escalation, signature modification, malformed format
+  const [validBody, validSig] = validTok.split('.');
+  const escalatedBody = Buffer.from(JSON.stringify({ role: 'admin', exp: Date.now() + 60_000 })).toString('base64url');
+  assert.equal(verifyToken(`${escalatedBody}.${validSig}`), null);
+  const tamperedSig = `${validSig.slice(0, -1)}${validSig.endsWith('A') ? 'B' : 'A'}`;
+  assert.equal(verifyToken(`${validBody}.${tamperedSig}`), null);
+  assert.equal(verifyToken('malformed-token-without-dot'), null);
 
   let hits = 0;
   const allow = () => ++hits <= 2;
