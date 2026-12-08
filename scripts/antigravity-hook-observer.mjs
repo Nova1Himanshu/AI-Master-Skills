@@ -171,8 +171,8 @@ function parseTranscriptEvidence(transcriptPath) {
   if (typeof transcriptPath !== 'string' || !transcriptPath.trim()) return empty;
   try {
     if (!fs.existsSync(transcriptPath)) return empty;
-    const stat = fs.statSync(transcriptPath);
-    if (!stat.isFile() || stat.size > MAX_TRANSCRIPT_BYTES) return empty;
+    const stat = fs.lstatSync(transcriptPath);
+    if (stat.isSymbolicLink() || !stat.isFile() || stat.size > MAX_TRANSCRIPT_BYTES) return empty;
     const lines = fs.readFileSync(transcriptPath, 'utf8').split('\n').filter(Boolean);
     const out = { ...empty, testRuns: [], calculationRuns: [], transcriptErrors: [], evidenceChunks: [] };
 
