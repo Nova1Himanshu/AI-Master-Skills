@@ -1,0 +1,22 @@
+# Multi-Agent Collaboration 001 Protocol
+
+## 3-Agent Roles
+- **Antigravity coordinator**: Owns run ledger, integrates skill commits, runs index/validate/test gates
+- **Codex worker**: Exclusive owner of assigned skills/<skill-name>/ paths in worktree
+- **Claude Code worker via FreeLLMAPI**: Falls back when Codex/Codex is rate-limited/unauthenticated
+
+## Isolated Worktrees & Ownership
+- Each worker starts from same main SHA in separate Git worktrees/branches
+- Codex worker owns skills/<skill-name>/ paths
+- Antigravity coordinator owns README.md, SKILL_INDEX.json, shared tooling
+- Disjoint path ownership per docs/cap-orchestration-001.md
+
+## Usage-Limit/Auth-Aware Fallback
+- If Codex or Claude Code is rate-limited or unauthenticated, fall back to available agent
+- Record fallback event in run ledger with timestamp and agent state
+- Priority: Codex ? Claude Code ? manual review
+
+## Protected Main Gate & Experience Engine opt-in
+- Main branch updates require project owner approval for exact candidate and target tip
+- Skill imports within CAP runs use approval gate for shared branch updates
+- Experience Engine opt-in required before pushing to main
