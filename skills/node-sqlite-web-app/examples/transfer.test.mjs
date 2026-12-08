@@ -74,7 +74,9 @@ test('clinic portal transfer enforces salted scrypt auth, session expiry, rate l
   const [validBody, validSig] = validTok.split('.');
   const escalatedBody = Buffer.from(JSON.stringify({ role: 'admin', exp: Date.now() + 60_000 })).toString('base64url');
   assert.equal(verifyToken(`${escalatedBody}.${validSig}`), null);
-  const tamperedSig = `${validSig.slice(0, -1)}${validSig.endsWith('A') ? 'B' : 'A'}`;
+  const rawSig = Buffer.from(validSig, 'base64url');
+  rawSig[0] ^= 0xff;
+  const tamperedSig = rawSig.toString('base64url');
   assert.equal(verifyToken(`${validBody}.${tamperedSig}`), null);
   assert.equal(verifyToken('malformed-token-without-dot'), null);
 
