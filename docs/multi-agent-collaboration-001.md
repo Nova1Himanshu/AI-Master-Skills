@@ -17,6 +17,6 @@
 - Priority: Codex -> Claude Code -> manual review / coordinator fallback
 
 ## Protected Main Gate & Experience Engine opt-in
-- Main branch updates require project owner approval for exact candidate and target tip
+- Target and shared branch updates (including `main`) require project owner approval for the exact candidate and target tip
 - Skill imports within CAP runs use approval gate for shared branch updates
 - Experience Engine is project-scoped and opt-in (disabled by default; not required to push to main)

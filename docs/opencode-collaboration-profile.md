@@ -23,4 +23,4 @@ Automatic dispatch profile for MULTI-AGENT-COLLABORATION-001 workers.
 - Commit only owned paths; shared index files and tooling stay with the coordinator.
 - Hand off by committing to the worker branch, then report base SHA, commit SHA, and changed paths.
 - Coordinator verifies the diff and integrates into a candidate branch.
-- A human approval gate is required before any integration into `main`.
+- Project-owner approval of the exact candidate SHA and target tip is required before any target or shared branch update (including `main`).
