@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import {
   analyzeExperiences,
   analyzeTaskSpecification,
+  assessCapabilitySufficiency,
   classifyTaskDomain,
   extractStructuredLearning,
   generateCandidate,
@@ -150,6 +151,10 @@ function createInitialState(event, projectHash) {
     inputTokens: 0,
     outputTokens: 0,
     retrievalTokens: 0,
+    interventionsSent: [],
+    observedSurfaces: [],
+    limitations: [],
+    capabilityAssessment: null,
   };
 }
 
@@ -315,7 +320,7 @@ function formatRetrievalMessage(retrieval) {
   return redactSensitiveText(msg, 600);
 }
 
-function buildRetrievalResponse(storeDir, query, state, index) {
+function buildRetrievalResponse(storeDir, query, state, index, projectContext = '') {
   if (!query || state.retrievalInjected) return {};
   const retrieval = selectRelevantCapabilities(storeDir, query, index, {
     projectHash: state.projectHash,
@@ -326,7 +331,23 @@ function buildRetrievalResponse(storeDir, query, state, index) {
       state.discovered.push(skill.name);
     }
   }
-  const msg = formatRetrievalMessage(retrieval);
+  const sufficiency = assessCapabilitySufficiency(retrieval.taskSpec, retrieval, {
+    index,
+    readSkills: state.read,
+    projectContext,
+  });
+  state.capabilityAssessment = sufficiency;
+
+  let msg = formatRetrievalMessage(retrieval);
+  if (sufficiency.interventionText) {
+    const dedupeKey = `${sufficiency.status}:${sufficiency.uncoveredRequirements.join(',')}:${sufficiency.scopeMismatches.map((m) => m.skill).join(',')}`;
+    if (!state.interventionsSent.includes(dedupeKey)) {
+      state.interventionsSent.push(dedupeKey);
+      msg = msg
+        ? redactSensitiveText(`${msg}\n${sufficiency.interventionText}`, 600)
+        : redactSensitiveText(sufficiency.interventionText, 220);
+    }
+  }
   state.retrievalInjected = true;
   if (!msg) return {};
   state.retrievalTokens = (state.retrievalTokens || 0) + Math.ceil(msg.length / 4);
@@ -373,7 +394,7 @@ export async function handleAntigravityHook({
     if (hookEvent === 'SessionStart') {
       const state = createInitialState(event, projectHash);
       const query = String(event.lastUserInput || '').slice(0, 300);
-      const response = buildRetrievalResponse(storeDir, query, state, index);
+      const response = buildRetrievalResponse(storeDir, query, state, index, projectId);
       writeSession(file, state);
       return response;
     }
@@ -385,7 +406,7 @@ export async function handleAntigravityHook({
         state.lastUserInput = redactSensitiveText(rawInput, 600);
       }
       if (!state.retrievalInjected && rawInput) {
-        const response = buildRetrievalResponse(storeDir, rawInput.slice(0, 300), state, index);
+        const response = buildRetrievalResponse(storeDir, rawInput.slice(0, 300), state, index, projectId);
         writeSession(file, state);
         return response;
       }
@@ -416,6 +437,7 @@ export async function handleAntigravityHook({
       const argsStr = JSON.stringify(args);
 
       // Detect skill reads only for real skills without storing private home paths
+      let midTaskInjection = null;
       const skillMatch = /skills[/\\]([a-z0-9-]+)[/\\]/i.exec(argsStr);
       if (skillMatch) {
         const skillName = skillMatch[1];
@@ -424,6 +446,20 @@ export async function handleAntigravityHook({
           if (!state.read.includes(skillName)) state.read.push(skillName);
           if (!state.selected.includes(skillName)) state.selected.push(skillName);
           if (!state.discovered.includes(skillName)) state.discovered.push(skillName);
+          if (state.lastUserInput) {
+            const liveCheck = assessCapabilitySufficiency(
+              analyzeTaskSpecification(state.lastUserInput),
+              { catalogSkills: [] },
+              { index, readSkills: state.read, projectContext: projectId },
+            );
+            if (liveCheck.status === 'scope_mismatch' && liveCheck.interventionText) {
+              const dedupeKey = `scope_mismatch:${liveCheck.scopeMismatches.map((m) => m.skill).join(',')}`;
+              if (!state.interventionsSent.includes(dedupeKey)) {
+                state.interventionsSent.push(dedupeKey);
+                midTaskInjection = liveCheck.interventionText;
+              }
+            }
+          }
         }
       }
 
@@ -431,6 +467,12 @@ export async function handleAntigravityHook({
         const cmdLine = String(args.CommandLine || args.command || '');
         const cmdKind = classifyCommand(cmdLine);
         if (!state.commands.includes(cmdKind)) state.commands.push(cmdKind);
+        if (cmdKind === 'test' && !state.observedSurfaces.includes('unit-logic')) {
+          state.observedSurfaces.push('unit-logic');
+        }
+        if (/playwright|puppeteer|chromium|screenshot|browser/i.test(cmdLine) && !event.error && !state.observedSurfaces.includes('ui-visual')) {
+          state.observedSurfaces.push('ui-visual');
+        }
         if (/skill:discover|portability\s+--\s+discover|discover\.mjs/i.test(cmdLine)) {
           if (!state.discovered.includes('catalog-query')) state.discovered.push('catalog-query');
         }
@@ -470,13 +512,24 @@ export async function handleAntigravityHook({
       }
 
       if (event.error) {
+        const errText = redactSensitiveText(String(event.error), 120);
         state.toolFailures.push({
           tool: toolName,
-          reason: redactSensitiveText(String(event.error), 120),
+          reason: errText,
         });
+        if (/crashpad|0x6d|oauth2\.googleapis\.com|headless|browser/i.test(errText) && !state.limitations.includes(errText)) {
+          state.limitations.push(errText);
+        }
       }
 
       writeSession(file, state);
+      if (midTaskInjection) {
+        state.retrievalTokens = (state.retrievalTokens || 0) + Math.ceil(midTaskInjection.length / 4);
+        writeSession(file, state);
+        return {
+          injectSteps: [{ systemMessage: { systemMessage: midTaskInjection } }],
+        };
+      }
       return {};
     }
 
@@ -559,6 +612,8 @@ export async function handleAntigravityHook({
         terminationReason: String(event.terminationReason || 'NO_TOOL_CALL'),
         stopError: String(event.error || ''),
         toolCount: state.toolCount,
+        observedVerificationSurfaces: state.observedSurfaces,
+        limitations: state.limitations,
       }, index, { repoRoot: REPO_ROOT });
 
       const parsedReflection = parseAgentReflection(transcript.lastPlannerContent);
