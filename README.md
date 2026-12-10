@@ -1,5 +1,10 @@
 # AI Master Skills
 
+## New users: start here
+
+Clone or open this repository with your AI agent and ask it to set up AI-Master-Skills for your project. The built-in [onboarding instructions](START-HERE.md) explain normal skill use and the optional collective-learning beta. No separate prompt or ZIP is required. Opt-in project learning stays local by default; sanitized public feedback requires approval before submission. A clone alone does not activate background learning.
+
+
 Each catalog entry lives under `skills/<name>/`. Native Codex skills have a `SKILL.md` entry point. Tools, technical knowledge, workflows, examples, and reusable projects can declare their own entry points. Each entry's `UPSTREAM.md` records provenance, licenses, dependencies, local changes, and review results.
 
 ## Agent portability
