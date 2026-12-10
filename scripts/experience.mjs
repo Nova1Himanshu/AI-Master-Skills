@@ -10,6 +10,7 @@ import {
   loadProjectExperiences,
   revokeConsent,
   setConsent,
+  verifyCandidateTransfer,
 } from '../portability/experience-engine.mjs';
 
 const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -49,9 +50,12 @@ export function runExperienceCli(argv = process.argv.slice(2)) {
       project: { type: 'string', default: process.cwd() },
       actor: { type: 'string', default: 'local-user' },
       'with-reflection': { type: 'boolean', default: false },
+      metacognition: { type: 'boolean', default: false },
       'remove-hooks': { type: 'boolean', default: false },
       'remove-reflection': { type: 'boolean', default: false },
       'observer-path': { type: 'string', default: OBSERVER_PATH },
+      candidate: { type: 'string', default: '' },
+      'eval-file': { type: 'string', default: '' },
     },
   });
 
@@ -77,12 +81,23 @@ export function runExperienceCli(argv = process.argv.slice(2)) {
       }
     }
 
-    const consent = setConsent(storeDir, { projectId, actorId: values.actor, optedIn: true });
+    const consent = setConsent(storeDir, {
+      projectId,
+      actorId: values.actor,
+      optedIn: true,
+      metacognitionEnabled: Boolean(values.metacognition),
+    });
     return { action: 'init', projectDir, hooksFile, reflectionRuleAdded, consent };
   }
 
   if (cmd === 'enable') {
-    const consent = setConsent(storeDir, { projectId, actorId: values.actor, optedIn: true });
+    const current = getConsent(storeDir, projectId);
+    const consent = setConsent(storeDir, {
+      projectId,
+      actorId: values.actor,
+      optedIn: true,
+      metacognitionEnabled: values.metacognition ? true : Boolean(current.metacognitionEnabled),
+    });
     if (fs.existsSync(hooksFile)) {
       const hooks = readJsonSafe(hooksFile, {});
       if (hooks['experience-observer']) {
@@ -120,6 +135,7 @@ export function runExperienceCli(argv = process.argv.slice(2)) {
       projectDir,
       projectHash,
       optedIn: Boolean(consent.optedIn),
+      metacognitionEnabled: Boolean(consent.metacognitionEnabled),
       hooksEnabled,
       experienceCount: experiences.length,
       candidateCount: candidates.length,
@@ -176,7 +192,13 @@ export function runExperienceCli(argv = process.argv.slice(2)) {
     return { action: 'delete', ...deleted, hooksRemoved, reflectionRuleRemoved };
   }
 
-  throw new Error(`Unknown command '${cmd}'. Expected one of: init, enable, disable, status, inspect, delete.`);
+  if (cmd === 'verify-transfer') {
+    const evalData = values['eval-file'] ? JSON.parse(fs.readFileSync(path.resolve(values['eval-file']), 'utf8')) : null;
+    const result = verifyCandidateTransfer(storeDir, values.candidate, { ...(evalData || {}), projectId });
+    return { action: 'verify-transfer', ...result };
+  }
+
+  throw new Error(`Unknown command '${cmd}'. Expected one of: init, enable, disable, status, inspect, delete, verify-transfer.`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
