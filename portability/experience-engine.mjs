@@ -40,37 +40,52 @@ export function hashIdentifier(raw) {
   return crypto.createHash('sha256').update(raw).digest('hex').slice(0, 12);
 }
 
-export function setConsent(storeDir, { projectId, actorId, optedIn }) {
+export function setConsent(storeDir, { projectId, actorId, optedIn, metacognitionEnabled = false }) {
   requireThat(typeof optedIn === 'boolean', 'optedIn must be boolean');
+  requireThat(typeof metacognitionEnabled === 'boolean', 'metacognitionEnabled must be boolean');
   const projectHash = hashIdentifier(projectId);
   const actorHash = hashIdentifier(actorId);
   const file = path.join(storeDir, 'consent.json');
   fs.mkdirSync(storeDir, { recursive: true });
-  const state = { projectHash, actorHash, optedIn, updatedAt: new Date().toISOString() };
+  const state = {
+    projectHash,
+    actorHash,
+    optedIn,
+    metacognitionEnabled: optedIn ? metacognitionEnabled : false,
+    updatedAt: new Date().toISOString(),
+  };
   fs.writeFileSync(file, JSON.stringify(state, null, 2) + '\n', 'utf8');
   return state;
 }
 
+export function setMetacognitionEnabled(storeDir, { projectId, actorId, enabled }) {
+  requireThat(typeof enabled === 'boolean', 'enabled must be boolean');
+  const current = getConsent(storeDir, projectId);
+  requireThat(current.optedIn === true, 'Project Experience Engine opt-in consent is required before enabling metacognition.');
+  return setConsent(storeDir, { projectId, actorId, optedIn: true, metacognitionEnabled: enabled });
+}
+
 export function getConsent(storeDir, expectedProjectId = null) {
   const file = path.join(storeDir, 'consent.json');
-  if (!fs.existsSync(file)) return { optedIn: false };
+  if (!fs.existsSync(file)) return { optedIn: false, metacognitionEnabled: false };
   try {
     const data = JSON.parse(fs.readFileSync(file, 'utf8'));
     if (!data || typeof data !== 'object' || Array.isArray(data) || hasUnsafeKeys(data)) {
-      return { optedIn: false };
+      return { optedIn: false, metacognitionEnabled: false };
     }
+    const metacognitionEnabled = data.optedIn === true && data.metacognitionEnabled === true;
     if (data.optedIn !== true) {
-      return { ...data, optedIn: false };
+      return { ...data, optedIn: false, metacognitionEnabled: false };
     }
     if (expectedProjectId) {
       const expectedHash = hashIdentifier(expectedProjectId);
       if (data.projectHash !== expectedHash) {
-        return { optedIn: false, projectHash: data.projectHash, reason: 'project_mismatch' };
+        return { optedIn: false, metacognitionEnabled: false, projectHash: data.projectHash, reason: 'project_mismatch' };
       }
     }
-    return data;
+    return { ...data, metacognitionEnabled };
   } catch {
-    return { optedIn: false };
+    return { optedIn: false, metacognitionEnabled: false };
   }
 }
 
@@ -1231,7 +1246,16 @@ export function extractStructuredLearning(evidence, index = [], { repoRoot = DEF
   // Separate technical correctness, expected outcome quality, verification coverage, and learning verification
   const requiredSurfaces = Array.isArray(taskSpec.requiredVerificationSurfaces) ? taskSpec.requiredVerificationSurfaces : [];
   const inferredObservedSurfaces = new Set(Array.isArray(observedVerificationSurfaces) ? observedVerificationSurfaces : []);
-  if (hasTests) inferredObservedSurfaces.add('unit-logic');
+  if (hasTests) {
+    inferredObservedSurfaces.add('unit-logic');
+    if (
+      observedVerificationSurfaces === null ||
+      (Array.isArray(observedVerificationSurfaces) && observedVerificationSurfaces.length === 0) ||
+      testFilesModified.some((f) => /integration|server|api|http|db|sqlite|backup|e2e/i.test(f))
+    ) {
+      inferredObservedSurfaces.add('runtime-integration');
+    }
+  }
   if (calculationEvidence.verified) inferredObservedSurfaces.add('quantitative-check');
   if (deliverableEvidence.citedSourcesCount > 0) inferredObservedSurfaces.add('source-grounding');
   const blockedSurfaces = [];
@@ -1245,7 +1269,7 @@ export function extractStructuredLearning(evidence, index = [], { repoRoot = DEF
   const surfaceRatio = requiredSurfaces.length > 0
     ? Number(((requiredSurfaces.length - missingSurfaces.length) / requiredSurfaces.length).toFixed(2))
     : 1;
-  const hasSurfaceBlindSpot = testsAllPassed && missingSurfaces.includes('ui-visual');
+  const hasSurfaceBlindSpot = (testsAllPassed || calculationEvidence.verified) && missingSurfaces.length > 0;
 
   if (hasSurfaceBlindSpot) {
     verificationStatus = 'partial_surface_verified';
@@ -1688,10 +1712,71 @@ export function recordLocalCandidate(storeDir, candidate, { projectHash, experie
   return { recorded: true, duplicate: false, candidate: entry };
 }
 
+function readVerifiedEvidenceArtifact(evidencePath, expectedTaskId, claimedSide) {
+  if (!evidencePath || typeof evidencePath !== 'string') {
+    return { ok: false, status: 'rejected_missing_evidence', reason: 'Evidence artifact path is required.' };
+  }
+  let current = path.resolve(evidencePath);
+  while (true) {
+    if (fs.existsSync(current)) {
+      if (fs.lstatSync(current).isSymbolicLink()) {
+        return { ok: false, status: 'rejected_unsafe_evidence', reason: 'Symlinked evidence paths are rejected.' };
+      }
+    }
+    const parent = path.dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+  const resolved = path.resolve(evidencePath);
+  if (!fs.existsSync(resolved)) {
+    return { ok: false, status: 'rejected_missing_evidence', reason: 'Evidence artifact file does not exist.' };
+  }
+  const stat = fs.lstatSync(resolved);
+  if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 2 * 1024 * 1024) {
+    return { ok: false, status: 'rejected_unsafe_evidence', reason: 'Evidence artifact must be a regular file <= 2 MiB.' };
+  }
+  const rawBytes = fs.readFileSync(resolved);
+  const recomputedSha256 = crypto.createHash('sha256').update(rawBytes).digest('hex');
+  if (claimedSide.evidenceSha256 && String(claimedSide.evidenceSha256).toLowerCase() !== recomputedSha256) {
+    return { ok: false, status: 'rejected_digest_mismatch', reason: 'Claimed evidenceSha256 does not match recomputed artifact digest.' };
+  }
+  let artifact;
+  try {
+    artifact = JSON.parse(rawBytes.toString('utf8'));
+  } catch {
+    return { ok: false, status: 'rejected_invalid_evidence', reason: 'Evidence artifact is not valid JSON.' };
+  }
+  if (!artifact || typeof artifact !== 'object' || Array.isArray(artifact) || hasUnsafeKeys(artifact)) {
+    return { ok: false, status: 'rejected_invalid_evidence', reason: 'Evidence artifact structure is invalid or unsafe.' };
+  }
+  if (artifact.evidenceType !== 'observed') {
+    return { ok: false, status: 'rejected_self_reported', reason: 'Evidence artifact must have evidenceType="observed".' };
+  }
+  if (artifact.taskId !== expectedTaskId) {
+    return { ok: false, status: 'rejected_mismatched_pair', reason: 'Evidence artifact taskId does not match heldOutTaskId.' };
+  }
+  const score = artifact.correctnessScore;
+  if (typeof score !== 'number' || !Number.isFinite(score) || score < 0 || score > 1) {
+    return { ok: false, status: 'rejected_invalid_score', reason: 'Artifact correctnessScore must be a finite number in [0, 1].' };
+  }
+  if (claimedSide.correctnessScore !== undefined && claimedSide.correctnessScore !== score) {
+    return { ok: false, status: 'rejected_score_mismatch', reason: 'Claimed correctnessScore does not match evidence artifact.' };
+  }
+  const blindSpotsCaught = artifact.blindSpotsCaught ?? 0;
+  if (!Number.isInteger(blindSpotsCaught) || blindSpotsCaught < 0) {
+    return { ok: false, status: 'rejected_invalid_score', reason: 'Artifact blindSpotsCaught must be a non-negative integer.' };
+  }
+  if (claimedSide.blindSpotsCaught !== undefined && claimedSide.blindSpotsCaught !== blindSpotsCaught) {
+    return { ok: false, status: 'rejected_score_mismatch', reason: 'Claimed blindSpotsCaught does not match evidence artifact.' };
+  }
+  return { ok: true, recomputedSha256, score, blindSpotsCaught, artifact };
+}
+
 /**
  * Verify candidate transfer on an independent held-out task using a matched
- * baseline vs. treatment comparison. Rejects unsupported self-reported claims,
- * same-task/same-project evaluations, missing evidence digests, and regressions.
+ * baseline vs. treatment comparison. Recomputes SHA-256 digests from real
+ * evidence artifact files and rejects self-reported claims, invalid scores,
+ * mismatched task identities, same-project evaluations, and regressions.
  */
 export function verifyCandidateTransfer(storeDir, candidateId, evaluation) {
   requireThat(typeof candidateId === 'string' && candidateId.length > 0, 'candidateId is required');
@@ -1709,13 +1794,18 @@ export function verifyCandidateTransfer(storeDir, candidateId, evaluation) {
   if (!baseline || !treatment || typeof baseline !== 'object' || typeof treatment !== 'object') {
     return { verified: false, status: 'rejected_unmatched', reason: 'Both baseline and treatment runs are required.' };
   }
-  const shaRe = /^[a-f0-9]{64}$/;
-  if (!shaRe.test(String(baseline.evidenceSha256 || '')) || !shaRe.test(String(treatment.evidenceSha256 || ''))) {
-    return { verified: false, status: 'rejected_missing_evidence', reason: 'Both baseline and treatment must provide valid 64-char hex evidenceSha256 digests.' };
+  if (baseline.taskId && baseline.taskId !== heldOutTaskId) {
+    return { verified: false, status: 'rejected_mismatched_pair', reason: 'Baseline taskId does not match heldOutTaskId.' };
   }
-  if (baseline.taskId && treatment.taskId && baseline.taskId !== treatment.taskId) {
-    return { verified: false, status: 'rejected_mismatched_pair', reason: 'Baseline and treatment must evaluate the exact same held-out task.' };
+  if (treatment.taskId && treatment.taskId !== heldOutTaskId) {
+    return { verified: false, status: 'rejected_mismatched_pair', reason: 'Treatment taskId does not match heldOutTaskId.' };
   }
+
+  const baseCheck = readVerifiedEvidenceArtifact(baseline.evidencePath, heldOutTaskId, baseline);
+  if (!baseCheck.ok) return { verified: false, status: baseCheck.status, reason: baseCheck.reason };
+
+  const treatCheck = readVerifiedEvidenceArtifact(treatment.evidencePath, heldOutTaskId, treatment);
+  if (!treatCheck.ok) return { verified: false, status: treatCheck.status, reason: treatCheck.reason };
 
   // Locate candidate across project stores
   const projectsDir = path.join(storeDir, 'projects');
@@ -1746,10 +1836,10 @@ export function verifyCandidateTransfer(storeDir, candidateId, evaluation) {
     return { verified: false, status: 'rejected_non_independent', reason: 'Transfer verification must use an independent held-out task/project, not the source experience.' };
   }
 
-  const baseCorrect = Number(baseline.correctnessScore ?? 0);
-  const treatCorrect = Number(treatment.correctnessScore ?? 0);
-  const baseBlindSpotsCaught = Number(baseline.blindSpotsCaught ?? 0);
-  const treatBlindSpotsCaught = Number(treatment.blindSpotsCaught ?? 0);
+  const baseCorrect = baseCheck.score;
+  const treatCorrect = treatCheck.score;
+  const baseBlindSpotsCaught = baseCheck.blindSpotsCaught;
+  const treatBlindSpotsCaught = treatCheck.blindSpotsCaught;
 
   if (treatCorrect < baseCorrect) {
     return { verified: false, status: 'rejected_regression', reason: `Treatment correctness (${treatCorrect}) regressed below baseline (${baseCorrect}).` };
@@ -1763,16 +1853,16 @@ export function verifyCandidateTransfer(storeDir, candidateId, evaluation) {
     verified: true,
     heldOutTaskId: redactSensitiveText(heldOutTaskId, 120),
     heldOutProjectHash: heldOutProjectHash || null,
-    evidenceType: evaluation.evidenceType || 'observed',
+    evidenceType: 'observed',
     baseline: {
       correctnessScore: baseCorrect,
       blindSpotsCaught: baseBlindSpotsCaught,
-      evidenceSha256: baseline.evidenceSha256,
+      evidenceSha256: baseCheck.recomputedSha256,
     },
     treatment: {
       correctnessScore: treatCorrect,
       blindSpotsCaught: treatBlindSpotsCaught,
-      evidenceSha256: treatment.evidenceSha256,
+      evidenceSha256: treatCheck.recomputedSha256,
     },
     correctnessDelta: Number((treatCorrect - baseCorrect).toFixed(4)),
     blindSpotDelta: treatBlindSpotsCaught - baseBlindSpotsCaught,

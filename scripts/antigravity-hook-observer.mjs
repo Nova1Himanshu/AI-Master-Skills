@@ -320,7 +320,18 @@ function formatRetrievalMessage(retrieval) {
   return redactSensitiveText(msg, 600);
 }
 
-function buildRetrievalResponse(storeDir, query, state, index, projectContext = '') {
+function hasSuccessfulVisualVerification(outputText) {
+  if (typeof outputText !== 'string' || !outputText.trim()) return false;
+  const lower = outputText.toLowerCase();
+  if (/\b(crashpad|0x6d|fail|failed|error|timed out|timeout|exception|blocked|skipped)\b/.test(lower)) {
+    return false;
+  }
+  const hasPassSignal = /\b(exited with code 0|passed|pass\b|verified|0 violations)\b/.test(lower);
+  const hasVisualEvidence = /\b(screenshot|visual|rendered|viewport|360px|768px|1440px|wcag|axe|a11y|playwright|puppeteer|chromium)\b/.test(lower);
+  return hasPassSignal && hasVisualEvidence;
+}
+
+function buildRetrievalResponse(storeDir, query, state, index, projectContext = '', metacognitionActive = false) {
   if (!query || state.retrievalInjected) return {};
   const retrieval = selectRelevantCapabilities(storeDir, query, index, {
     projectHash: state.projectHash,
@@ -339,7 +350,7 @@ function buildRetrievalResponse(storeDir, query, state, index, projectContext = 
   state.capabilityAssessment = sufficiency;
 
   let msg = formatRetrievalMessage(retrieval);
-  if (sufficiency.interventionText) {
+  if (metacognitionActive && sufficiency.interventionText) {
     const dedupeKey = `${sufficiency.status}:${sufficiency.uncoveredRequirements.join(',')}:${sufficiency.scopeMismatches.map((m) => m.skill).join(',')}`;
     if (!state.interventionsSent.includes(dedupeKey)) {
       state.interventionsSent.push(dedupeKey);
@@ -381,6 +392,7 @@ export async function handleAntigravityHook({
     if (typeof payload === 'string' && payload.length > MAX_PAYLOAD_BYTES) return {};
     const consent = getConsent(storeDir, projectId);
     if (consent.optedIn !== true) return {};
+    const metacognitionActive = consent.metacognitionEnabled === true || process.env.EXPERIENCE_METACOGNITION === '1';
 
     const event = typeof payload === 'string' ? JSON.parse(payload) : payload;
     if (!event || typeof event !== 'object') return {};
@@ -394,7 +406,7 @@ export async function handleAntigravityHook({
     if (hookEvent === 'SessionStart') {
       const state = createInitialState(event, projectHash);
       const query = String(event.lastUserInput || '').slice(0, 300);
-      const response = buildRetrievalResponse(storeDir, query, state, index, projectId);
+      const response = buildRetrievalResponse(storeDir, query, state, index, projectId, metacognitionActive);
       writeSession(file, state);
       return response;
     }
@@ -406,7 +418,7 @@ export async function handleAntigravityHook({
         state.lastUserInput = redactSensitiveText(rawInput, 600);
       }
       if (!state.retrievalInjected && rawInput) {
-        const response = buildRetrievalResponse(storeDir, rawInput.slice(0, 300), state, index, projectId);
+        const response = buildRetrievalResponse(storeDir, rawInput.slice(0, 300), state, index, projectId, metacognitionActive);
         writeSession(file, state);
         return response;
       }
@@ -446,7 +458,7 @@ export async function handleAntigravityHook({
           if (!state.read.includes(skillName)) state.read.push(skillName);
           if (!state.selected.includes(skillName)) state.selected.push(skillName);
           if (!state.discovered.includes(skillName)) state.discovered.push(skillName);
-          if (state.lastUserInput) {
+          if (metacognitionActive && state.lastUserInput) {
             const liveCheck = assessCapabilitySufficiency(
               analyzeTaskSpecification(state.lastUserInput),
               { catalogSkills: [] },
@@ -469,9 +481,6 @@ export async function handleAntigravityHook({
         if (!state.commands.includes(cmdKind)) state.commands.push(cmdKind);
         if (cmdKind === 'test' && !state.observedSurfaces.includes('unit-logic')) {
           state.observedSurfaces.push('unit-logic');
-        }
-        if (/playwright|puppeteer|chromium|screenshot|browser/i.test(cmdLine) && !event.error && !state.observedSurfaces.includes('ui-visual')) {
-          state.observedSurfaces.push('ui-visual');
         }
         if (/skill:discover|portability\s+--\s+discover|discover\.mjs/i.test(cmdLine)) {
           if (!state.discovered.includes('catalog-query')) state.discovered.push('catalog-query');
@@ -504,11 +513,18 @@ export async function handleAntigravityHook({
         }
       }
 
-      // Optional test output if provided directly on event in test/custom harnesses
+      // Optional test/verification output if provided directly on event in test/custom harnesses
       const inlineOutput = event.toolOutput || event.result;
       if (typeof inlineOutput === 'string') {
         const parsed = parseTestOutput(inlineOutput);
         if (parsed) state.testRuns.push(parsed);
+        if (hasSuccessfulVisualVerification(inlineOutput) && !state.observedSurfaces.includes('ui-visual')) {
+          state.observedSurfaces.push('ui-visual');
+        }
+        if (/crashpad|0x6d|oauth2\.googleapis\.com/i.test(inlineOutput)) {
+          const lim = redactSensitiveText(inlineOutput, 120);
+          if (!state.limitations.includes(lim)) state.limitations.push(lim);
+        }
       }
 
       if (event.error) {

@@ -50,6 +50,7 @@ export function runExperienceCli(argv = process.argv.slice(2)) {
       project: { type: 'string', default: process.cwd() },
       actor: { type: 'string', default: 'local-user' },
       'with-reflection': { type: 'boolean', default: false },
+      metacognition: { type: 'boolean', default: false },
       'remove-hooks': { type: 'boolean', default: false },
       'remove-reflection': { type: 'boolean', default: false },
       'observer-path': { type: 'string', default: OBSERVER_PATH },
@@ -80,12 +81,23 @@ export function runExperienceCli(argv = process.argv.slice(2)) {
       }
     }
 
-    const consent = setConsent(storeDir, { projectId, actorId: values.actor, optedIn: true });
+    const consent = setConsent(storeDir, {
+      projectId,
+      actorId: values.actor,
+      optedIn: true,
+      metacognitionEnabled: Boolean(values.metacognition),
+    });
     return { action: 'init', projectDir, hooksFile, reflectionRuleAdded, consent };
   }
 
   if (cmd === 'enable') {
-    const consent = setConsent(storeDir, { projectId, actorId: values.actor, optedIn: true });
+    const current = getConsent(storeDir, projectId);
+    const consent = setConsent(storeDir, {
+      projectId,
+      actorId: values.actor,
+      optedIn: true,
+      metacognitionEnabled: values.metacognition ? true : Boolean(current.metacognitionEnabled),
+    });
     if (fs.existsSync(hooksFile)) {
       const hooks = readJsonSafe(hooksFile, {});
       if (hooks['experience-observer']) {
@@ -123,6 +135,7 @@ export function runExperienceCli(argv = process.argv.slice(2)) {
       projectDir,
       projectHash,
       optedIn: Boolean(consent.optedIn),
+      metacognitionEnabled: Boolean(consent.metacognitionEnabled),
       hooksEnabled,
       experienceCount: experiences.length,
       candidateCount: candidates.length,

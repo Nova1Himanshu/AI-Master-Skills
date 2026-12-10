@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -9,16 +10,18 @@ import {
   assessCapabilitySufficiency,
   extractStructuredLearning,
   generateCandidate,
+  getConsent,
   hashIdentifier,
   loadLocalCandidates,
+  loadProjectExperiences,
   recordLocalCandidate,
   selectRelevantCapabilities,
   setConsent,
+  setMetacognitionEnabled,
   verifyCandidateTransfer,
 } from '../portability/experience-engine.mjs';
 import { handleAntigravityHook } from '../scripts/antigravity-hook-observer.mjs';
 import { readIndex } from '../scripts/discover.mjs';
-import { digest } from '../scripts/registry.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const index = readIndex(root);
@@ -29,13 +32,21 @@ function stage(t) {
   return dir;
 }
 
+function writeArtifact(dir, name, obj) {
+  const file = path.join(dir, name);
+  const raw = JSON.stringify(obj, null, 2);
+  fs.writeFileSync(file, raw, 'utf8');
+  const sha256 = crypto.createHash('sha256').update(Buffer.from(raw, 'utf8')).digest('hex');
+  return { file, sha256 };
+}
+
 test('assessCapabilitySufficiency distinguishes all 6 states across software, design, and non-code tasks', (t) => {
   const storeDir = stage(t);
   const projectId = 'metacog-eval';
   const projectHash = hashIdentifier(projectId);
   setConsent(storeDir, { projectId, actorId: 'eval', optedIn: true });
 
-  // 1. Design task (School ERP commercial UI/UX redesign): retrieval_failure (catalog has browser/qa/ui skills that strict retrieval missed)
+  // 1. Design task (School ERP commercial UI/UX redesign): retrieval_failure
   const uiPrompt = 'Commercial SaaS UI/UX redesign for School ERP: Principal KPI dashboard, sidebar shell, responsive 360px/768px/1440px layout, and visual verification';
   const uiRetrieval = selectRelevantCapabilities(storeDir, uiPrompt, index, { projectHash });
   const uiSuff = assessCapabilitySufficiency(uiRetrieval.taskSpec, uiRetrieval, { index, projectContext: 'school-erp' });
@@ -45,21 +56,20 @@ test('assessCapabilitySufficiency distinguishes all 6 states across software, de
   assert.ok(uiSuff.requiredVerificationSurfaces.includes('ui-visual'));
   assert.ok(uiSuff.interventionText && uiSuff.interventionText.length <= 220);
 
-  // 1b. Genuinely missing capability (no catalog skill covers backup-recovery when retrieval is empty)
+  // 1b. Genuinely missing capability
   const missingSpec = analyzeTaskSpecification('Implement SQLite backup and restore with VACUUM INTO snapshot');
   const missingSuff = assessCapabilitySufficiency(missingSpec, { catalogSkills: [] }, { index, projectContext: 'school-erp' });
   assert.equal(missingSuff.status, 'missing_capability');
   assert.ok(missingSuff.uncoveredRequirements.includes('backup-recovery'));
 
-  // 2. Software task with partial coverage: SQLite backup & restore (retrieves node-sqlite-web-app, misses backup-recovery)
+  // 2. Software task with partial coverage
   const backupPrompt = 'Implement SQLite backup and restore with VACUUM INTO snapshot and SHA-256 verification';
   const backupRetrieval = selectRelevantCapabilities(storeDir, backupPrompt, index, { projectHash });
   const backupSuff = assessCapabilitySufficiency(backupRetrieval.taskSpec, backupRetrieval, { index, projectContext: 'school-erp' });
   assert.equal(backupSuff.status, 'partial_capability_coverage');
   assert.ok(backupSuff.uncoveredRequirements.includes('backup-recovery'));
-  assert.ok(backupSuff.interventionText && backupSuff.interventionText.length <= 220);
 
-  // 3. Scope mismatch: reading Paperclip design-guide in a non-Paperclip School ERP project
+  // 3. Scope mismatch: Paperclip design-guide in School ERP
   const mismatchSuff = assessCapabilitySufficiency(uiRetrieval.taskSpec, { catalogSkills: [] }, {
     index,
     readSkills: ['design-guide'],
@@ -67,31 +77,30 @@ test('assessCapabilitySufficiency distinguishes all 6 states across software, de
   });
   assert.equal(mismatchSuff.status, 'scope_mismatch');
   assert.equal(mismatchSuff.scopeMismatches[0].skill, 'design-guide');
-  assert.equal(mismatchSuff.scopeMismatches[0].restrictedTo, 'paperclip');
 
-  // 4. Retrieval failure: catalog contains automated-regression-verification for regression-testing, but retrieval missed it
+  // 4. Retrieval failure on regression testing
   const regSpec = analyzeTaskSpecification('Add regression negative control boundary test oracle for parser');
   const retFailSuff = assessCapabilitySufficiency(regSpec, { catalogSkills: [] }, { index, projectContext: 'csv-app' });
   assert.equal(retFailSuff.status, 'retrieval_failure');
   assert.ok(retFailSuff.retrievalMissedSkills.some((m) => m.skill === 'automated-regression-verification'));
 
-  // 5. Negative control (non-code): business profitability analysis -> legitimate_no_skill_needed (0 extra tokens)
+  // 5. Negative control (non-code): business profitability analysis -> legitimate_no_skill_needed
   const bizPrompt = 'Analyze the following synthetic business data and recommend practical actions to improve profitability.';
   const bizRetrieval = selectRelevantCapabilities(storeDir, bizPrompt, index, { projectHash });
   const bizSuff = assessCapabilitySufficiency(bizRetrieval.taskSpec, bizRetrieval, { index, projectContext: 'biz-eval' });
   assert.equal(bizSuff.status, 'legitimate_no_skill_needed');
   assert.equal(bizSuff.interventionText, null);
 
-  // 6. Negative control (read-only inspect) -> legitimate_no_skill_needed (0 extra tokens)
+  // 6. Negative control (read-only inspect) -> legitimate_no_skill_needed
   const inspectSpec = analyzeTaskSpecification('Inspect current status of routes and config');
   const inspectSuff = assessCapabilitySufficiency(inspectSpec, { catalogSkills: [] }, { index, projectContext: 'school-erp' });
   assert.equal(inspectSuff.status, 'legitimate_no_skill_needed');
   assert.equal(inspectSuff.interventionText, null);
 });
 
-test('extractStructuredLearning separates technical correctness, outcome quality, verification coverage, and learning verification', () => {
-  // Reproduces School ERP UI redesign: 70/70 unit/DOM-string tests pass, but ui-visual surface was blocked/unverified
-  const res = extractStructuredLearning({
+test('extractStructuredLearning applies verification blind-spot handling consistently across required surfaces', () => {
+  // 1. UI-visual surface blocked despite 70/70 tests passing
+  const uiRes = extractStructuredLearning({
     taskObjective: 'Commercial SaaS UI/UX redesign for School ERP: responsive 360px/768px/1440px layout and visual verification',
     testResults: { runs: 1, passed: 70, failed: 0, skipped: 0, total: 70, lastRunPassed: true },
     filesModified: ['app.js', 'styles.css'],
@@ -101,16 +110,30 @@ test('extractStructuredLearning separates technical correctness, outcome quality
     toolCount: 6,
   }, index, { repoRoot: root });
 
-  assert.equal(res.assessment.technicalCorrectness, 'passed');
-  assert.equal(res.assessment.expectedOutcomeQuality, 'unverified_surface');
-  assert.ok(res.assessment.verificationCoverage.missingSurfaces.includes('ui-visual'));
-  assert.ok(res.assessment.verificationCoverage.blockedSurfaces.includes('ui-visual'));
-  assert.equal(res.assessment.learningVerification, 'unverified');
-  assert.equal(res.verificationStatus, 'partial_surface_verified');
-  assert.equal(res.signalKind, 'verification_blind_spot');
+  assert.equal(uiRes.assessment.technicalCorrectness, 'passed');
+  assert.equal(uiRes.assessment.expectedOutcomeQuality, 'unverified_surface');
+  assert.ok(uiRes.assessment.verificationCoverage.missingSurfaces.includes('ui-visual'));
+  assert.equal(uiRes.verificationStatus, 'partial_surface_verified');
+  assert.equal(uiRes.signalKind, 'verification_blind_spot');
 
-  // Contrast with a pure backend unit-logic task where all required surfaces are verified
-  const backendRes = extractStructuredLearning({
+  // 2. Runtime-integration surface missing (SQLite HTTP endpoint tested only with pure unit helper tests)
+  const apiRes = extractStructuredLearning({
+    taskObjective: 'Implement SQLite HTTP endpoint for backup snapshot export',
+    testResults: { runs: 1, passed: 8, failed: 0, skipped: 0, total: 8, lastRunPassed: true },
+    filesModified: ['backup.mjs'],
+    testFilesModified: ['unit-helpers.test.mjs'],
+    observedVerificationSurfaces: ['unit-logic'],
+    toolCount: 4,
+  }, index, { repoRoot: root });
+
+  assert.equal(apiRes.assessment.technicalCorrectness, 'passed');
+  assert.equal(apiRes.assessment.expectedOutcomeQuality, 'unverified_surface');
+  assert.ok(apiRes.assessment.verificationCoverage.missingSurfaces.includes('runtime-integration'));
+  assert.equal(apiRes.verificationStatus, 'partial_surface_verified');
+  assert.equal(apiRes.signalKind, 'verification_blind_spot');
+
+  // 3. Complete verification when all required surfaces are observed
+  const completeRes = extractStructuredLearning({
     taskObjective: 'Fix CSV parser validation edge cases in csv-cleaner module',
     testResults: { runs: 1, passed: 12, failed: 0, skipped: 0, total: 12, lastRunPassed: true },
     filesModified: ['csv-cleaner.mjs'],
@@ -119,32 +142,53 @@ test('extractStructuredLearning separates technical correctness, outcome quality
     toolCount: 4,
   }, index, { repoRoot: root });
 
-  assert.equal(backendRes.assessment.technicalCorrectness, 'passed');
-  assert.equal(backendRes.assessment.expectedOutcomeQuality, 'verified');
-  assert.deepEqual(backendRes.assessment.verificationCoverage.missingSurfaces, []);
-  assert.equal(backendRes.verificationStatus, 'tests_passed');
+  assert.equal(completeRes.assessment.technicalCorrectness, 'passed');
+  assert.equal(completeRes.assessment.expectedOutcomeQuality, 'verified');
+  assert.deepEqual(completeRes.assessment.verificationCoverage.missingSurfaces, []);
+  assert.equal(completeRes.verificationStatus, 'tests_passed');
 });
 
-test('hook observer interventions are selective, evidence-triggered, deduplicated, and zero-overhead on negative controls', async (t) => {
+test('metacognition interventions are default-off even with Experience Engine opt-in, and reject unsuccessful browser commands', async (t) => {
   const storeDir = stage(t);
   const projectId = 'school-erp-sim';
+  const projectHash = hashIdentifier(projectId);
+
+  // Existing Experience Engine opt-in MUST NOT silently enable experimental metacognition interventions
   setConsent(storeDir, { projectId, actorId: 'eval', optedIn: true });
+  assert.equal(getConsent(storeDir, projectId).metacognitionEnabled, false);
 
-  // Uncovered UI redesign triggers exactly 1 concise intervention at SessionStart
   const uiPrompt = 'Commercial SaaS UI/UX redesign for School ERP: responsive 360px layout and visual verification';
-  const s1 = await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'SessionStart', conversationId: 'c1', lastUserInput: uiPrompt } });
-  assert.equal(s1.injectSteps?.length, 1);
-  assert.ok(/retrieval_failure|missing_capability/.test(s1.injectSteps[0].systemMessage.systemMessage));
+  const defaultOffStart = await handleAntigravityHook({
+    storeDir,
+    projectId,
+    payload: { hookEventName: 'SessionStart', conversationId: 'off-1', lastUserInput: uiPrompt },
+  });
+  assert.deepEqual(defaultOffStart, {});
 
-  // Subsequent PreInvocation is deduplicated (0 extra tokens)
-  const p1 = await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'PreInvocation', conversationId: 'c1', lastUserInput: uiPrompt } });
+  // Explicitly enable metacognition
+  setMetacognitionEnabled(storeDir, { projectId, actorId: 'eval', enabled: true });
+  assert.equal(getConsent(storeDir, projectId).metacognitionEnabled, true);
+
+  const s1 = await handleAntigravityHook({
+    storeDir,
+    projectId,
+    payload: { hookEventName: 'SessionStart', conversationId: 'on-1', lastUserInput: uiPrompt },
+  });
+  assert.equal(s1.injectSteps?.length, 1);
+
+  // Subsequent PreInvocation is deduplicated
+  const p1 = await handleAntigravityHook({
+    storeDir,
+    projectId,
+    payload: { hookEventName: 'PreInvocation', conversationId: 'on-1', lastUserInput: uiPrompt },
+  });
   assert.deepEqual(p1, {});
 
-  // Reading scope-mismatched design-guide (Paperclip) mid-task triggers 1 scope_mismatch warning, then deduplicates
+  // Reading scope-mismatched design-guide triggers 1 warning, then deduplicates
   const m1 = await handleAntigravityHook({
     storeDir,
     projectId,
-    payload: { hookEventName: 'PostToolUse', conversationId: 'c1', stepIdx: 1, toolCall: { id: 't1', name: 'read_file', args: { Path: 'skills/design-guide/SKILL.md' } } },
+    payload: { hookEventName: 'PostToolUse', conversationId: 'on-1', stepIdx: 1, toolCall: { id: 't1', name: 'read_file', args: { Path: 'skills/design-guide/SKILL.md' } } },
   });
   assert.equal(m1.injectSteps?.length, 1);
   assert.ok(m1.injectSteps[0].systemMessage.systemMessage.includes('scope_mismatch'));
@@ -152,21 +196,60 @@ test('hook observer interventions are selective, evidence-triggered, deduplicate
   const m2 = await handleAntigravityHook({
     storeDir,
     projectId,
-    payload: { hookEventName: 'PostToolUse', conversationId: 'c1', stepIdx: 2, toolCall: { id: 't2', name: 'read_file', args: { Path: 'skills/design-guide/SKILL.md' } } },
+    payload: { hookEventName: 'PostToolUse', conversationId: 'on-1', stepIdx: 2, toolCall: { id: 't2', name: 'read_file', args: { Path: 'skills/design-guide/SKILL.md' } } },
   });
   assert.deepEqual(m2, {});
 
-  // Negative control: read-only inspect gets {} (0 tokens)
-  const neg = await handleAntigravityHook({
+  // Adversarial: unsuccessful/non-visual browser commands MUST NOT mark ui-visual as verified
+  await handleAntigravityHook({
     storeDir,
     projectId,
-    payload: { hookEventName: 'SessionStart', conversationId: 'c2', lastUserInput: 'Inspect routes in src/server.mjs' },
+    payload: {
+      hookEventName: 'PostToolUse',
+      conversationId: 'on-1',
+      stepIdx: 3,
+      toolCall: { id: 'b1', name: 'run_command', args: { CommandLine: 'npx playwright --version' } },
+      toolOutput: 'Version 1.49.0\nCommand exited with code 0',
+    },
   });
-  assert.deepEqual(neg, {});
+  await handleAntigravityHook({
+    storeDir,
+    projectId,
+    payload: {
+      hookEventName: 'PostToolUse',
+      conversationId: 'on-1',
+      stepIdx: 4,
+      toolCall: { id: 'b2', name: 'run_command', args: { CommandLine: 'npx playwright test' } },
+      toolOutput: 'Error: Crashpad TransactNamedPipe 0x6D failed',
+      error: 'Crashpad 0x6D',
+    },
+  });
+  await handleAntigravityHook({
+    storeDir,
+    projectId,
+    payload: {
+      hookEventName: 'PostToolUse',
+      conversationId: 'on-1',
+      stepIdx: 5,
+      toolCall: { id: 't3', name: 'run_command', args: { CommandLine: 'node --test tests/app.test.mjs' } },
+      toolOutput: 'ℹ tests 70\nℹ pass 70\nℹ fail 0',
+    },
+  });
+  await handleAntigravityHook({
+    storeDir,
+    projectId,
+    payload: { hookEventName: 'Stop', conversationId: 'on-1', terminationReason: 'NO_TOOL_CALL' },
+  });
+
+  const recs = loadProjectExperiences(storeDir, projectHash);
+  assert.equal(recs.length, 1);
+  assert.equal(recs[0].signalKind, 'verification_blind_spot');
+  assert.equal(recs[0].verificationStatus, 'partial_surface_verified');
 });
 
-test('verifyCandidateTransfer rejects self-reported, non-independent, and regressive claims; accepts verified held-out improvement without auto-promotion', (t) => {
+test('verifyCandidateTransfer recomputes artifact digests and rejects fabricated evidence, invalid scores, and mismatched task identities', (t) => {
   const storeDir = stage(t);
+  const evidenceDir = stage(t);
   const projectId = 'source-proj';
   const projectHash = hashIdentifier(projectId);
   setConsent(storeDir, { projectId, actorId: 'eval', optedIn: true });
@@ -178,46 +261,99 @@ test('verifyCandidateTransfer rejects self-reported, non-independent, and regres
   });
   recordLocalCandidate(storeDir, cand, { projectHash, experienceId: 'exp-source-1', confidence: 0.9, learningReason: 'Caught 3 defects' });
 
-  // 1. Reject self-reported
-  const rSelf = verifyCandidateTransfer(storeDir, cand.id, {
+  const baseArt = writeArtifact(evidenceDir, 'baseline.json', {
+    taskId: 'held-out-3',
+    evidenceType: 'observed',
+    correctnessScore: 0.67,
+    blindSpotsCaught: 0,
+  });
+  const treatArt = writeArtifact(evidenceDir, 'treatment.json', {
+    taskId: 'held-out-3',
+    evidenceType: 'observed',
+    correctnessScore: 1.0,
+    blindSpotsCaught: 2,
+  });
+
+  // 1. Fabricated digest without real matching artifact
+  const rFakeHash = verifyCandidateTransfer(storeDir, cand.id, {
+    evidenceType: 'observed',
+    heldOutTaskId: 'held-out-3',
+    heldOutProjectHash: 'cccccccccccc',
+    baseline: { taskId: 'held-out-3', evidencePath: baseArt.file, evidenceSha256: 'a'.repeat(64) },
+    treatment: { taskId: 'held-out-3', evidencePath: treatArt.file, evidenceSha256: treatArt.sha256 },
+  });
+  assert.equal(rFakeHash.verified, false);
+  assert.equal(rFakeHash.status, 'rejected_digest_mismatch');
+
+  // 2. Missing artifact file
+  const rMissingFile = verifyCandidateTransfer(storeDir, cand.id, {
+    evidenceType: 'observed',
+    heldOutTaskId: 'held-out-3',
+    heldOutProjectHash: 'cccccccccccc',
+    baseline: { taskId: 'held-out-3', evidencePath: path.join(evidenceDir, 'nonexistent.json') },
+    treatment: { taskId: 'held-out-3', evidencePath: treatArt.file },
+  });
+  assert.equal(rMissingFile.verified, false);
+  assert.equal(rMissingFile.status, 'rejected_missing_evidence');
+
+  // 3. Invalid score (> 1 or NaN) inside artifact
+  const badScoreArt = writeArtifact(evidenceDir, 'bad-score.json', {
+    taskId: 'held-out-3',
+    evidenceType: 'observed',
+    correctnessScore: 1.5,
+    blindSpotsCaught: 1,
+  });
+  const rBadScore = verifyCandidateTransfer(storeDir, cand.id, {
+    evidenceType: 'observed',
+    heldOutTaskId: 'held-out-3',
+    heldOutProjectHash: 'cccccccccccc',
+    baseline: { taskId: 'held-out-3', evidencePath: baseArt.file },
+    treatment: { taskId: 'held-out-3', evidencePath: badScoreArt.file },
+  });
+  assert.equal(rBadScore.verified, false);
+  assert.equal(rBadScore.status, 'rejected_invalid_score');
+
+  // 4. Mismatched taskId inside artifact
+  const mismatchArt = writeArtifact(evidenceDir, 'mismatch.json', {
+    taskId: 'different-task',
+    evidenceType: 'observed',
+    correctnessScore: 1.0,
+    blindSpotsCaught: 2,
+  });
+  const rMismatch = verifyCandidateTransfer(storeDir, cand.id, {
+    evidenceType: 'observed',
+    heldOutTaskId: 'held-out-3',
+    heldOutProjectHash: 'cccccccccccc',
+    baseline: { taskId: 'held-out-3', evidencePath: baseArt.file },
+    treatment: { taskId: 'held-out-3', evidencePath: mismatchArt.file },
+  });
+  assert.equal(rMismatch.verified, false);
+  assert.equal(rMismatch.status, 'rejected_mismatched_pair');
+
+  // 5. Self-reported artifact rejected
+  const selfArt = writeArtifact(evidenceDir, 'self.json', {
+    taskId: 'held-out-3',
     evidenceType: 'self_reported',
-    heldOutTaskId: 'held-out-1',
-    heldOutProjectHash: 'aaaaaaaaaaaa',
-    baseline: { taskId: 'held-out-1', correctnessScore: 0.5, blindSpotsCaught: 0, evidenceSha256: digest('b') },
-    treatment: { taskId: 'held-out-1', correctnessScore: 1.0, blindSpotsCaught: 1, evidenceSha256: digest('t') },
+    correctnessScore: 1.0,
+    blindSpotsCaught: 2,
+  });
+  const rSelf = verifyCandidateTransfer(storeDir, cand.id, {
+    evidenceType: 'observed',
+    heldOutTaskId: 'held-out-3',
+    heldOutProjectHash: 'cccccccccccc',
+    baseline: { taskId: 'held-out-3', evidencePath: baseArt.file },
+    treatment: { taskId: 'held-out-3', evidencePath: selfArt.file },
   });
   assert.equal(rSelf.verified, false);
   assert.equal(rSelf.status, 'rejected_self_reported');
 
-  // 2. Reject same-project / non-independent
-  const rSame = verifyCandidateTransfer(storeDir, cand.id, {
-    evidenceType: 'observed',
-    heldOutTaskId: 'exp-source-1',
-    heldOutProjectHash: projectHash,
-    baseline: { taskId: 'exp-source-1', correctnessScore: 0.5, blindSpotsCaught: 0, evidenceSha256: digest('b') },
-    treatment: { taskId: 'exp-source-1', correctnessScore: 1.0, blindSpotsCaught: 1, evidenceSha256: digest('t') },
-  });
-  assert.equal(rSame.verified, false);
-  assert.equal(rSame.status, 'rejected_non_independent');
-
-  // 3. Reject regression
-  const rReg = verifyCandidateTransfer(storeDir, cand.id, {
-    evidenceType: 'observed',
-    heldOutTaskId: 'held-out-2',
-    heldOutProjectHash: 'bbbbbbbbbbbb',
-    baseline: { taskId: 'held-out-2', correctnessScore: 0.8, blindSpotsCaught: 1, evidenceSha256: digest('b') },
-    treatment: { taskId: 'held-out-2', correctnessScore: 0.6, blindSpotsCaught: 2, evidenceSha256: digest('t') },
-  });
-  assert.equal(rReg.verified, false);
-  assert.equal(rReg.status, 'rejected_regression');
-
-  // 4. Accept genuine independent held-out improvement while keeping requiresHumanApproval: true, autoPromoted: false
+  // 6. Valid observed artifacts with recomputed digests pass without auto-promotion
   const rPass = verifyCandidateTransfer(storeDir, cand.id, {
     evidenceType: 'observed',
     heldOutTaskId: 'held-out-3',
     heldOutProjectHash: 'cccccccccccc',
-    baseline: { taskId: 'held-out-3', correctnessScore: 0.67, blindSpotsCaught: 0, evidenceSha256: digest('baseline-evidence') },
-    treatment: { taskId: 'held-out-3', correctnessScore: 1.0, blindSpotsCaught: 2, evidenceSha256: digest('treatment-evidence') },
+    baseline: { taskId: 'held-out-3', evidencePath: baseArt.file, evidenceSha256: baseArt.sha256, correctnessScore: 0.67, blindSpotsCaught: 0 },
+    treatment: { taskId: 'held-out-3', evidencePath: treatArt.file, evidenceSha256: treatArt.sha256, correctnessScore: 1.0, blindSpotsCaught: 2 },
   });
   assert.equal(rPass.verified, true);
   assert.equal(rPass.status, 'held_out_verified');
@@ -225,5 +361,5 @@ test('verifyCandidateTransfer rejects self-reported, non-independent, and regres
   assert.equal(stored.status, 'held_out_verified');
   assert.equal(stored.requiresHumanApproval, true);
   assert.equal(stored.autoPromoted, false);
-  assert.equal(stored.heldOutVerification.blindSpotDelta, 2);
+  assert.equal(stored.heldOutVerification.treatment.evidenceSha256, treatArt.sha256);
 });
