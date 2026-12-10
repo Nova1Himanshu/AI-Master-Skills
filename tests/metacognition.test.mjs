@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import {
   analyzeTaskSpecification,
   assessCapabilitySufficiency,
+  checkInstructionOverlap,
   extractStructuredLearning,
   generateCandidate,
   getConsent,
@@ -62,8 +63,8 @@ test('assessCapabilitySufficiency distinguishes all 6 states across software, de
   assert.equal(missingSuff.status, 'missing_capability');
   assert.ok(missingSuff.uncoveredRequirements.includes('backup-recovery'));
 
-  // 2. Software task with partial coverage
-  const backupPrompt = 'Implement SQLite backup and restore with VACUUM INTO snapshot and SHA-256 verification';
+  // 2. Software task with partial coverage (security-hardening covered by node-sqlite-web-app, backup-recovery uncovered)
+  const backupPrompt = 'Implement authenticated SQLite backup and restore with VACUUM INTO snapshot and token verification';
   const backupRetrieval = selectRelevantCapabilities(storeDir, backupPrompt, index, { projectHash });
   const backupSuff = assessCapabilitySufficiency(backupRetrieval.taskSpec, backupRetrieval, { index, projectContext: 'school-erp' });
   assert.equal(backupSuff.status, 'partial_capability_coverage');
@@ -362,4 +363,72 @@ test('verifyCandidateTransfer recomputes artifact digests and rejects fabricated
   assert.equal(stored.requiresHumanApproval, true);
   assert.equal(stored.autoPromoted, false);
   assert.equal(stored.heldOutVerification.treatment.evidenceSha256, treatArt.sha256);
+  assert.deepEqual(stored.heldOutVerification.demonstrablyUseful, ['design-critique']);
+  assert.ok(Array.isArray(stored.progressionHistory));
+  assert.equal(stored.progressionHistory[0].status, 'pending_verification');
+  assert.ok(stored.progressionHistory.some((h) => h.status === 'rejected_digest_mismatch'));
+  assert.equal(stored.progressionHistory.at(-1).status, 'held_out_verified');
+});
+
+test('OpenCode investigation fixes: irrelevant discovery, failed-task gaps, gap classification, and bigram overlap', () => {
+  // 1. Irrelevant discovery results (including substring traps like "build" containing "ui") must not suppress genuine capability gaps
+  const uiSpec = analyzeTaskSpecification('Redesign dashboard UI layout');
+  const irrelSuff = assessCapabilitySufficiency(
+    uiSpec,
+    { catalogSkills: [{ name: 'custom-build-runner', description: 'Build zero-dependency CLI runners', capabilities: ['cli'] }] },
+    { index, projectContext: 'clinic-portal' },
+  );
+  assert.deepEqual(irrelSuff.coveredRequirements, []);
+  assert.notEqual(irrelSuff.status, 'sufficient');
+  assert.notEqual(irrelSuff.status, 'partial_capability_coverage');
+
+  // 1b. legitimate_no_skill_needed must not leak missing_knowledge
+  const bizRes = extractStructuredLearning({
+    taskObjective: 'Analyze the following synthetic business data and recommend practical actions to improve profitability.',
+    calculationEvidence: { executedScripts: ['analyze.py'], verified: true, numericOutputsCount: 4, summary: 'Margin 24.5%' },
+    filesModified: ['analyze.py'],
+    toolCount: 2,
+  }, index, { repoRoot: root });
+  assert.equal(bizRes.assessment.capabilitySufficiencyStatus, 'legitimate_no_skill_needed');
+  assert.equal(bizRes.assessment.gapClassification, 'none');
+
+  // 2. Capability gap on a failed task + distinguishing missing_knowledge vs retrieval_failure vs incorrect_application vs environmental_limitation
+  const failedMissing = extractStructuredLearning({
+    taskObjective: 'Implement SQLite backup and restore with VACUUM INTO snapshot',
+    testResults: { runs: 1, passed: 0, failed: 2, skipped: 0, total: 2, lastRunPassed: false },
+    filesModified: ['backup.mjs'],
+    catalogUsage: { discovered: ['design-critique'], selected: [], read: [], applied: [], demonstrablyUseful: [] },
+    toolCount: 3,
+  }, index, { repoRoot: root });
+  assert.equal(failedMissing.outcome, 'failure');
+  assert.equal(failedMissing.signalKind, 'failure');
+  assert.equal(failedMissing.assessment.capabilitySufficiencyStatus, 'missing_capability');
+  assert.equal(failedMissing.assessment.gapClassification, 'missing_knowledge');
+
+  const incorrectApp = extractStructuredLearning({
+    taskObjective: 'Implement authenticated SQLite HTTP server with auth token',
+    testResults: { runs: 1, passed: 0, failed: 1, skipped: 0, total: 1, lastRunPassed: false },
+    filesModified: ['server.mjs'],
+    catalogUsage: { discovered: ['node-sqlite-web-app'], selected: ['node-sqlite-web-app'], read: ['node-sqlite-web-app'], applied: ['node-sqlite-web-app'], demonstrablyUseful: [] },
+    toolCount: 3,
+  }, index, { repoRoot: root });
+  assert.equal(incorrectApp.assessment.gapClassification, 'incorrect_application');
+
+  const envBlocked = extractStructuredLearning({
+    taskObjective: 'Commercial SaaS UI/UX redesign with visual verification',
+    testResults: { runs: 1, passed: 10, failed: 0, skipped: 0, total: 10, lastRunPassed: true },
+    filesModified: ['app.js'],
+    observedVerificationSurfaces: ['unit-logic'],
+    limitations: ['Headless Chromium Crashpad 0x6D blocked rendering'],
+    toolCount: 3,
+  }, index, { repoRoot: root });
+  assert.equal(envBlocked.assessment.gapClassification, 'environmental_limitation');
+
+  // 3. Superficial unigram overlap must not falsely reject genuinely novel backup/restore technique
+  const novelBackup = checkInstructionOverlap({
+    title: 'SQLite VACUUM INTO snapshot backup and SHA-256 integrity-verified restore',
+    summary: 'Export point-in-time SQLite backups via VACUUM INTO + integrity_check and restore with timingSafeEqual.',
+    instructions: 'Run VACUUM INTO a temp file, verify SHA-256 with crypto.timingSafeEqual, and restore inside BEGIN IMMEDIATE.',
+  }, index, root);
+  assert.equal(novelBackup.duplicateDetected, false);
 });

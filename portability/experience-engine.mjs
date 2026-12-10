@@ -969,6 +969,11 @@ const SCOPE_RESTRICTION_PATTERNS = [
   { scope: 'hyperframes', skillPattern: /\bhyperframes\b/i, contextPattern: /\bhyperframes\b/i },
 ];
 
+function matchesCapabilityTerm(text, term) {
+  const escaped = String(term).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`, 'i').test(text);
+}
+
 /**
  * Assess capability sufficiency across all material requirements, distinguishing
  * sufficient, legitimate_no_skill_needed, partial_capability_coverage,
@@ -1016,7 +1021,7 @@ export function assessCapabilitySufficiency(
   const uncoveredRequirements = [];
   for (const req of required) {
     const terms = CAPABILITY_MATCH_TERMS[req] || [req];
-    if (validEntries.length > 0 && terms.some((t) => validSkillText.includes(t))) {
+    if (validEntries.length > 0 && terms.some((t) => matchesCapabilityTerm(validSkillText, t))) {
       coveredRequirements.push(req);
     } else {
       uncoveredRequirements.push(req);
@@ -1036,7 +1041,7 @@ export function assessCapabilitySufficiency(
           (rule) => rule.skillPattern.test(text) && !rule.contextPattern.test(objectiveAndProject),
         );
         if (isScopeRestricted) continue;
-        const hits = terms.filter((t) => text.includes(t)).length;
+        const hits = terms.filter((t) => matchesCapabilityTerm(text, t)).length;
         if (hits >= 2 && !retrievalMissedSkills.some((m) => m.skill === entry.name)) {
           retrievalMissedSkills.push({ skill: entry.name, requirement: req, activation: entry.activation || 'reference' });
         }
@@ -1049,11 +1054,11 @@ export function assessCapabilitySufficiency(
   let status = 'sufficient';
   if (scopeMismatches.length > 0) {
     status = 'scope_mismatch';
-  } else if (spec.taskIntent === 'inspect' || (catalogSkills.length === 0 && !hasSpecializedGap && retrievalMissedSkills.length === 0)) {
+  } else if (spec.taskIntent === 'inspect' || (coveredRequirements.length === 0 && catalogSkills.length === 0 && !hasSpecializedGap && retrievalMissedSkills.length === 0)) {
     status = 'legitimate_no_skill_needed';
   } else if (uncoveredRequirements.length > 0 && retrievalMissedSkills.length > 0) {
     status = 'retrieval_failure';
-  } else if (uncoveredRequirements.length > 0 && (coveredRequirements.length > 0 || validEntries.length > 0)) {
+  } else if (uncoveredRequirements.length > 0 && coveredRequirements.length > 0) {
     status = 'partial_capability_coverage';
   } else if (uncoveredRequirements.length > 0 && hasSpecializedGap) {
     status = 'missing_capability';
@@ -1087,18 +1092,32 @@ export function assessCapabilitySufficiency(
 
 const DEFAULT_REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
 
+function extractBigrams(tokens) {
+  const arr = [...tokens];
+  const bigrams = new Set();
+  for (let i = 0; i < arr.length - 1; i += 1) {
+    bigrams.add(`${arr[i]}_${arr[i + 1]}`);
+  }
+  return bigrams;
+}
+
 /**
  * Compare proposed learning against existing skill instructions (SKILL.md / entryPoints)
- * as well as catalog descriptions, preventing duplicate testing/workflow candidates.
+ * as well as catalog descriptions, using both unigram and bigram overlap to avoid
+ * false duplicate rejection from superficial vocabulary overlap in large docs.
  */
 export function checkInstructionOverlap(candidateSpec, index = [], repoRoot = DEFAULT_REPO_ROOT) {
   const candText = `${candidateSpec.title || ''} ${candidateSpec.summary || ''} ${candidateSpec.instructions || ''}`;
-  const candTokens = new Set([...tokenizeSet(candText, { splitHyphens: true })].filter((t) => !GENERIC_SKILL_NOISE.has(t)));
+  const candList = (candText.toLowerCase().match(/[a-z0-9]{2,}/g) ?? []).filter(
+    (t) => !STOP_WORDS.has(t) && !GENERIC_SKILL_NOISE.has(t),
+  );
+  const candTokens = new Set(candList);
+  const candBigrams = extractBigrams(candList);
   if (candTokens.size === 0 || !Array.isArray(index) || index.length === 0) {
-    return { duplicateDetected: false, overlappingSkill: null, overlapScore: 0, reason: null };
+    return { duplicateDetected: false, overlappingSkill: null, overlapScore: 0, bigramOverlap: 0, reason: null };
   }
 
-  let best = { skill: null, score: 0 };
+  let best = { skill: null, score: 0, bigramScore: 0 };
 
   for (const skill of index) {
     let bodyText = `${skill.name} ${skill.description || ''} ${(skill.capabilities || []).join(' ')}`;
@@ -1118,7 +1137,10 @@ export function checkInstructionOverlap(candidateSpec, index = [], repoRoot = DE
       }
     }
 
-    const skillTokens = new Set([...tokenizeSet(bodyText, { splitHyphens: true })].filter((t) => !GENERIC_SKILL_NOISE.has(t)));
+    const skillList = (bodyText.toLowerCase().match(/[a-z0-9]{2,}/g) ?? []).filter(
+      (t) => !STOP_WORDS.has(t) && !GENERIC_SKILL_NOISE.has(t),
+    );
+    const skillTokens = new Set(skillList);
     if (skillTokens.size === 0) continue;
 
     let intersection = 0;
@@ -1126,21 +1148,41 @@ export function checkInstructionOverlap(candidateSpec, index = [], repoRoot = DE
       if (skillTokens.has(t)) intersection += 1;
     }
     const containment = intersection / candTokens.size;
-    if (containment > best.score) {
-      best = { skill: skill.name, score: containment };
+
+    let bigramOverlap = 0;
+    if (candBigrams.size > 0) {
+      const skillBigrams = extractBigrams(skillList);
+      let bigramHits = 0;
+      for (const bg of candBigrams) {
+        if (skillBigrams.has(bg)) bigramHits += 1;
+      }
+      bigramOverlap = bigramHits / candBigrams.size;
+    }
+
+    if (containment > best.score || (containment === best.score && bigramOverlap > best.bigramScore)) {
+      best = { skill: skill.name, score: containment, bigramScore: bigramOverlap };
     }
   }
 
-  // Flag as redundant if >= 50% of meaningful candidate concepts already exist in a skill's instructions
-  if (best.skill && best.score >= 0.50) {
+  // Require unigram containment (>= 0.50) AND either phrase/bigram overlap (>= 0.06)
+  // or strong unigram coverage (>= 0.65) to prevent false duplicate rejections from isolated words.
+  const isDuplicate = best.skill && ((best.score >= 0.50 && best.bigramScore >= 0.06) || best.score >= 0.65);
+  if (isDuplicate) {
     return {
       duplicateDetected: true,
       overlappingSkill: best.skill,
       overlapScore: Number(best.score.toFixed(2)),
-      reason: `Redundant with existing skill '${best.skill}' instructions (overlap=${Number(best.score.toFixed(2))}).`,
+      bigramOverlap: Number(best.bigramScore.toFixed(2)),
+      reason: `Redundant with existing skill '${best.skill}' instructions (overlap=${Number(best.score.toFixed(2))}, bigram=${Number(best.bigramScore.toFixed(2))}).`,
     };
   }
-  return { duplicateDetected: false, overlappingSkill: best.skill, overlapScore: Number(best.score.toFixed(2)), reason: null };
+  return {
+    duplicateDetected: false,
+    overlappingSkill: best.skill,
+    overlapScore: Number(best.score.toFixed(2)),
+    bigramOverlap: Number(best.bigramScore.toFixed(2)),
+    reason: null,
+  };
 }
 
 /**
@@ -1232,13 +1274,28 @@ export function extractStructuredLearning(evidence, index = [], { repoRoot = DEF
     verificationMethod = 'none';
   }
 
+  const sufficiency = assessCapabilitySufficiency(
+    taskSpec,
+    { catalogSkills: [] },
+    { index, readSkills: [...new Set([...(catalogUsage.discovered || []), ...(catalogUsage.read || [])])] },
+  );
+  const irrelevantDiscoveryOnly =
+    catalogUsage.discovered.length > 0 &&
+    sufficiency.coveredRequirements.length === 0 &&
+    sufficiency.uncoveredRequirements.length > 0;
+
   let signalKind = 'success_pattern';
   if (outcome === 'failure' || (testsFailed && !corrections.recoveredFromFailure)) {
     signalKind = 'failure';
   } else if (corrections.retryCount >= 2 || (toolFailures.length >= 2 && outcome !== 'success')) {
     signalKind = 'inefficient_workflow';
-  } else if (catalogUsage.discovered.length === 0 && outcome === 'success' && (filesModified.length > 0 || calculationEvidence.verified || deliverableEvidence.verified) && taskSpec.taskIntent !== 'inspect') {
-    signalKind = 'missing_capability';
+  } else if (
+    (catalogUsage.discovered.length === 0 || irrelevantDiscoveryOnly || sufficiency.status === 'partial_capability_coverage') &&
+    sufficiency.status !== 'legitimate_no_skill_needed' &&
+    (filesModified.length > 0 || calculationEvidence.verified || deliverableEvidence.verified) &&
+    taskSpec.taskIntent !== 'inspect'
+  ) {
+    signalKind = sufficiency.status === 'retrieval_failure' ? 'discovery_gap' : 'missing_capability';
   } else if (catalogUsage.discovered.length > 0 && catalogUsage.read.length === 0 && outcome === 'success') {
     signalKind = 'discovery_gap';
   }
@@ -1274,7 +1331,7 @@ export function extractStructuredLearning(evidence, index = [], { repoRoot = DEF
   if (hasSurfaceBlindSpot) {
     verificationStatus = 'partial_surface_verified';
     verificationTier = 'partial_surface';
-    if (signalKind === 'success_pattern' || signalKind === 'missing_capability') {
+    if (signalKind === 'success_pattern' || signalKind === 'missing_capability' || signalKind === 'discovery_gap') {
       signalKind = 'verification_blind_spot';
     }
   }
@@ -1296,12 +1353,35 @@ export function extractStructuredLearning(evidence, index = [], { repoRoot = DEF
     blockedSurfaces,
     ratio: surfaceRatio,
   };
+  const environmentalLimitations = [];
+  const envErrorText = `${limText} ${toolFailures.map((f) => f.reason || '').join(' ').toLowerCase()}`;
+  if (blockedSurfaces.length > 0 || /\b(crashpad|0x6d|oauth2\.googleapis\.com|eperm|eacces|enotfound|etimedout|sandbox|browser unavailable)\b/.test(envErrorText)) {
+    environmentalLimitations.push('Environment/sandbox restriction blocked full runtime or browser verification.');
+  }
+
+  let gapClassification = 'none';
+  if (environmentalLimitations.length > 0) {
+    gapClassification = 'environmental_limitation';
+  } else if (
+    sufficiency.status === 'scope_mismatch' ||
+    (catalogUsage.read.length > 0 && (outcome === 'failure' || testsFailed) && sufficiency.status === 'sufficient')
+  ) {
+    gapClassification = 'incorrect_application';
+  } else if (sufficiency.status === 'retrieval_failure') {
+    gapClassification = 'retrieval_failure';
+  } else if (sufficiency.status === 'missing_capability' || sufficiency.status === 'partial_capability_coverage') {
+    gapClassification = 'missing_knowledge';
+  }
+
   const learningVerification = 'unverified';
   const assessment = {
     technicalCorrectness,
     expectedOutcomeQuality,
     verificationCoverage,
     learningVerification,
+    gapClassification,
+    environmentalLimitations,
+    capabilitySufficiencyStatus: sufficiency.status,
   };
 
   const targetSkill = catalogUsage.applied[0] || catalogUsage.read[0] || null;
@@ -1690,6 +1770,7 @@ export function recordLocalCandidate(storeDir, candidate, { projectHash, experie
     return { recorded: false, duplicate: true, candidate: duplicate };
   }
 
+  const now = new Date().toISOString();
   const entry = {
     ...candidate,
     projectHash,
@@ -1699,7 +1780,14 @@ export function recordLocalCandidate(storeDir, candidate, { projectHash, experie
     requiresHumanApproval: true,
     autoPromoted: false,
     arenaSynced: false,
-    createdAt: new Date().toISOString(),
+    progressionHistory: [
+      {
+        status: candidate.status || 'pending_verification',
+        reason: redactSensitiveText(learningReason || 'Candidate recorded', 200),
+        timestamp: now,
+      },
+    ],
+    createdAt: now,
   };
 
   const projectDir = path.join(storeDir, 'projects', projectHash);
@@ -1783,31 +1871,7 @@ export function verifyCandidateTransfer(storeDir, candidateId, evaluation) {
   if (!evaluation || typeof evaluation !== 'object' || hasUnsafeKeys(evaluation)) {
     return { verified: false, status: 'rejected_invalid', reason: 'Invalid evaluation payload.' };
   }
-  if (evaluation.evidenceType !== 'observed') {
-    return { verified: false, status: 'rejected_self_reported', reason: 'Only independently observed baseline/treatment evaluations (evidenceType="observed") are accepted as verified transfer.' };
-  }
-
-  const { heldOutTaskId, heldOutProjectHash, baseline, treatment } = evaluation;
-  if (!heldOutTaskId || typeof heldOutTaskId !== 'string') {
-    return { verified: false, status: 'rejected_missing_task', reason: 'heldOutTaskId is required for independent transfer verification.' };
-  }
-  if (!baseline || !treatment || typeof baseline !== 'object' || typeof treatment !== 'object') {
-    return { verified: false, status: 'rejected_unmatched', reason: 'Both baseline and treatment runs are required.' };
-  }
-  if (baseline.taskId && baseline.taskId !== heldOutTaskId) {
-    return { verified: false, status: 'rejected_mismatched_pair', reason: 'Baseline taskId does not match heldOutTaskId.' };
-  }
-  if (treatment.taskId && treatment.taskId !== heldOutTaskId) {
-    return { verified: false, status: 'rejected_mismatched_pair', reason: 'Treatment taskId does not match heldOutTaskId.' };
-  }
-
-  const baseCheck = readVerifiedEvidenceArtifact(baseline.evidencePath, heldOutTaskId, baseline);
-  if (!baseCheck.ok) return { verified: false, status: baseCheck.status, reason: baseCheck.reason };
-
-  const treatCheck = readVerifiedEvidenceArtifact(treatment.evidencePath, heldOutTaskId, treatment);
-  if (!treatCheck.ok) return { verified: false, status: treatCheck.status, reason: treatCheck.reason };
-
-  // Locate candidate across project stores
+  // Locate candidate first so all validation/artifact rejections are recorded in progressionHistory
   const projectsDir = path.join(storeDir, 'projects');
   if (!fs.existsSync(projectsDir)) {
     return { verified: false, status: 'not_found', reason: `Candidate ${candidateId} not found.` };
@@ -1832,8 +1896,44 @@ export function verifyCandidateTransfer(storeDir, candidateId, evaluation) {
   }
 
   const candidate = candidates[idx];
+  const recordRejection = (status, reason) => {
+    const history = Array.isArray(candidate.progressionHistory) ? [...candidate.progressionHistory] : [];
+    history.push({ status, reason: redactSensitiveText(reason, 200), timestamp: new Date().toISOString() });
+    candidates[idx] = {
+      ...candidate,
+      lastRejectionReason: redactSensitiveText(reason, 200),
+      progressionHistory: history,
+    };
+    fs.writeFileSync(targetFile, candidates.map((c) => JSON.stringify(c)).join('\n') + '\n', 'utf8');
+    return { verified: false, status, reason };
+  };
+
+  if (evaluation.evidenceType !== 'observed') {
+    return recordRejection('rejected_self_reported', 'Only independently observed baseline/treatment evaluations (evidenceType="observed") are accepted as verified transfer.');
+  }
+
+  const { heldOutTaskId, heldOutProjectHash, baseline, treatment } = evaluation;
+  if (!heldOutTaskId || typeof heldOutTaskId !== 'string') {
+    return recordRejection('rejected_missing_task', 'heldOutTaskId is required for independent transfer verification.');
+  }
+  if (!baseline || !treatment || typeof baseline !== 'object' || typeof treatment !== 'object') {
+    return recordRejection('rejected_unmatched', 'Both baseline and treatment runs are required.');
+  }
+  if (baseline.taskId && baseline.taskId !== heldOutTaskId) {
+    return recordRejection('rejected_mismatched_pair', 'Baseline taskId does not match heldOutTaskId.');
+  }
+  if (treatment.taskId && treatment.taskId !== heldOutTaskId) {
+    return recordRejection('rejected_mismatched_pair', 'Treatment taskId does not match heldOutTaskId.');
+  }
+
+  const baseCheck = readVerifiedEvidenceArtifact(baseline.evidencePath, heldOutTaskId, baseline);
+  if (!baseCheck.ok) return recordRejection(baseCheck.status, baseCheck.reason);
+
+  const treatCheck = readVerifiedEvidenceArtifact(treatment.evidencePath, heldOutTaskId, treatment);
+  if (!treatCheck.ok) return recordRejection(treatCheck.status, treatCheck.reason);
+
   if (heldOutTaskId === candidate.experienceId || (heldOutProjectHash && heldOutProjectHash === candidate.projectHash)) {
-    return { verified: false, status: 'rejected_non_independent', reason: 'Transfer verification must use an independent held-out task/project, not the source experience.' };
+    return recordRejection('rejected_non_independent', 'Transfer verification must use an independent held-out task/project, not the source experience.');
   }
 
   const baseCorrect = baseCheck.score;
@@ -1842,18 +1942,20 @@ export function verifyCandidateTransfer(storeDir, candidateId, evaluation) {
   const treatBlindSpotsCaught = treatCheck.blindSpotsCaught;
 
   if (treatCorrect < baseCorrect) {
-    return { verified: false, status: 'rejected_regression', reason: `Treatment correctness (${treatCorrect}) regressed below baseline (${baseCorrect}).` };
+    return recordRejection('rejected_regression', `Treatment correctness (${treatCorrect}) regressed below baseline (${baseCorrect}).`);
   }
   const improved = treatCorrect > baseCorrect || treatBlindSpotsCaught > baseBlindSpotsCaught;
   if (!improved) {
-    return { verified: false, status: 'rejected_no_improvement', reason: 'Treatment showed no measurable improvement over baseline on the held-out task.' };
+    return recordRejection('rejected_no_improvement', 'Treatment showed no measurable improvement over baseline on the held-out task.');
   }
 
+  const verifiedAt = new Date().toISOString();
   const heldOutVerification = {
     verified: true,
     heldOutTaskId: redactSensitiveText(heldOutTaskId, 120),
     heldOutProjectHash: heldOutProjectHash || null,
     evidenceType: 'observed',
+    demonstrablyUseful: candidate.targetSkill ? [candidate.targetSkill] : [],
     baseline: {
       correctnessScore: baseCorrect,
       blindSpotsCaught: baseBlindSpotsCaught,
@@ -1866,13 +1968,21 @@ export function verifyCandidateTransfer(storeDir, candidateId, evaluation) {
     },
     correctnessDelta: Number((treatCorrect - baseCorrect).toFixed(4)),
     blindSpotDelta: treatBlindSpotsCaught - baseBlindSpotsCaught,
-    verifiedAt: new Date().toISOString(),
+    verifiedAt,
   };
+
+  const history = Array.isArray(candidate.progressionHistory) ? [...candidate.progressionHistory] : [];
+  history.push({
+    status: 'held_out_verified',
+    reason: `Verified on independent held-out task ${redactSensitiveText(heldOutTaskId, 80)} (+${heldOutVerification.correctnessDelta} correctness, +${heldOutVerification.blindSpotDelta} blind spots).`,
+    timestamp: verifiedAt,
+  });
 
   candidates[idx] = {
     ...candidate,
     status: 'held_out_verified',
     heldOutVerification,
+    progressionHistory: history,
     requiresHumanApproval: true,
     autoPromoted: false,
   };
