@@ -320,7 +320,7 @@ function formatRetrievalMessage(retrieval) {
   return redactSensitiveText(msg, 600);
 }
 
-function hasSuccessfulVisualVerification(outputText) {
+function hasProvisionalVisualSignal(outputText) {
   if (typeof outputText !== 'string' || !outputText.trim()) return false;
   const lower = outputText.toLowerCase();
   if (/\b(crashpad|0x6d|fail|failed|error|timed out|timeout|exception|blocked|skipped)\b/.test(lower)) {
@@ -518,8 +518,8 @@ export async function handleAntigravityHook({
       if (typeof inlineOutput === 'string') {
         const parsed = parseTestOutput(inlineOutput);
         if (parsed) state.testRuns.push(parsed);
-        if (hasSuccessfulVisualVerification(inlineOutput) && !state.observedSurfaces.includes('ui-visual')) {
-          state.observedSurfaces.push('ui-visual');
+        if (hasProvisionalVisualSignal(inlineOutput) && !state.observedSurfaces.includes('ui-visual-provisional')) {
+          state.observedSurfaces.push('ui-visual-provisional');
         }
         if (/crashpad|0x6d|oauth2\.googleapis\.com/i.test(inlineOutput)) {
           const lim = redactSensitiveText(inlineOutput, 120);

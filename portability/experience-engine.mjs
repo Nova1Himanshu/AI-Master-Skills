@@ -1321,6 +1321,11 @@ export function extractStructuredLearning(evidence, index = [], { repoRoot = DEF
     blockedSurfaces.push('ui-visual');
     inferredObservedSurfaces.delete('ui-visual');
   }
+  const provisionalSurfaces = [];
+  if (inferredObservedSurfaces.has('ui-visual-provisional')) {
+    provisionalSurfaces.push('ui-visual-provisional');
+    inferredObservedSurfaces.delete('ui-visual-provisional');
+  }
   const observedSurfaces = [...inferredObservedSurfaces];
   const missingSurfaces = requiredSurfaces.filter((s) => !inferredObservedSurfaces.has(s));
   const surfaceRatio = requiredSurfaces.length > 0
@@ -1349,6 +1354,7 @@ export function extractStructuredLearning(evidence, index = [], { repoRoot = DEF
   const verificationCoverage = {
     requiredSurfaces,
     observedSurfaces,
+    provisionalSurfaces,
     missingSurfaces,
     blockedSurfaces,
     ratio: surfaceRatio,
@@ -1411,6 +1417,12 @@ export function extractStructuredLearning(evidence, index = [], { repoRoot = DEF
     'Single-session observation without paired control baseline; outcome does not prove skill causality.',
     ...(Array.isArray(providedLimitations) ? providedLimitations.map((l) => redactSensitiveText(String(l), 200)) : []),
   ];
+  if (provisionalSurfaces.length > 0 && missingSurfaces.includes('ui-visual')) {
+    limitations.push('Textual browser output is provisional and does not establish conclusive visual verification.');
+  }
+  if (provisionalSurfaces.length > 0 && missingSurfaces.includes('ui-visual')) {
+    limitations.push('Textual browser output is provisional and does not establish conclusive visual verification.');
+  }
   if (hasSurfaceBlindSpot) {
     limitations.push(`Verification blind spot: required surface(s) [${missingSurfaces.join(', ')}] not exercised despite passing tests.`);
   }
@@ -1800,20 +1812,35 @@ export function recordLocalCandidate(storeDir, candidate, { projectHash, experie
   return { recorded: true, duplicate: false, candidate: entry };
 }
 
-function readVerifiedEvidenceArtifact(evidencePath, expectedTaskId, claimedSide) {
-  if (!evidencePath || typeof evidencePath !== 'string') {
-    return { ok: false, status: 'rejected_missing_evidence', reason: 'Evidence artifact path is required.' };
-  }
-  let current = path.resolve(evidencePath);
+function hasLinkedAncestorPath(targetPath) {
+  let current = path.resolve(targetPath);
   while (true) {
-    if (fs.existsSync(current)) {
-      if (fs.lstatSync(current).isSymbolicLink()) {
-        return { ok: false, status: 'rejected_unsafe_evidence', reason: 'Symlinked evidence paths are rejected.' };
-      }
+    if (fs.existsSync(current) && fs.lstatSync(current).isSymbolicLink()) {
+      return true;
     }
     const parent = path.dirname(current);
     if (parent === current) break;
     current = parent;
+  }
+  return false;
+}
+
+function isWithinAuthorizedRoots(canonicalPath, authorizedRoots) {
+  for (const root of authorizedRoots) {
+    const rel = path.relative(root, canonicalPath);
+    if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function readVerifiedEvidenceArtifact(evidencePath, expectedTaskId, claimedSide, authorizedRoots = []) {
+  if (!evidencePath || typeof evidencePath !== 'string') {
+    return { ok: false, status: 'rejected_missing_evidence', reason: 'Evidence artifact path is required.' };
+  }
+  if (hasLinkedAncestorPath(evidencePath)) {
+    return { ok: false, status: 'rejected_unsafe_evidence', reason: 'Symlinked evidence paths are rejected.' };
   }
   const resolved = path.resolve(evidencePath);
   if (!fs.existsSync(resolved)) {
@@ -1823,7 +1850,11 @@ function readVerifiedEvidenceArtifact(evidencePath, expectedTaskId, claimedSide)
   if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 2 * 1024 * 1024) {
     return { ok: false, status: 'rejected_unsafe_evidence', reason: 'Evidence artifact must be a regular file <= 2 MiB.' };
   }
-  const rawBytes = fs.readFileSync(resolved);
+  const canonicalPath = fs.realpathSync.native(resolved);
+  if (!isWithinAuthorizedRoots(canonicalPath, authorizedRoots)) {
+    return { ok: false, status: 'rejected_out_of_scope', reason: 'Evidence artifact path is outside authorized project scope.' };
+  }
+  const rawBytes = fs.readFileSync(canonicalPath);
   const recomputedSha256 = crypto.createHash('sha256').update(rawBytes).digest('hex');
   if (claimedSide.evidenceSha256 && String(claimedSide.evidenceSha256).toLowerCase() !== recomputedSha256) {
     return { ok: false, status: 'rejected_digest_mismatch', reason: 'Claimed evidenceSha256 does not match recomputed artifact digest.' };
@@ -1861,38 +1892,35 @@ function readVerifiedEvidenceArtifact(evidencePath, expectedTaskId, claimedSide)
 }
 
 /**
- * Verify candidate transfer on an independent held-out task using a matched
- * baseline vs. treatment comparison. Recomputes SHA-256 digests from real
- * evidence artifact files and rejects self-reported claims, invalid scores,
- * mismatched task identities, same-project evaluations, and regressions.
+ * Verify candidate transfer within the authorized project scope. Recomputes SHA-256
+ * digests from real evidence files inside authorized roots. Unless independent
+ * execution provenance is established, validated files are marked
+ * `artifact_checked_pending_review` (never proven transfer or `demonstrablyUseful`).
  */
 export function verifyCandidateTransfer(storeDir, candidateId, evaluation) {
   requireThat(typeof candidateId === 'string' && candidateId.length > 0, 'candidateId is required');
   if (!evaluation || typeof evaluation !== 'object' || hasUnsafeKeys(evaluation)) {
     return { verified: false, status: 'rejected_invalid', reason: 'Invalid evaluation payload.' };
   }
-  // Locate candidate first so all validation/artifact rejections are recorded in progressionHistory
-  const projectsDir = path.join(storeDir, 'projects');
-  if (!fs.existsSync(projectsDir)) {
-    return { verified: false, status: 'not_found', reason: `Candidate ${candidateId} not found.` };
+
+  // Enforce authorized project scope (never scan unrelated projects)
+  const consent = evaluation.projectId ? getConsent(storeDir, evaluation.projectId) : getConsent(storeDir);
+  if (consent.optedIn !== true || !consent.projectHash) {
+    return { verified: false, status: 'rejected_unauthorized_scope', reason: 'Active project opt-in consent is required for transfer verification.' };
   }
-  let targetFile = null;
-  let candidates = [];
-  let idx = -1;
-  for (const hash of fs.readdirSync(projectsDir)) {
-    const file = path.join(projectsDir, hash, 'candidates.jsonl');
-    if (!fs.existsSync(file)) continue;
-    const rows = fs.readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
-    const foundIdx = rows.findIndex((r) => r.id === candidateId);
-    if (foundIdx !== -1) {
-      targetFile = file;
-      candidates = rows;
-      idx = foundIdx;
-      break;
-    }
+  const authorizedProjectHash = evaluation.projectId ? hashIdentifier(evaluation.projectId) : evaluation.projectHash;
+  if (!authorizedProjectHash || authorizedProjectHash !== consent.projectHash) {
+    return { verified: false, status: 'rejected_unauthorized_scope', reason: 'Candidate project scope does not match authorized store consent.' };
   }
+
+  const targetFile = path.join(storeDir, 'projects', authorizedProjectHash, 'candidates.jsonl');
+  if (!fs.existsSync(targetFile)) {
+    return { verified: false, status: 'not_found', reason: `Candidate ${candidateId} not found in authorized project scope.` };
+  }
+  const candidates = fs.readFileSync(targetFile, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  const idx = candidates.findIndex((r) => r.id === candidateId);
   if (idx === -1) {
-    return { verified: false, status: 'not_found', reason: `Candidate ${candidateId} not found.` };
+    return { verified: false, status: 'not_found', reason: `Candidate ${candidateId} not found in authorized project scope.` };
   }
 
   const candidate = candidates[idx];
@@ -1909,7 +1937,7 @@ export function verifyCandidateTransfer(storeDir, candidateId, evaluation) {
   };
 
   if (evaluation.evidenceType !== 'observed') {
-    return recordRejection('rejected_self_reported', 'Only independently observed baseline/treatment evaluations (evidenceType="observed") are accepted as verified transfer.');
+    return recordRejection('rejected_self_reported', 'Only independently observed baseline/treatment evaluations (evidenceType="observed") are accepted.');
   }
 
   const { heldOutTaskId, heldOutProjectHash, baseline, treatment } = evaluation;
@@ -1926,10 +1954,23 @@ export function verifyCandidateTransfer(storeDir, candidateId, evaluation) {
     return recordRejection('rejected_mismatched_pair', 'Treatment taskId does not match heldOutTaskId.');
   }
 
-  const baseCheck = readVerifiedEvidenceArtifact(baseline.evidencePath, heldOutTaskId, baseline);
+  // Restrict evidence artifact reads to authorized project store (or explicitly authorized non-symlinked dir)
+  const authorizedRoots = [];
+  const candidateStoreRoot = path.join(storeDir, 'projects', authorizedProjectHash);
+  if (fs.existsSync(candidateStoreRoot) && !hasLinkedAncestorPath(candidateStoreRoot)) {
+    authorizedRoots.push(fs.realpathSync.native(candidateStoreRoot));
+  }
+  if (evaluation.allowedEvidenceDir && typeof evaluation.allowedEvidenceDir === 'string') {
+    const allowedResolved = path.resolve(evaluation.allowedEvidenceDir);
+    if (fs.existsSync(allowedResolved) && !hasLinkedAncestorPath(allowedResolved)) {
+      authorizedRoots.push(fs.realpathSync.native(allowedResolved));
+    }
+  }
+
+  const baseCheck = readVerifiedEvidenceArtifact(baseline.evidencePath, heldOutTaskId, baseline, authorizedRoots);
   if (!baseCheck.ok) return recordRejection(baseCheck.status, baseCheck.reason);
 
-  const treatCheck = readVerifiedEvidenceArtifact(treatment.evidencePath, heldOutTaskId, treatment);
+  const treatCheck = readVerifiedEvidenceArtifact(treatment.evidencePath, heldOutTaskId, treatment, authorizedRoots);
   if (!treatCheck.ok) return recordRejection(treatCheck.status, treatCheck.reason);
 
   if (heldOutTaskId === candidate.experienceId || (heldOutProjectHash && heldOutProjectHash === candidate.projectHash)) {
@@ -1949,13 +1990,20 @@ export function verifyCandidateTransfer(storeDir, candidateId, evaluation) {
     return recordRejection('rejected_no_improvement', 'Treatment showed no measurable improvement over baseline on the held-out task.');
   }
 
+  const independentProvenanceEstablished =
+    evaluation.independentProvenance?.verified === true &&
+    baseCheck.artifact.executionProvenance === 'independent_harness' &&
+    treatCheck.artifact.executionProvenance === 'independent_harness';
+
   const verifiedAt = new Date().toISOString();
+  const nextStatus = independentProvenanceEstablished ? 'held_out_verified' : 'artifact_checked_pending_review';
   const heldOutVerification = {
-    verified: true,
+    verified: independentProvenanceEstablished,
+    provenanceStatus: nextStatus,
     heldOutTaskId: redactSensitiveText(heldOutTaskId, 120),
     heldOutProjectHash: heldOutProjectHash || null,
     evidenceType: 'observed',
-    demonstrablyUseful: candidate.targetSkill ? [candidate.targetSkill] : [],
+    demonstrablyUseful: independentProvenanceEstablished && candidate.targetSkill ? [candidate.targetSkill] : [],
     baseline: {
       correctnessScore: baseCorrect,
       blindSpotsCaught: baseBlindSpotsCaught,
@@ -1973,14 +2021,16 @@ export function verifyCandidateTransfer(storeDir, candidateId, evaluation) {
 
   const history = Array.isArray(candidate.progressionHistory) ? [...candidate.progressionHistory] : [];
   history.push({
-    status: 'held_out_verified',
-    reason: `Verified on independent held-out task ${redactSensitiveText(heldOutTaskId, 80)} (+${heldOutVerification.correctnessDelta} correctness, +${heldOutVerification.blindSpotDelta} blind spots).`,
+    status: nextStatus,
+    reason: independentProvenanceEstablished
+      ? `Verified on independent held-out task ${redactSensitiveText(heldOutTaskId, 80)} (+${heldOutVerification.correctnessDelta} correctness, +${heldOutVerification.blindSpotDelta} blind spots).`
+      : `Artifact digests validated on ${redactSensitiveText(heldOutTaskId, 80)}; pending independent execution provenance review.`,
     timestamp: verifiedAt,
   });
 
   candidates[idx] = {
     ...candidate,
-    status: 'held_out_verified',
+    status: nextStatus,
     heldOutVerification,
     progressionHistory: history,
     requiresHumanApproval: true,
@@ -1988,5 +2038,11 @@ export function verifyCandidateTransfer(storeDir, candidateId, evaluation) {
   };
   fs.writeFileSync(targetFile, candidates.map((c) => JSON.stringify(c)).join('\n') + '\n', 'utf8');
 
-  return { verified: true, status: 'held_out_verified', candidate: candidates[idx], heldOutVerification };
+  return {
+    verified: independentProvenanceEstablished,
+    artifactChecked: true,
+    status: nextStatus,
+    candidate: candidates[idx],
+    heldOutVerification,
+  };
 }

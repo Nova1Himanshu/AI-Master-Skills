@@ -194,7 +194,7 @@ export function runExperienceCli(argv = process.argv.slice(2)) {
 
   if (cmd === 'verify-transfer') {
     const evalData = values['eval-file'] ? JSON.parse(fs.readFileSync(path.resolve(values['eval-file']), 'utf8')) : null;
-    const result = verifyCandidateTransfer(storeDir, values.candidate, evalData);
+    const result = verifyCandidateTransfer(storeDir, values.candidate, { ...(evalData || {}), projectId });
     return { action: 'verify-transfer', ...result };
   }
 

@@ -225,6 +225,7 @@ test('metacognition interventions are default-off even with Experience Engine op
       error: 'Crashpad 0x6D',
     },
   });
+  // Adversarial: textual browser success signal is provisional, not conclusive visual verification
   await handleAntigravityHook({
     storeDir,
     projectId,
@@ -232,6 +233,17 @@ test('metacognition interventions are default-off even with Experience Engine op
       hookEventName: 'PostToolUse',
       conversationId: 'on-1',
       stepIdx: 5,
+      toolCall: { id: 'b2b', name: 'run_command', args: { CommandLine: 'npx playwright test' } },
+      toolOutput: 'viewport 360px screenshot passed\nCommand exited with code 0',
+    },
+  });
+  await handleAntigravityHook({
+    storeDir,
+    projectId,
+    payload: {
+      hookEventName: 'PostToolUse',
+      conversationId: 'on-1',
+      stepIdx: 6,
       toolCall: { id: 't3', name: 'run_command', args: { CommandLine: 'node --test tests/app.test.mjs' } },
       toolOutput: 'ℹ tests 70\nℹ pass 70\nℹ fail 0',
     },
@@ -246,14 +258,17 @@ test('metacognition interventions are default-off even with Experience Engine op
   assert.equal(recs.length, 1);
   assert.equal(recs[0].signalKind, 'verification_blind_spot');
   assert.equal(recs[0].verificationStatus, 'partial_surface_verified');
+  assert.ok(recs[0].limitations.some((l) => l.includes('provisional')));
 });
 
-test('verifyCandidateTransfer recomputes artifact digests and rejects fabricated evidence, invalid scores, and mismatched task identities', (t) => {
+test('verifyCandidateTransfer enforces project scope, marks caller-authored files artifact_checked_pending_review, and withholds demonstrablyUseful', (t) => {
   const storeDir = stage(t);
-  const evidenceDir = stage(t);
+  const outOfScopeDir = stage(t);
   const projectId = 'source-proj';
   const projectHash = hashIdentifier(projectId);
   setConsent(storeDir, { projectId, actorId: 'eval', optedIn: true });
+  const evidenceDir = path.join(storeDir, 'projects', projectHash, 'evidence');
+  fs.mkdirSync(evidenceDir, { recursive: true });
 
   const cand = generateCandidate({ key: 'blind::ui', action: 'update-existing', targetSkill: 'design-critique' }, index, {
     title: 'Verify backend contract parity and visual surface',
@@ -274,9 +289,39 @@ test('verifyCandidateTransfer recomputes artifact digests and rejects fabricated
     correctnessScore: 1.0,
     blindSpotsCaught: 2,
   });
+  const outsideArt = writeArtifact(outOfScopeDir, 'outside.json', {
+    taskId: 'held-out-3',
+    evidenceType: 'observed',
+    correctnessScore: 1.0,
+    blindSpotsCaught: 2,
+  });
+
+  // 0. Unauthorized project scope rejected
+  const rUnauth = verifyCandidateTransfer(storeDir, cand.id, {
+    projectId: 'other-project',
+    evidenceType: 'observed',
+    heldOutTaskId: 'held-out-3',
+    baseline: { taskId: 'held-out-3', evidencePath: baseArt.file },
+    treatment: { taskId: 'held-out-3', evidencePath: treatArt.file },
+  });
+  assert.equal(rUnauth.verified, false);
+  assert.equal(rUnauth.status, 'rejected_unauthorized_scope');
+
+  // 0b. Evidence file outside authorized project scope rejected
+  const rOutOfScope = verifyCandidateTransfer(storeDir, cand.id, {
+    projectId,
+    evidenceType: 'observed',
+    heldOutTaskId: 'held-out-3',
+    heldOutProjectHash: 'cccccccccccc',
+    baseline: { taskId: 'held-out-3', evidencePath: baseArt.file },
+    treatment: { taskId: 'held-out-3', evidencePath: outsideArt.file },
+  });
+  assert.equal(rOutOfScope.verified, false);
+  assert.equal(rOutOfScope.status, 'rejected_out_of_scope');
 
   // 1. Fabricated digest without real matching artifact
   const rFakeHash = verifyCandidateTransfer(storeDir, cand.id, {
+    projectId,
     evidenceType: 'observed',
     heldOutTaskId: 'held-out-3',
     heldOutProjectHash: 'cccccccccccc',
@@ -288,6 +333,7 @@ test('verifyCandidateTransfer recomputes artifact digests and rejects fabricated
 
   // 2. Missing artifact file
   const rMissingFile = verifyCandidateTransfer(storeDir, cand.id, {
+    projectId,
     evidenceType: 'observed',
     heldOutTaskId: 'held-out-3',
     heldOutProjectHash: 'cccccccccccc',
@@ -305,6 +351,7 @@ test('verifyCandidateTransfer recomputes artifact digests and rejects fabricated
     blindSpotsCaught: 1,
   });
   const rBadScore = verifyCandidateTransfer(storeDir, cand.id, {
+    projectId,
     evidenceType: 'observed',
     heldOutTaskId: 'held-out-3',
     heldOutProjectHash: 'cccccccccccc',
@@ -322,6 +369,7 @@ test('verifyCandidateTransfer recomputes artifact digests and rejects fabricated
     blindSpotsCaught: 2,
   });
   const rMismatch = verifyCandidateTransfer(storeDir, cand.id, {
+    projectId,
     evidenceType: 'observed',
     heldOutTaskId: 'held-out-3',
     heldOutProjectHash: 'cccccccccccc',
@@ -339,6 +387,7 @@ test('verifyCandidateTransfer recomputes artifact digests and rejects fabricated
     blindSpotsCaught: 2,
   });
   const rSelf = verifyCandidateTransfer(storeDir, cand.id, {
+    projectId,
     evidenceType: 'observed',
     heldOutTaskId: 'held-out-3',
     heldOutProjectHash: 'cccccccccccc',
@@ -348,26 +397,28 @@ test('verifyCandidateTransfer recomputes artifact digests and rejects fabricated
   assert.equal(rSelf.verified, false);
   assert.equal(rSelf.status, 'rejected_self_reported');
 
-  // 6. Valid observed artifacts with recomputed digests pass without auto-promotion
-  const rPass = verifyCandidateTransfer(storeDir, cand.id, {
+  // 6. Caller-authored JSON files without independent harness provenance -> artifact_checked_pending_review, verified: false, demonstrablyUseful: []
+  const rChecked = verifyCandidateTransfer(storeDir, cand.id, {
+    projectId,
     evidenceType: 'observed',
     heldOutTaskId: 'held-out-3',
     heldOutProjectHash: 'cccccccccccc',
     baseline: { taskId: 'held-out-3', evidencePath: baseArt.file, evidenceSha256: baseArt.sha256, correctnessScore: 0.67, blindSpotsCaught: 0 },
     treatment: { taskId: 'held-out-3', evidencePath: treatArt.file, evidenceSha256: treatArt.sha256, correctnessScore: 1.0, blindSpotsCaught: 2 },
   });
-  assert.equal(rPass.verified, true);
-  assert.equal(rPass.status, 'held_out_verified');
+  assert.equal(rChecked.verified, false);
+  assert.equal(rChecked.artifactChecked, true);
+  assert.equal(rChecked.status, 'artifact_checked_pending_review');
   const stored = loadLocalCandidates(storeDir, projectHash)[0];
-  assert.equal(stored.status, 'held_out_verified');
+  assert.equal(stored.status, 'artifact_checked_pending_review');
+  assert.equal(stored.heldOutVerification.verified, false);
+  assert.deepEqual(stored.heldOutVerification.demonstrablyUseful, []);
   assert.equal(stored.requiresHumanApproval, true);
   assert.equal(stored.autoPromoted, false);
   assert.equal(stored.heldOutVerification.treatment.evidenceSha256, treatArt.sha256);
-  assert.deepEqual(stored.heldOutVerification.demonstrablyUseful, ['design-critique']);
-  assert.ok(Array.isArray(stored.progressionHistory));
   assert.equal(stored.progressionHistory[0].status, 'pending_verification');
   assert.ok(stored.progressionHistory.some((h) => h.status === 'rejected_digest_mismatch'));
-  assert.equal(stored.progressionHistory.at(-1).status, 'held_out_verified');
+  assert.equal(stored.progressionHistory.at(-1).status, 'artifact_checked_pending_review');
 });
 
 test('OpenCode investigation fixes: irrelevant discovery, failed-task gaps, gap classification, and bigram overlap', () => {
