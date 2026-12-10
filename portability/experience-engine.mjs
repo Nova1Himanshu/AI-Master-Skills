@@ -1954,17 +1954,11 @@ export function verifyCandidateTransfer(storeDir, candidateId, evaluation) {
     return recordRejection('rejected_mismatched_pair', 'Treatment taskId does not match heldOutTaskId.');
   }
 
-  // Restrict evidence artifact reads to authorized project store (or explicitly authorized non-symlinked dir)
+  // Restrict evidence artifact reads strictly to the authorized project store (no caller-supplied directories)
   const authorizedRoots = [];
   const candidateStoreRoot = path.join(storeDir, 'projects', authorizedProjectHash);
   if (fs.existsSync(candidateStoreRoot) && !hasLinkedAncestorPath(candidateStoreRoot)) {
     authorizedRoots.push(fs.realpathSync.native(candidateStoreRoot));
-  }
-  if (evaluation.allowedEvidenceDir && typeof evaluation.allowedEvidenceDir === 'string') {
-    const allowedResolved = path.resolve(evaluation.allowedEvidenceDir);
-    if (fs.existsSync(allowedResolved) && !hasLinkedAncestorPath(allowedResolved)) {
-      authorizedRoots.push(fs.realpathSync.native(allowedResolved));
-    }
   }
 
   const baseCheck = readVerifiedEvidenceArtifact(baseline.evidencePath, heldOutTaskId, baseline, authorizedRoots);
@@ -1990,20 +1984,15 @@ export function verifyCandidateTransfer(storeDir, candidateId, evaluation) {
     return recordRejection('rejected_no_improvement', 'Treatment showed no measurable improvement over baseline on the held-out task.');
   }
 
-  const independentProvenanceEstablished =
-    evaluation.independentProvenance?.verified === true &&
-    baseCheck.artifact.executionProvenance === 'independent_harness' &&
-    treatCheck.artifact.executionProvenance === 'independent_harness';
-
   const verifiedAt = new Date().toISOString();
-  const nextStatus = independentProvenanceEstablished ? 'held_out_verified' : 'artifact_checked_pending_review';
+  const nextStatus = 'artifact_checked_pending_review';
   const heldOutVerification = {
-    verified: independentProvenanceEstablished,
+    verified: false,
     provenanceStatus: nextStatus,
     heldOutTaskId: redactSensitiveText(heldOutTaskId, 120),
     heldOutProjectHash: heldOutProjectHash || null,
     evidenceType: 'observed',
-    demonstrablyUseful: independentProvenanceEstablished && candidate.targetSkill ? [candidate.targetSkill] : [],
+    demonstrablyUseful: [],
     baseline: {
       correctnessScore: baseCorrect,
       blindSpotsCaught: baseBlindSpotsCaught,
@@ -2022,9 +2011,7 @@ export function verifyCandidateTransfer(storeDir, candidateId, evaluation) {
   const history = Array.isArray(candidate.progressionHistory) ? [...candidate.progressionHistory] : [];
   history.push({
     status: nextStatus,
-    reason: independentProvenanceEstablished
-      ? `Verified on independent held-out task ${redactSensitiveText(heldOutTaskId, 80)} (+${heldOutVerification.correctnessDelta} correctness, +${heldOutVerification.blindSpotDelta} blind spots).`
-      : `Artifact digests validated on ${redactSensitiveText(heldOutTaskId, 80)}; pending independent execution provenance review.`,
+    reason: `Artifact digests validated on ${redactSensitiveText(heldOutTaskId, 80)}; pending independent review.`,
     timestamp: verifiedAt,
   });
 
@@ -2039,7 +2026,7 @@ export function verifyCandidateTransfer(storeDir, candidateId, evaluation) {
   fs.writeFileSync(targetFile, candidates.map((c) => JSON.stringify(c)).join('\n') + '\n', 'utf8');
 
   return {
-    verified: independentProvenanceEstablished,
+    verified: false,
     artifactChecked: true,
     status: nextStatus,
     candidate: candidates[idx],
