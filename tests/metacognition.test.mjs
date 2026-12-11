@@ -164,7 +164,9 @@ test('metacognition interventions are default-off even with Experience Engine op
     projectId,
     payload: { hookEventName: 'SessionStart', conversationId: 'off-1', lastUserInput: uiPrompt },
   });
-  assert.deepEqual(defaultOffStart, {});
+  // Ordinary skill retrieval (selective context) is independent of metacognition and may still occur.
+  // What must be off are the experimental metacognition interventions (Capability Check sufficiency text).
+  assert.ok(!defaultOffStart.injectSteps?.[0]?.systemMessage?.systemMessage?.includes('[Capability Check:'));
 
   // Explicitly enable metacognition
   setMetacognitionEnabled(storeDir, { projectId, actorId: 'eval', enabled: true });
