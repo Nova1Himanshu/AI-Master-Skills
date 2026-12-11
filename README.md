@@ -15,6 +15,14 @@ Discover and install selected catalog references into a managed, passive pack fo
 
 [CAP-3D-001](docs/cap-3d-001.md) compares procedural and skill-assisted mesh generation and records the evidence for reviewed recipe updates.
 
+## AIES v2.0 (optional experimental capability)
+
+[AIES.md](AIES.md) is the canonical adaptive intelligence & execution master instruction, retained as **optional only** — it is not automatically injected and does not activate by default. The pre-AIES operating behavior remains the verified default.
+
+- [`AIES-ROUTER.md`](AIES-ROUTER.md) — minimal optional router (~284 tokens); zero framework activation for straightforward tasks.
+- [`frameworks/`](frameworks/) — nine independently retrievable thinking framework modules derived from AIES.md.
+- Benchmark evidence: `scripts/aies-003-benchmark.mjs` and `scripts/aies-004-benchmark.mjs` record measured results showing no material general-intelligence improvement from automatic AIES injection; unsuccessful experiments are preserved.
+
 ## Skill index
 
 <!-- skill-index:start -->
