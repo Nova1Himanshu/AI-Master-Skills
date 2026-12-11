@@ -68654,6 +68654,66 @@
     },
     {
       "kind": "skill",
+      "description": "Guidance for distinctive, intentional visual design when building new UI or reshaping an existing one. Helps with aesthetic direction, typography, and making choices that don't read as templated defaults.",
+      "capabilities": [],
+      "compatibility": [],
+      "entryPoints": [
+        "SKILL.md"
+      ],
+      "resources": [
+        {
+          "path": "LICENSE",
+          "type": "license",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        },
+        {
+          "path": "SKILL.md",
+          "type": "instructions",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        }
+      ],
+      "resourceTypes": [
+        "instructions",
+        "license"
+      ],
+      "verification": {
+        "status": "unverified",
+        "registry": "passed",
+        "summary": "Reviewed upstream SKILL.md and LICENSE.txt. No executable code, scripts, symlinks, submodules, external calls, credentials, or filesystem side effects. Skill is a passive instruction document only."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": false,
+      "name": "frontend-design",
+      "path": "skills/frontend-design/SKILL.md",
+      "dependencies": [],
+      "upstream": {
+        "kind": "vendored",
+        "repository": "https://github.com/anthropics/skills",
+        "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+        "sourcePath": "skills/frontend-design/SKILL.md",
+        "licenses": [
+          "Apache-2.0"
+        ],
+        "licenseFiles": [
+          "LICENSE"
+        ],
+        "dependencies": [],
+        "changes": "Copied SKILL.md and LICENSE from upstream into skills/frontend-design/. No modifications to instructions text. LICENSE text preserved verbatim from the upstream repository root. Resource files (LICENSE.txt) are included as LICENSE.",
+        "validation": "Reviewed upstream SKILL.md and LICENSE.txt. No executable code, scripts, symlinks, submodules, external calls, credentials, or filesystem side effects. Skill is a passive instruction document only.",
+        "review": "Repository license (Apache-2.0) and source attribution preserved. No bundled assets or dependencies require separate activation review."
+      },
+      "activation": "manual"
+    },
+    {
+      "kind": "skill",
       "description": "Designs engine-neutral enemy and NPC AI: picks FSM, behavior tree, utility or GOAP, and builds perception, steering and A* pathfinding. Use for patrol and chase, \"find a path to the player\", agents stuck on corners or AI that sees through walls. Not for BT or utility code (`ai-behavior-trees-utility-ai`), Unreal AI (`unreal-behavior-trees`) or Unity NavMesh (`unity-navmesh`).",
       "capabilities": [],
       "compatibility": [],
@@ -93415,6 +93475,66 @@
         "review": "Credit Trail of Bits and contributors. The exact original source is identified above and in the file map. Retained material and adapted instructions are distributed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Retained host and runner resources require scoped review before execution.",
         "validation": "Reviewed metadata, source pin, regular file modes, bytes, local references, and common secret signatures. External services, install hooks and target environments were not run.",
         "sourceKind": "tree"
+      },
+      "activation": "manual"
+    },
+    {
+      "kind": "skill",
+      "description": "Review UI code for Vercel Web Interface Guidelines compliance — accessibility, focus states, forms, animation, typography, layout, performance, navigation, touch interaction, safe areas, dark mode, hydration, i18n, and anti-patterns.",
+      "capabilities": [],
+      "compatibility": [],
+      "entryPoints": [
+        "SKILL.md"
+      ],
+      "resources": [
+        {
+          "path": "LICENSE",
+          "type": "license",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        },
+        {
+          "path": "SKILL.md",
+          "type": "instructions",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        }
+      ],
+      "resourceTypes": [
+        "instructions",
+        "license"
+      ],
+      "verification": {
+        "status": "unverified",
+        "registry": "passed",
+        "summary": "Reviewed upstream command.md, AGENTS.md, README.md, and LICENSE. No executable code, scripts, symlinks, submodules, external calls, credentials, or filesystem side effects. Skill is a passive instruction document only. The upstream install.sh installs command.md to assistant config directories (Claude Code, Cursor, OpenCode, Windsurf, Antigravity, Gemini CLI); this catalog import makes the guidelines available as a discoverable skill without running any installer."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": false,
+      "name": "web-interface-guidelines",
+      "path": "skills/web-interface-guidelines/SKILL.md",
+      "dependencies": [],
+      "upstream": {
+        "kind": "vendored",
+        "repository": "https://github.com/vercel-labs/web-interface-guidelines",
+        "commit": "434b7f91364665f2f733b310ec54809bf8f37937",
+        "sourcePath": "command.md",
+        "licenses": [
+          "MIT"
+        ],
+        "licenseFiles": [
+          "LICENSE"
+        ],
+        "dependencies": [],
+        "changes": "Converted command.md into SKILL.md with YAML frontmatter (name, description, license). The rule body is preserved verbatim from upstream command.md. LICENSE text preserved verbatim from the upstream repository root. AGENTS.md and README.md are referenced as supporting documentation but not copied as skill resources.",
+        "validation": "Reviewed upstream command.md, AGENTS.md, README.md, and LICENSE. No executable code, scripts, symlinks, submodules, external calls, credentials, or filesystem side effects. Skill is a passive instruction document only. The upstream install.sh installs command.md to assistant config directories (Claude Code, Cursor, OpenCode, Windsurf, Antigravity, Gemini CLI); this catalog import makes the guidelines available as a discoverable skill without running any installer.",
+        "review": "Repository license (MIT) and source attribution preserved. No bundled assets or dependencies require separate activation review."
       },
       "activation": "manual"
     },
