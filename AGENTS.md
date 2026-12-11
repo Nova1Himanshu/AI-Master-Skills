@@ -1,14 +1,10 @@
-# AIES v2.0 bootstrap (always loaded)
+# Optional AIES v2.0 minimal router (explicitly opt-in)
 
-Before substantial work, the agent:
+Canonical reference: [`AIES.md`](AIES.md) (repository root) — the complete master instruction, loaded only when explicitly opted in.
 
-1. Discovers and reads [`AIES.md`](AIES.md) (repository root) — the canonical AIES v2.0 master instruction governing reasoning, capability selection, planning, execution, verification, and delivery.
-2. Understands the actual objective and acceptance criteria (AIES Section 2).
-3. Selects the smallest sufficient set of thinking frameworks from AIES Section 3 (Frameworks 1–9), matched to problem type and complexity.
-4. Discovers and inspects relevant specialist capabilities (skills, scripts, docs) using metadata-first discovery; identifies capability gaps and verification requirements.
-5. Executes, tests, improves, and verifies outcomes against measurable acceptance criteria (AIES Sections 7–13).
+For straightforward tasks: respond directly. No framework or master instruction is loaded.
 
-Simple tasks: use the bootstrap only; load `AIES.md` and specialist skills on demand, not up front. Do not assume additional instructions automatically improve intelligence.
+For substantial or ambiguous tasks, retrieve only the smallest sufficient framework combination from [`frameworks/`](frameworks/) (derived from AIES.md), via the [`AIES-ROUTER.md`](AIES-ROUTER.md) minimal router (~100–200 tokens). Zero framework activation by default; the full master instruction is explicitly opt-in.
 
 ---
 

@@ -22,18 +22,12 @@ test('AIES.md canonical master instruction exists at repository root', (t) => {
   assert.match(body, /Not duplicated across multiple files/);
 });
 
-test('AGENTS.md bootstrap directs agents to AIES.md before substantial work', (t) => {
+test('AGENTS.md preserves pre-AIES operating behavior as default (no AIES bootstrap)', (t) => {
   const body = read('AGENTS.md');
-  assert.match(body, /AIES v2\.0 bootstrap/);
-  assert.match(body, /AIES\.md/);
-  assert.match(body, /smallest sufficient set of thinking frameworks/);
-  assert.match(body, /metadata-first discovery/);
-  assert.match(body, /measurable acceptance criteria/);
-  assert.match(body, /Simple tasks: use the bootstrap only/);
-});
-
-test('AGENTS.md preserves all existing repository-specific instructions', (t) => {
-  const body = read('AGENTS.md');
+  // Pre-AIES default: no always-loaded bootstrap directing to AIES.md
+  assert.ok(!body.includes('AIES v2.0 bootstrap'), 'AGENTS.md must not have always-loaded AIES bootstrap');
+  assert.ok(!body.includes('Discovers and reads'), 'AGENTS.md must not direct agents to AIES.md before substantial work');
+  // Existing instructions preserved
   assert.match(body, /First-time user setup and collective learning/);
   assert.match(body, /optional collective-learning beta/);
   assert.match(body, /START-HERE\.md/);
@@ -41,49 +35,77 @@ test('AGENTS.md preserves all existing repository-specific instructions', (t) =>
   assert.match(body, /CAP-ORCHESTRATION-001/);
 });
 
-test('CLAUDE.md reuses existing instructions and references AIES bootstrap', (t) => {
+test('AIES-ROUTER.md minimal optional router exists', (t) => {
+  assert.ok(exists('AIES-ROUTER.md'), 'AIES-ROUTER.md must exist');
+  const body = read('AIES-ROUTER.md');
+  assert.match(body, /Minimal Optional Intelligence Router/);
+  assert.match(body, /100–200 tokens/);
+  assert.match(body, /Zero framework activation/);
+  assert.match(body, /explicitly opt-in/);
+});
+
+test('Nine independently retrievable framework modules exist', (t) => {
+  const fwDir = 'frameworks';
+  assert.ok(exists(fwDir), 'frameworks/ directory must exist');
+  const expected = [
+    'framework-1-thinking-partner.md',
+    'framework-2-ruthless-critic.md',
+    'framework-3-reverse-engineer.md',
+    'framework-4-expert-simulator.md',
+    'framework-5-decision-architect.md',
+    'framework-6-opportunity-hunter.md',
+    'framework-7-learning-accelerator.md',
+    'framework-8-system-builder.md',
+    'framework-9-knowledge-extractor.md',
+  ];
+  for (const name of expected) {
+    assert.ok(exists(path.join(fwDir, name)), `Framework module ${name} must exist`);
+    const body = read(path.join(fwDir, name));
+    assert.match(body, /Derived from AIES\.md/, `${name} must be derived from AIES.md`);
+    assert.match(body, /Canonical source: AIES\.md/, `${name} must declare canonical source`);
+  }
+});
+
+test('CLAUDE.md preserves existing instructions (no AIES bootstrap)', (t) => {
   const body = read('CLAUDE.md');
   assert.match(body, /Claude project instructions/);
-  assert.match(body, /AIES\.md/);
   assert.match(body, /AGENTS\.md/);
   assert.match(body, /existing repository rules/);
+  assert.ok(!body.includes('AIES\.md'), 'CLAUDE.md must not reference AIES.md');
 });
 
-test('GEMINI.md reuses existing instructions and references AIES bootstrap', (t) => {
+test('GEMINI.md preserves existing instructions (no AIES bootstrap)', (t) => {
   const body = read('GEMINI.md');
   assert.match(body, /Gemini project instructions/);
-  assert.match(body, /AIES\.md/);
   assert.match(body, /AGENTS\.md/);
   assert.match(body, /existing repository rules/);
+  assert.ok(!body.includes('AIES\.md'), 'GEMINI.md must not reference AIES.md');
 });
 
-test('START-HERE.md references AIES.md and preserves onboarding content', (t) => {
+test('START-HERE.md preserves onboarding content (no AIES reference)', (t) => {
   const body = read('START-HERE.md');
-  assert.match(body, /AIES v2\.0 master instruction/);
-  assert.match(body, /AIES\.md/);
-  assert.match(body, /single canonical source/);
+  assert.match(body, /Start here/);
   assert.match(body, /optional learning beta/);
   assert.match(body, /Experience Engine controlled beta/);
+  assert.ok(!body.includes('AIES v2.0 master instruction'), 'START-HERE.md must not reference AIES master instruction');
 });
 
-test('README.md references AIES.md and preserves skill index / portability', (t) => {
+test('README.md preserves skill index and portability (no AIES reference)', (t) => {
   const body = read('README.md');
-  assert.match(body, /AIES v2\.0 master instruction/);
-  assert.match(body, /AIES\.md/);
+  assert.match(body, /New users: start here/);
   assert.match(body, /skill index/i);
   assert.match(body, /Agent portability/);
+  assert.ok(!body.includes('AIES v2.0 master instruction'), 'README.md must not reference AIES master instruction');
 });
 
-test('docs/operating-guide.md references AIES.md bootstrap and preserves discovery/portability', (t) => {
+test('docs/operating-guide.md preserves discovery and portability (no AIES bootstrap)', (t) => {
   const body = read('docs/operating-guide.md');
-  assert.match(body, /AIES v2\.0 bootstrap/);
-  assert.match(body, /AIES\.md/);
-  assert.match(body, /single canonical source/);
   assert.match(body, /Metadata-First/);
   assert.match(body, /Passive Portability vs/);
+  assert.ok(!body.includes('AIES v2.0 bootstrap'), 'docs/operating-guide.md must not reference AIES bootstrap');
 });
 
-test('AIES.md does not enable collection, publish feedback, install hooks, or alter global settings (consent boundary)', (t) => {
+test('AIES.md consent boundary preserved', (t) => {
   const body = read('AIES.md');
   assert.match(body, /does not enable collection/);
   assert.match(body, /publish feedback/);
@@ -106,14 +128,11 @@ test('AIES.md integrates with existing capability discovery and metacognition ar
   assert.match(body, /npm test/);
 });
 
-test('No circular instruction loading: AIES.md is canonical source, AGENTS.md bootstraps to it only', (t) => {
+test('No circular instruction loading: AIES.md is canonical source, AGENTS.md does not require it first', (t) => {
   const aies = read('AIES.md');
   const agents = read('AGENTS.md');
-  // AIES.md must not require reading AGENTS.md as a prerequisite (that would be circular).
   assert.ok(!aies.includes('read AGENTS.md before'), 'AIES.md must not require AGENTS.md first (circular)');
-  // AGENTS.md bootstrap must point to AIES.md as the canonical source.
-  assert.ok(agents.includes('AIES.md'), 'AGENTS.md must reference AIES.md');
-  assert.ok(agents.includes('canonical'), 'AGENTS.md must call AIES.md canonical');
+  assert.ok(!agents.includes('Discovers and reads'), 'AGENTS.md must not require AIES.md first (circular)');
 });
 
 test('Catalog index remains valid and AIES.md is not added as a catalog skill', (t) => {
@@ -123,4 +142,14 @@ test('Catalog index remains valid and AIES.md is not added as a catalog skill', 
   const names = index.skills.map((s) => s.name);
   assert.ok(!names.includes('AIES'), 'AIES.md must not be registered as a catalog skill');
   assert.ok(!names.includes('aies'), 'AIES.md must not be registered as a catalog skill');
+});
+
+test('Framework modules do not create independently maintained conflicting instructions', (t) => {
+  for (let i = 1; i <= 9; i++) {
+    const body = read(`frameworks/framework-${i}-${['thinking-partner','ruthless-critic','reverse-engineer','expert-simulator','decision-architect','opportunity-hunter','learning-accelerator','system-builder','knowledge-extractor'][i-1]}.md`);
+    // Each module must point back to AIES.md as canonical source, not be self-contained
+    assert.match(body, /Canonical source: AIES\.md/);
+    // Each module must be concise (under 500 tokens approx = 2000 chars)
+    assert.ok(body.length < 2000, `Framework module ${i} must be concise`);
+  }
 });

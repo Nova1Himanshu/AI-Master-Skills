@@ -2,8 +2,6 @@
 
 This guide explains how any AI agent (Antigravity, Codex, Claude Code, Cursor, Gemini CLI, or a local LLM harness) can discover, select, use, and verify capabilities from the `AI-Master-Skills` catalog without loading unnecessary context or activating unreviewed code.
 
-Before substantial work, follow the AIES v2.0 bootstrap in [AGENTS.md](../AGENTS.md): discover and read [`AIES.md`](../AIES.md) (repository root), the single canonical source of the AIES v2.0 master instruction governing reasoning, capability selection, planning, execution, verification, and delivery. Then understand the actual objective and acceptance criteria, select the smallest sufficient thinking frameworks, and inspect relevant capabilities.
-
 ## 1. Discover (Metadata-First)
 
 Always query the V2 index (`SKILL_INDEX.json`) before opening skill bodies:
