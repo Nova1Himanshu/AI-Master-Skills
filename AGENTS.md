@@ -1,3 +1,17 @@
+# AIES v2.0 bootstrap (always loaded)
+
+Before substantial work, the agent:
+
+1. Discovers and reads [`AIES.md`](AIES.md) (repository root) — the canonical AIES v2.0 master instruction governing reasoning, capability selection, planning, execution, verification, and delivery.
+2. Understands the actual objective and acceptance criteria (AIES Section 2).
+3. Selects the smallest sufficient set of thinking frameworks from AIES Section 3 (Frameworks 1–9), matched to problem type and complexity.
+4. Discovers and inspects relevant specialist capabilities (skills, scripts, docs) using metadata-first discovery; identifies capability gaps and verification requirements.
+5. Executes, tests, improves, and verifies outcomes against measurable acceptance criteria (AIES Sections 7–13).
+
+Simple tasks: use the bootstrap only; load `AIES.md` and specialist skills on demand, not up front. Do not assume additional instructions automatically improve intelligence.
+
+---
+
 # First-time user setup and collective learning
 
 When asked to install, set up, or use this library for a real project, read [START-HERE.md](START-HERE.md) first. Offer the optional collective-learning beta once for the explicitly selected project, not for unrelated projects. Cloning, reading this file, or installing dependencies is not consent to collect or publish anything.

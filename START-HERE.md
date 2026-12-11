@@ -2,6 +2,11 @@
 
 This is the built-in onboarding prompt for an AI agent assisting a new user. The user does not need a separate prompt file from the maintainer. Read these instructions when setting up or using the library.
 
+## AIES v2.0 master instruction
+
+Before substantial work, discover and read [`AIES.md`](AIES.md) in the repository root. It is the single canonical source of the AIES v2.0 adaptive intelligence and execution system: thinking frameworks, reasoning depth, capability and skill selection, planning, execution, verification, and delivery. The concise bootstrap in [AGENTS.md](AGENTS.md) directs agents to load it on demand; it is not duplicated across files.
+
+
 ## 1. Set up for ordinary work
 
 Identify the selected project and agent host. Confirm the library root and record its Git commit if available. Read [AGENTS.md](AGENTS.md) and [the universal operating guide](docs/operating-guide.md). Check requirements and the repository's license/provenance notes before installation or redistribution. Preview any setup actions and obtain approval before changes or commands requiring it. Use metadata-first discovery and only relevant reviewed capabilities. Do not assume all archived resources can be executed or installed.

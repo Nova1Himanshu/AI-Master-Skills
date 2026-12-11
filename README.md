@@ -4,6 +4,10 @@
 
 Clone or open this repository with your AI agent and ask it to set up AI-Master-Skills for your project. The built-in [onboarding instructions](START-HERE.md) explain normal skill use and the optional collective-learning beta. No separate prompt or ZIP is required. Opt-in project learning stays local by default; sanitized public feedback requires approval before submission. A clone alone does not activate background learning.
 
+## AIES v2.0 master instruction
+
+Before substantial work, the agent discovers and reads [`AIES.md`](AIES.md) in the repository root — the single canonical source of the AIES v2.0 adaptive intelligence and execution system. The concise always-loaded bootstrap in [AGENTS.md](AGENTS.md) directs agents to load it on demand. AIES.md is not duplicated across multiple files and is kept separate from optional collective learning, telemetry, observation, and Experience Engine consent.
+
 
 Each catalog entry lives under `skills/<name>/`. Native Codex skills have a `SKILL.md` entry point. Tools, technical knowledge, workflows, examples, and reusable projects can declare their own entry points. Each entry's `UPSTREAM.md` records provenance, licenses, dependencies, local changes, and review results.
 
