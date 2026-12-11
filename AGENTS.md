@@ -1,3 +1,13 @@
+# Optional AIES v2.0 minimal router (explicitly opt-in)
+
+Canonical reference: [`AIES.md`](AIES.md) (repository root) — the complete master instruction, loaded only when explicitly opted in.
+
+For straightforward tasks: respond directly. No framework or master instruction is loaded.
+
+For substantial or ambiguous tasks, retrieve only the smallest sufficient framework combination from [`frameworks/`](frameworks/) (derived from AIES.md), via the [`AIES-ROUTER.md`](AIES-ROUTER.md) minimal router (~100–200 tokens). Zero framework activation by default; the full master instruction is explicitly opt-in.
+
+---
+
 # First-time user setup and collective learning
 
 When asked to install, set up, or use this library for a real project, read [START-HERE.md](START-HERE.md) first. Offer the optional collective-learning beta once for the explicitly selected project, not for unrelated projects. Cloning, reading this file, or installing dependencies is not consent to collect or publish anything.
