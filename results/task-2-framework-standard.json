@@ -1,9 +1,9 @@
 {
-  "sessionId": "mxm464n1",
+  "sessionId": "mxm4sxrs",
   "taskId": "task-2-framework",
   "mode": "standard",
   "tokenEstimate": 7691,
-  "execTimeMs": 9,
+  "execTimeMs": 8,
   "correctness": "pass",
   "humanInterventions": 0,
   "method": "full AIES.md + router + all frameworks",
@@ -20,5 +20,6 @@
     "framework-8-system-builder.md",
     "framework-9-knowledge-extractor.md"
   ],
-  "bytesLoaded": 30835
+  "bytesLoaded": 30835,
+  "estimateNote": "context-size heuristic (chars/4), not actual model token count"
 }

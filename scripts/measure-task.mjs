@@ -12,7 +12,9 @@ if (!fs.existsSync(RESULTS_DIR)) fs.mkdirSync(RESULTS_DIR, { recursive: true });
 const SESSION_ID = Date.now().toString(36);
 
 function estimateTokens(text) {
-  // Approximate: 1 token ≈ 4 chars for English/code
+  // CONTEXT-SIZE HEURISTIC: 1 token ≈ 4 chars for English/code.
+  // This is NOT actual model token consumption. Real token counts depend on the
+  // specific model tokenizer (BPE/tiktoken/sentencepiece) and will differ.
   return Math.ceil(text.length / 4);
 }
 

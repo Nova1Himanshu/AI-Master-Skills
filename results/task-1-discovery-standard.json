@@ -1,13 +1,14 @@
 {
-  "sessionId": "mxm45yof",
+  "sessionId": "mxm4tau5",
   "taskId": "task-1-discovery",
   "mode": "standard",
-  "tokenEstimate": 999086,
-  "execTimeMs": 54,
+  "tokenEstimate": 999148,
+  "execTimeMs": 42,
   "correctness": "pass",
   "humanInterventions": 0,
   "resultCount": 1,
-  "method": "full-index-load + manual scan",
+  "method": "full-index-load (3.9MB) + manual scan, AND semantics",
   "indexSizeBytes": 3996341,
-  "skillsScanned": 284
+  "skillsScanned": 284,
+  "estimateNote": "context-size heuristic (chars/4), not actual model token count"
 }

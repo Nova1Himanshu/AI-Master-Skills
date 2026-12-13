@@ -1,13 +1,14 @@
 {
-  "sessionId": "mxm45yof",
+  "sessionId": "mxm4tau5",
   "taskId": "task-1-discovery",
   "mode": "optimized",
-  "tokenEstimate": 4,
-  "execTimeMs": 418,
+  "tokenEstimate": 402,
+  "execTimeMs": 120,
   "correctness": "pass",
   "humanInterventions": 0,
-  "resultCount": 5,
-  "method": "deterministic discover.mjs + metadata-only",
+  "resultCount": 3,
+  "method": "metadata-first via scripts/discover.mjs, AND semantics, limit=3",
   "indexSizeBytes": 0,
-  "skillsScanned": 284
+  "skillsScanned": 284,
+  "estimateNote": "context-size heuristic (chars/4), not actual model token count"
 }

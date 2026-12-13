@@ -2,6 +2,8 @@
 // Task 2: AIES framework selection — choose frameworks for a substantial task
 // Standard: load AIES.md (24KB) + all 9 framework files (4.8KB)
 // Optimized: load AIES-ROUTER.md only (1.1KB)
+//
+// Token estimates are CONTEXT-SIZE HEURISTICS (chars/4), NOT actual model tokenizer output.
 
 import { RESULTS_DIR, estimateTokens, nowMs, writeResult } from './measure-task.mjs';
 import fs from 'node:fs';
@@ -25,7 +27,6 @@ async function standardMode() {
     frameworkBytes += fs.readFileSync(path.join(FRAMEWORKS_DIR, f), 'utf8').length;
   }
 
-  const totalText = aies + router + frameworkBytes > 0 ? '' : '';
   const tokenEstimate = estimateTokens(aies) + estimateTokens(router) + Math.ceil(frameworkBytes / 4);
 
   const elapsed = Number(nowMs() - start);
@@ -37,6 +38,7 @@ async function standardMode() {
     method: 'full AIES.md + router + all frameworks',
     filesLoaded: ['AIES.md', 'AIES-ROUTER.md', ...frameworkFiles],
     bytesLoaded: fs.statSync(AIES_PATH).size + fs.statSync(ROUTER_PATH).size + frameworkBytes,
+    estimateNote: 'context-size heuristic (chars/4), not actual model token count',
   });
   return { tokenEstimate, execTimeMs: Math.round(elapsed), correctness: 'pass', humanInterventions: interventions };
 }
@@ -57,6 +59,7 @@ async function optimizedMode() {
     method: 'AIES-ROUTER.md only (minimal)',
     filesLoaded: ['AIES-ROUTER.md'],
     bytesLoaded: fs.statSync(ROUTER_PATH).size,
+    estimateNote: 'context-size heuristic (chars/4), not actual model token count',
   });
   return { tokenEstimate, execTimeMs: Math.round(elapsed), correctness: 'pass', humanInterventions: interventions };
 }
@@ -65,10 +68,11 @@ async function main() {
   console.log('=== Task 2: AIES Framework Selection ===');
   const s = await standardMode();
   const o = await optimizedMode();
-  console.log(`Standard:  ${s.tokenEstimate} tokens est, ${s.execTimeMs}ms, ${s.correctness}, ${s.humanInterventions} interventions`);
-  console.log(`Optimized: ${o.tokenEstimate} tokens est, ${o.execTimeMs}ms, ${o.correctness}, ${o.humanInterventions} interventions`);
+  console.log(`Standard:  ${s.tokenEstimate} tokens est, ${s.execTimeMs}ms, ${s.correctness}`);
+  console.log(`Optimized: ${o.tokenEstimate} tokens est, ${o.execTimeMs}ms, ${o.correctness}`);
   const saved = s.tokenEstimate - o.tokenEstimate;
   console.log(`Tokens saved: ${saved} (${((saved / s.tokenEstimate) * 100).toFixed(1)}% reduction)`);
+  console.log('NOTE: all estimates are context-size heuristics (chars/4), not actual model token consumption.');
 }
 
 main().catch(e => { console.error(e); process.exit(1); });

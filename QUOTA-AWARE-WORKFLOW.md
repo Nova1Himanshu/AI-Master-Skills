@@ -38,10 +38,13 @@
 - Use `scripts/skills.mjs` for skill operations
 - Use Node built-ins (`fs`, `path`, `child_process`) for diagnostics
 
-### Rule 4: Targeted verification
-- Run only affected test files, not the full suite
-- `node --test tests/<affected>.test.mjs` instead of `npm test`
-- Skip duplicated verification — if a check passed on the same SHA, don't repeat it
+### Rule 4: Targeted verification during development
+- Run only affected test files during development: `node --test tests/<affected>.test.mjs`
+- Targeted tests save context tokens but do NOT replace full-suite checks
+### Rule 5: Full-suite verification before integration
+- `npm test` (full suite) is MANDATORY before any integration or merge
+- Targeted tests are permitted during development only
+- Do not merge `main` without full-suite verification passing
 
 ### Rule 5: Excerpt-based prompts
 - Include only relevant code sections, never whole files

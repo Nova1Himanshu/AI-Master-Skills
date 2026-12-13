@@ -1,5 +1,5 @@
 {
-  "sessionId": "mxm464n1",
+  "sessionId": "mxm4sxrs",
   "taskId": "task-2-framework",
   "mode": "optimized",
   "tokenEstimate": 289,
@@ -10,5 +10,6 @@
   "filesLoaded": [
     "AIES-ROUTER.md"
   ],
-  "bytesLoaded": 1176
+  "bytesLoaded": 1176,
+  "estimateNote": "context-size heuristic (chars/4), not actual model token count"
 }

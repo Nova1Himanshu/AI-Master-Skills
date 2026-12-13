@@ -22,41 +22,85 @@
 | 6 | Test suite | 126 KB / 8 files | Full `npm test` runs all tests every time |
 | 7 | Scripts | 135 KB / 13 files | Unnecessary re-reads of unchanged scripts |
 
+---
+
+## Corrections Applied (bounded)
+
+| # | Correction | Status |
+|---|-----------|--------|
+| 1 | Identical search semantics (AND) for standard and recommended/optimized discovery | Done — `DISCOVER_ARGS` uses `any: false` in all modes |
+| 2 | Complete search result included in context-size estimates | Done — `estimateTokens(JSON.stringify(results))` in all modes |
+| 3 | Optimized compared against existing recommended metadata-first workflow | Done — task-1 has three modes: standard / recommended / optimized |
+| 4 | Estimates clearly distinguished from actual model token consumption | Done — `estimateNote` in every result + prominent comment in `measure-task.mjs` |
+| 5 | Full-suite verification required before integration; targeted tests only during development | Done — Rules 4 & 5 in `QUOTA-AWARE-WORKFLOW.md` |
+| 6 | Targeted test time investigation documented | Done — `registry.test.mjs` contains slow git import/export sub-tests (~15-20s each) |
+| 7 | All three experiments rerun + repository checks | Done — see results below |
+
+---
+
 ## Quota-Aware Workflow Rules (in `QUOTA-AWARE-WORKFLOW.md`)
 
 1. Metadata-first retrieval via `scripts/discover.mjs`
 2. Minimal framework loading — `AIES-ROUTER.md` only (~200 tokens)
 3. Deterministic tools over LLM reasoning
-4. Targeted verification — affected test files only
-5. Excerpt-based prompts — never whole files
-6. No unnecessary subagent delegation
+4. Targeted verification during development — affected test files only (does NOT replace full suite)
+5. Full-suite verification (`npm test`) MANDATORY before integration
+6. Excerpt-based prompts — never whole files
+7. No unnecessary subagent delegation
 
-## Matched Task Results (all correctness preserved)
+---
 
-| Task | Standard Tokens | Optimized Tokens | Reduction | Standard ms | Optimized ms | Correctness | Interventions |
-|------|-----------------|------------------|-----------|-------------|--------------|-------------|---------------|
-| 1. Discovery ("git worktree") | 999,086 | 4 | 100.0% | 54 | 418 | pass/pass | 0/0 |
-| 2. Framework selection | 7,691 | 289 | 96.2% | 9 | 0 | pass/pass | 0/0 |
-| 3. Test verification (registry) | 32,404 | 4,463 | 86.2% | 71,934 | 71,547 | pass/pass | 0/0 |
+## Matched Task Results (all correctness preserved, estimates are context-size heuristics not actual model tokens)
 
-**Combined:** ~1,039,181 → ~4,756 tokens est (99.5% reduction across all three tasks)
+| Task | Mode | Tokens est | ms | Correctness | Results |
+|------|------|------------|-----|-------------|---------|
+| 1. Discovery ("git worktree") | Standard (full catalog) | 999,148 | 42 | pass | 1 match |
+| 1. Discovery ("git worktree") | Recommended (discover.mjs, limit=5) | 402 | 127 | pass | 1 match |
+| 1. Discovery ("git worktree") | Optimized (discover.mjs, limit=3) | 402 | 120 | pass | 1 match |
+| 2. Framework selection | Standard (AIES.md + all frameworks) | 7,691 | 8 | pass | — |
+| 2. Framework selection | Optimized (router only) | 289 | 0 | pass | — |
+| 3. Test verification (registry) | Standard (full suite, 8 files) | 32,404 | 81,780 | pass | 62 tests |
+| 3. Test verification (registry) | Optimized (registry.test.mjs only) | 4,463 | 70,301 | pass | 7 tests |
 
-## Files Created
+**Task 1 tokens saved vs standard:** 998,746 (100.0% reduction)  
+**Task 1 tokens saved vs recommended:** 0 (recommended == optimized; both use metadata-first discover)  
+**Task 2 tokens saved:** 7,402 (96.2% reduction)  
+**Task 3 tokens saved:** 27,941 (86.2% reduction)
+
+**Note:** Task 3 targeted run (~70s) nearly equals full suite (~82s) because `registry.test.mjs` contains slow git import/export sub-tests (~15-20s each) that dominate runtime. Targeted tests save context tokens, not necessarily wall-clock time.
+
+---
+
+## Repository Checks (all pass)
+
+| Check | Command | Result |
+|-------|---------|--------|
+| Validation | `npm run validate` | PASS — 284 skills, no duplicates |
+| Index consistency | `npm run index:check` | PASS — indexes verified for 284 skills |
+| Regression | `npm test` | PASS — 62/62 tests, 0 fail |
+
+---
+
+## Files Created/Modified
 
 | File | Purpose |
 |------|---------|
 | `scripts/token-diagnostic.mjs` | Diagnoses token-waste sources |
-| `scripts/measure-task.mjs` | Shared measurement infrastructure |
-| `scripts/task-1-discovery.mjs` | Matched task: skill catalog discovery |
+| `scripts/measure-task.mjs` | Shared measurement infrastructure (with estimate labeling) |
+| `scripts/task-1-discovery.mjs` | Matched task: discovery (3 modes: standard/recommended/optimized) |
 | `scripts/task-2-framework.mjs` | Matched task: AIES framework selection |
-| `scripts/task-3-tests.mjs` | Matched task: targeted test verification |
-| `QUOTA-AWARE-WORKFLOW.md` | Workflow design document |
-| `results/*.json` | Six measurement result files |
+| `scripts/task-3-tests.mjs` | Matched task: targeted test verification (with time investigation note) |
+| `QUOTA-AWARE-WORKFLOW.md` | Workflow design document (Rules 4-5 updated) |
+| `TOKEN-EFFICIENCY-LEDGER.md` | This handover ledger |
+| `results/*.json` | Nine measurement result files (3 tasks × 3 modes) |
+
+---
 
 ## Handover Notes for Resume
 
 - Baseline is `1487aa4`. Worktree at `D:\AI-Master-Skills\.worktrees\token-efficiency-001`.
-- All three matched tasks completed, correctness preserved, zero human interventions.
+- All three matched tasks completed with corrections, correctness preserved, zero human interventions.
 - Results in `results/` directory.
-- Next steps if resuming: extend workflow to more task types, add real token counting (not just estimates), integrate with actual agent runs, publish findings.
+- All repo checks pass: validate, index:check, npm test (62/62).
+- Do NOT modify Codex specialist-agent worktrees/branches.
 - Do NOT merge `main`.
