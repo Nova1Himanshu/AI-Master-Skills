@@ -3,6 +3,7 @@
   "private": true,
   "engines": { "node": ">=22" },
   "scripts": {
+    "specialists": "node scripts/specialists.mjs",
     "validate": "node scripts/skills.mjs validate",
     "index:generate": "node scripts/skills.mjs index",
     "index:check": "node scripts/skills.mjs index --check",
@@ -14,7 +15,7 @@
     "recovery:cluster": "node scripts/phase005-cluster.mjs",
     "capability": "node capabilities/cap-3d-001/cli.mjs",
     "experience": "node scripts/experience.mjs",
-    "test": "node --test tests/registry.test.mjs tests/capability-3d.test.mjs tests/portability.test.mjs tests/phase-008.test.mjs tests/experience-engine.test.mjs tests/metacognition.test.mjs tests/aies-integration.test.mjs"
+    "test": "node --test tests/registry.test.mjs tests/capability-3d.test.mjs tests/portability.test.mjs tests/phase-008.test.mjs tests/experience-engine.test.mjs tests/metacognition.test.mjs tests/aies-integration.test.mjs tests/specialists.test.mjs"
   },
   "dependencies": { "yaml": "2.9.1" }
 }

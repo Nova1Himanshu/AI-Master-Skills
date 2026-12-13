@@ -21,7 +21,7 @@ function requireId(id) {
   requireThat(validName(id), 'Expected a portable pack ID');
 }
 
-function safeDirectory(directory) {
+export function safeDirectory(directory) {
   const resolved = path.resolve(directory);
   // Walk every ancestor so symlinks and NTFS junctions fail closed even when
   // Windows 8.3 short-path aliases (e.g. RUNNER~1) differ from native long names.
@@ -42,7 +42,7 @@ function safeDirectory(directory) {
   return real;
 }
 
-function regularFile(base, name) {
+export function regularFile(base, name) {
   const relative = relativePath(name);
   const file = path.join(base, relative);
   safeDirectory(path.dirname(file));
@@ -105,7 +105,7 @@ export function createPlan(root, index, { profile, id, selections }) {
   return { manifest, sha256: digest(JSON.stringify(manifest)), payload };
 }
 
-function exists(file) {
+export function exists(file) {
   try { fs.lstatSync(file); return true; } catch (error) { if (error.code === 'ENOENT') return false; throw error; }
 }
 

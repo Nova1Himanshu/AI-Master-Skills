@@ -49,3 +49,5 @@ Present the target branch and expected tip, candidate SHA, independently reviewe
 ## Access for this run
 
 Use the project root and designated worktrees for terminal and file operations. Read selected skill files as guidance. Use an authorized browser only for explicitly assigned project URLs such as a loopback preview. Repository access, network, and browser permissions come from the host. File ownership in this workflow is a coordination rule, and Git worktrees share Git metadata. Use the host's project-scoped permissions for enforcement and keep credentials, unrelated files, and deployment tools outside the assignments. [Codex permissions](https://learn.chatgpt.com/docs/agent-approvals-security)
+
+See the [optional project specialist pilot](specialist-pilot.md) for reviewed Codex role profiles and trial results.
