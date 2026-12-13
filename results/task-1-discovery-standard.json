@@ -1,0 +1,13 @@
+{
+  "sessionId": "mxm45yof",
+  "taskId": "task-1-discovery",
+  "mode": "standard",
+  "tokenEstimate": 999086,
+  "execTimeMs": 54,
+  "correctness": "pass",
+  "humanInterventions": 0,
+  "resultCount": 1,
+  "method": "full-index-load + manual scan",
+  "indexSizeBytes": 3996341,
+  "skillsScanned": 284
+}

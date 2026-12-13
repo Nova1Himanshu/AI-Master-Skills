@@ -1,0 +1,13 @@
+{
+  "sessionId": "mxm45yof",
+  "taskId": "task-1-discovery",
+  "mode": "optimized",
+  "tokenEstimate": 4,
+  "execTimeMs": 418,
+  "correctness": "pass",
+  "humanInterventions": 0,
+  "resultCount": 5,
+  "method": "deterministic discover.mjs + metadata-only",
+  "indexSizeBytes": 0,
+  "skillsScanned": 284
+}
