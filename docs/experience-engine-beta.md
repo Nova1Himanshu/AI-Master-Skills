@@ -16,6 +16,8 @@ npm run experience -- init --project /path/to/your-project --actor your-id --wit
 
 Add `.experience-store/` to your project's `.gitignore` so local experience logs remain private.
 
+See [reviewed learning](experience-learning-lifecycle.md) for scoped discovery, evidence review, versioning and withdrawal.
+
 ## Managing Local Learning Data
 
 ```bash

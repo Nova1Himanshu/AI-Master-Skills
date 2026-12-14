@@ -1,0 +1,122 @@
+[
+  {
+    "id": "opencode-schema",
+    "topic": "permission-schema",
+    "scope": "held-opencode-review",
+    "outcome": "blocked",
+    "title": "Validate installed permission schema",
+    "summary": "The original OpenCode profile emitted keys that did not match the installed schema.",
+    "instructions": "Compare configuration against the installed version and verify a harmless canary using allow and deny controls for the exact tool before accepting permission claims.",
+    "limitations": "OpenCode 1.18.18 review profile only. Native execution remains held. A tool denial does not establish process isolation.",
+    "history": [
+      "ba8d35cbfff98042330b785a6cabbe0294203633",
+      "docs/opencode-collaboration-profile.md",
+      "3dd0b27ed05dff0385dd57e7975c6320b9b23999429ac7948550fe93a5dc4f7c"
+    ],
+    "regression": [
+      "ba8d35cbfff98042330b785a6cabbe0294203633",
+      "tests/opencode-specialists.test.mjs",
+      "20c49c30fe25d7f78b77756f115b584a216cc936920ed48c53858d01ea96ac79"
+    ]
+  },
+  {
+    "id": "writer-relocation",
+    "topic": "writer-relocation",
+    "scope": "task-registry",
+    "outcome": "failure",
+    "title": "Keep writer reservations across relocation",
+    "summary": "Canonical path equality alone missed stale Git bindings and surviving directories.",
+    "instructions": "Revalidate Git bindings and directory identities for active reservations under the registry write transaction; keep unresolved writers blocked until explicit reconciliation.",
+    "limitations": "Applies to cooperating clients. An external process can still mutate the filesystem between operations.",
+    "history": [
+      "fec7a39ab70f9fdf94a527b4fa1d386aea5b7ca7",
+      "docs/orchestration/task-state.md",
+      "a40580e364cdbdef3e05b5be5fef50cc487992f5cff0d2ba548e29a1c9137305"
+    ],
+    "regression": [
+      "fec7a39ab70f9fdf94a527b4fa1d386aea5b7ca7",
+      "tests/task-state.test.mjs",
+      "2b0769640d1e149e0bbdeedf4dc6c4be5c8f46f1c7c4a9e1f8c06b4890a048b8"
+    ]
+  },
+  {
+    "id": "termination-capacity",
+    "topic": "execution-capacity",
+    "scope": "scheduler",
+    "outcome": "failure",
+    "title": "Charge unresolved execution capacity",
+    "summary": "Changing task status released capacity while a previous execution could still be alive.",
+    "instructions": "Keep each attempt charged against agent and global capacity until a coordinator confirms termination for the exact execution ID, attempt and revision.",
+    "limitations": "The scheduler records coordinator attestation. It does not independently confirm provider-side termination.",
+    "history": [
+      "0e178b645901e5789119d9438321d916f9d28154",
+      "docs/orchestration/coordination.md",
+      "a5f0bfc430bf5311b85d51732ecc2d3e01145ab2663c0f2ea730ce60d88420d3"
+    ],
+    "regression": [
+      "0e178b645901e5789119d9438321d916f9d28154",
+      "tests/task-state.test.mjs",
+      "c8810803293588d0c7615282d310982f2612a1b664b1a9684eb40d0ae10d04fe"
+    ]
+  },
+  {
+    "id": "skill-evidence",
+    "topic": "evidence-classification",
+    "scope": "native-evidence",
+    "outcome": "failure",
+    "title": "Separate retrieval, application and outcome",
+    "summary": "A file path in a command and a correct artifact did not establish skill application.",
+    "instructions": "Record selection, attempted loading, observed retrieval, observable application and verified outcome separately. Preserve ambiguous permission failures; require independent corroboration for application.",
+    "limitations": "The native trial was inconclusive. The controls check classification, not model intelligence or causal benefit.",
+    "history": [
+      "7120f3a597ec195210ae89f1bdd1ef62e361694a",
+      "docs/foundation-007-knowledge-application.md",
+      "bee05e7f64fe62de3729247dbca5dff96a1a7b16d8edbd209fd94aadb136a909"
+    ],
+    "regression": [
+      "7120f3a597ec195210ae89f1bdd1ef62e361694a",
+      "capabilities/foundation-007/evidence.mjs",
+      "fa4414e9aa38c89c0b649db3c77c0ec9e07a56cde23610240f48832b654194a0"
+    ]
+  },
+  {
+    "id": "bounded-context",
+    "topic": "bounded-context",
+    "scope": "offline-discovery",
+    "outcome": "partial",
+    "title": "Discover metadata before loading instructions",
+    "summary": "The catalog exposes reviewed metadata and exact skill paths; text-search performance is workload-dependent.",
+    "instructions": "Filter the catalog using metadata, then load the exact eligible instruction file and only referenced support needed for the task. Abstain when eligible results are insufficient.",
+    "limitations": "The route limits retrieval scope. Benefit to task quality and token savings in live execution remain unmeasured.",
+    "history": [
+      "330c5dbf0f8653d13bf8649cdd4e15dbbbfb48b9",
+      "docs/orchestration/scalability.md",
+      "6b5822a9b90b13843acf05364f060be9a325b94524de60e7c3d0cbd3650f89a9"
+    ],
+    "regression": [
+      "6df7116bf429039fe88edef9a1f7c9c39c1f3475",
+      "tests/specialists.test.mjs",
+      "9436cb559b586170d659ed1c90c475cd6333769f67e0bc83e59c6fd505840529"
+    ]
+  },
+  {
+    "id": "preserve-source",
+    "topic": "interruption-recovery",
+    "scope": "task-registry",
+    "outcome": "success",
+    "title": "Resume from a checkpoint and preserve source",
+    "summary": "Recovery tests exercise interrupted writers and preserve uncommitted work.",
+    "instructions": "Confirm that the previous writer stopped, inspect the registry checkpoint and Git binding, then explicitly reclaim the task with the current revision. Preserve local modifications for the next writer.",
+    "limitations": "Recovery requires an accessible worktree and confirmed execution stop. Restore task state and separately retain source and evidence.",
+    "history": [
+      "fec7a39ab70f9fdf94a527b4fa1d386aea5b7ca7",
+      "docs/orchestration/task-state.md",
+      "a40580e364cdbdef3e05b5be5fef50cc487992f5cff0d2ba548e29a1c9137305"
+    ],
+    "regression": [
+      "fec7a39ab70f9fdf94a527b4fa1d386aea5b7ca7",
+      "tests/task-state.test.mjs",
+      "2b0769640d1e149e0bbdeedf4dc6c4be5c8f46f1c7c4a9e1f8c06b4890a048b8"
+    ]
+  }
+]

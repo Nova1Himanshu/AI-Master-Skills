@@ -66,6 +66,8 @@ A v4 export had no persistent stop state. Migration treats the latest scheduled 
 
 Verify task counts, active bindings and unresolved attempts before switching clients. Retain the original database as a backup. Once v5 starts dispatching, rolling back to the old copy would lose newer task state.
 
+Task checkpoints can point to approved Experience Engine guidance by scope, lesson ID and revision. Use the [reviewed learning workflow](../experience-learning-lifecycle.md) to check current applicability and approval in a fresh session.
+
 ## Backup and restoration
 
 Redirect `node scripts/task-state.mjs export DATABASE` to a new UTF-8 file and keep it in a private backup location. Restore into a newly initialized, empty database with `node scripts/task-state.mjs restore NEW_DATABASE BACKUP.json`. Suspend dispatch and use only one registry. Check the restored task count and run `doctor` on active tasks before switching. Restore rejects conflicting reservations atomically using recorded keys, available canonical paths and local directory identities. It preserves unresolved executions, writer reservations and their recorded paths. A restored writer whose original location or identity changed blocks new writer assignments until the coordinator reconciles it. Never restore a snapshot alongside a registry that is still dispatching tasks.

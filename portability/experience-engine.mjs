@@ -1,3 +1,4 @@
+import { changeLearning, findLearning, learningHistory, readLessons, updateLessons } from './experience-lifecycle.mjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -102,18 +103,12 @@ export function deleteProjectExperiences(storeDir, { projectId, actorId }) {
   const sessionsDir = path.join(storeDir, 'sessions');
   if (fs.existsSync(sessionsDir)) fs.rmSync(sessionsDir, { recursive: true, force: true });
 
-  let approvedRemoved = 0;
-  const approvedFile = path.join(storeDir, 'collective', 'approved-lessons.json');
-  if (fs.existsSync(approvedFile)) {
-    const current = JSON.parse(fs.readFileSync(approvedFile, 'utf8'));
-    const kept = current.filter((item) => item.projectHash !== state.projectHash);
-    approvedRemoved = current.length - kept.length;
-    if (kept.length === 0) {
-      fs.rmSync(approvedFile, { force: true });
-    } else if (approvedRemoved > 0) {
-      fs.writeFileSync(approvedFile, JSON.stringify(kept, null, 2) + '\n', 'utf8');
-    }
-  }
+  const approvedRemoved = updateLessons(storeDir, records => {
+    const kept = records.filter(item => item.projectHash !== state.projectHash);
+    const count = records.length - kept.length;
+    if (count) records.splice(0, records.length, ...kept);
+    return count;
+  }, { removeEmpty: true });
 
   let rejectedRemoved = 0;
   const rejectedFile = path.join(storeDir, 'rejected', 'lessons.jsonl');
@@ -519,10 +514,6 @@ export function approveCandidateToCollective(storeDir, candidate, { reviewerId, 
   const expectedHash = computeVerificationIntegrityHash(candidate, hv.testSha256, hv.evidenceSha256);
   requireThat(hv.verificationSeal === expectedHash, 'Candidate or verification integrity hash mismatch');
 
-  const dir = path.join(storeDir, 'collective');
-  fs.mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, 'approved-lessons.json');
-  const current = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : [];
   const lesson = {
     id: candidate.id,
     projectHash: candidate.projectHash || null,
@@ -539,15 +530,37 @@ export function approveCandidateToCollective(storeDir, candidate, { reviewerId, 
     verificationSeal: hv.verificationSeal,
     approvedAt: new Date().toISOString(),
   };
-  const updated = [...current.filter((item) => item.id !== lesson.id), lesson];
-  fs.writeFileSync(file, JSON.stringify(updated, null, 2) + '\n', 'utf8');
+  updateLessons(storeDir, records => {
+    const index = records.findIndex(item => item.id === lesson.id);
+    requireThat(index < 0 || records[index].lifecycle === undefined, 'Lesson ID belongs to reviewed learning');
+    if (index >= 0) records.splice(index, 1);
+    records.push(lesson);
+  });
   return lesson;
+}
+
+export function manageLearning(storeDir, { projectId, action, request, actorId, repoRoot, scope, query = '', id }) {
+  const assertConsent = () => requireThat(getConsent(storeDir, projectId).optedIn, 'Project experience learning requires opt-in');
+  assertConsent();
+  const projectHash = hashIdentifier(projectId);
+  if (action === 'update') {
+    requireThat(typeof actorId === 'string' && actorId.trim().length >= 3 && actorId.length <= 120
+      && !/^(?:auto|bot|system|agent|ai|llm|hook|ci)$/i.test(actorId.trim()), 'Explicit actor ID required');
+    return changeLearning(storeDir, request, { projectHash, actor: hashIdentifier(actorId.trim().toLowerCase()),
+      repo: repoRoot, checkText: assertSafeText, assertConsent });
+  }
+  if (action === 'history') return learningHistory(storeDir, { projectHash, id });
+  requireThat(action === 'find' || action === 'show', 'Unknown learning command');
+  requireThat(typeof scope === 'string' && /^[a-z0-9][a-z0-9-]{0,79}$/.test(scope), 'Exact applicability scope required');
+  requireThat(typeof query === 'string' && query.length <= 240, 'Learning query exceeds 240 characters');
+  if (action === 'show') requireThat(typeof id === 'string' && id.length > 0, 'Learning ID required');
+  return findLearning(storeDir, { projectHash, scope, terms: [...new Set(query.toLowerCase().match(/[a-z0-9]+/g))],
+    id: action === 'show' ? id : undefined });
 }
 
 export function retrieveLessons(storeDir, query, { projectHash = null } = {}) {
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const collectiveFile = path.join(storeDir, 'collective', 'approved-lessons.json');
-  const collective = fs.existsSync(collectiveFile) ? JSON.parse(fs.readFileSync(collectiveFile, 'utf8')) : [];
+  const collective = readLessons(storeDir).filter(lesson => lesson.lifecycle === undefined);
   const project = projectHash ? loadProjectExperiences(storeDir, projectHash) : [];
 
   const score = (text) => terms.filter((t) => text.toLowerCase().includes(t)).length;

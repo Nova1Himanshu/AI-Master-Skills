@@ -28,6 +28,8 @@ Replace the angle-bracket placeholders before executing. The args command valida
 
 The installer refuses merged inventories, linked directories and changed files. It leaves the parent .codex directory intact. It assumes exclusive filesystem access during operations. After interruption inspect partial files against the original preview before manual recovery. Do not run against an untrusted or concurrently modified tree.
 
+For applicable reviewed guidance, include its scope, lesson ID and revision in the handoff. The receiver can locate current guidance using the [Experience Engine workflow](experience-learning-lifecycle.md).
+
 ## Review boundary
 
 Derived from [Affaan Mustafa's ECC](https://github.com/affaan-m/ECC/tree/4adeee6732a12d1540f49a4d50a38ce8c97f9a53/agents) under [MIT](../skills/ecc-agent-orchestration/LICENSE). The license travels with the profiles. The preserved upstream-codex config references explorer, reviewer and docs_researcher. No upstream role body, hook, plugin, model setting, shell or MCP configuration is installed. The archived harness and agent packs remain passive.
