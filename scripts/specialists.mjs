@@ -1,4 +1,4 @@
-import { analyzeTaskSpecification, selectRelevantCapabilities } from '../portability/experience-engine.mjs';
+import { selectRelevantCapabilities } from '../portability/experience-engine.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -6,7 +6,7 @@ import { parse } from 'yaml';
 import { fileURLToPath } from 'node:url';
 import { readIndex } from './discover.mjs';
 import { digest, requireThat } from './registry.mjs';
-import { safeDirectory, regularFile, exists } from './portability.mjs';
+import { safeDirectory, regularFile, exists } from './portable-files.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const archive = 'skills/ecc-agent-orchestration';
@@ -19,7 +19,10 @@ const roles = [
 ];
 
 export function list() {
-  const index = readIndex(root);
+  return reviewedRoles(readIndex(root));
+}
+
+function reviewedRoles(index) {
   return roles.map(([name, source, skill, description]) => {
     requireThat(index.some(s => s.kind === 'skill' && s.name === skill && s.activation === 'manual'), 'Held skill: ' + skill);
     return { name: 'ams_' + name, source, skill, description,
@@ -73,15 +76,13 @@ export function sessionArgs(target) {
 
 export function adaptive(task, mode) {
   requireThat(['dynamic', 'registered'].includes(mode) && task?.trim(), 'Expected dynamic|registered and task');
-  const spec = analyzeTaskSpecification(task);
-  const { taskIntent, taskDomain, requiredCapabilities, requiredVerificationSurfaces } = spec;
+  const index = readIndex(root);
+  const retrieval = selectRelevantCapabilities(root, task, index, { limit: 3 });
+  const { taskIntent, taskDomain, requiredCapabilities, requiredVerificationSurfaces } = retrieval.taskSpec;
   const security = taskDomain === 'security' || requiredCapabilities.includes('security-hardening')
     || /\b(authorization|permissions?|access control|privacy|tenant|membership|revocation|owner.only)\b/i.test(task);
   const signals = { taskIntent, taskDomain, requiredCapabilities, requiredVerificationSurfaces, security };
 
-  // Selective assignment of relevant skills and knowledge (capability 2).
-  const index = readIndex(root);
-  const retrieval = selectRelevantCapabilities(root, task, index, { limit: 3 });
   const catalogSkills = retrieval.catalogSkills ?? [];
 
   // Map required capabilities and verification surfaces to relevant reviewed specialists.
@@ -99,7 +100,7 @@ export function adaptive(task, mode) {
   if (taskIntent === 'implement' || taskIntent === 'fix' || taskIntent === 'refactor') relevantRoles.add('implementation');
   if (requiredVerificationSurfaces.length >= 2 || security || requiredCapabilities.includes('regression-testing')) relevantRoles.add('verification');
 
-  const allRoles = list();
+  const allRoles = reviewedRoles(index);
   const specialists = allRoles.filter(r => relevantRoles.has(r.name.slice(4)));
 
   // Capability 5: avoid unnecessary delegation for simple tasks.

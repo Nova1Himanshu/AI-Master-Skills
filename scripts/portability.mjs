@@ -4,11 +4,13 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { discover, readIndex } from './discover.mjs';
 import { compare, digest, relativePath, requireThat, validName } from './registry.mjs';
+import { exists, maxBytes, regularFile, safeDirectory } from './portable-files.mjs';
+
+export { exists, regularFile, safeDirectory } from './portable-files.mjs';
 
 const library = fileURLToPath(new URL('../', import.meta.url));
 const management = '.agent-portability';
 const modes = new Set(['documentation', 'instructions', 'license', 'template', 'example']);
-const maxBytes = 2 * 1024 * 1024;
 const profiles = JSON.parse(fs.readFileSync(new URL('../portability/profiles.json', import.meta.url), 'utf8'));
 const byPath = (a, b) => compare(a.path, b.path);
 
@@ -19,36 +21,6 @@ function resolveProfile(id) {
 
 function requireId(id) {
   requireThat(validName(id), 'Expected a portable pack ID');
-}
-
-export function safeDirectory(directory) {
-  const resolved = path.resolve(directory);
-  // Walk every ancestor so symlinks and NTFS junctions fail closed even when
-  // Windows 8.3 short-path aliases (e.g. RUNNER~1) differ from native long names.
-  let current = resolved;
-  while (true) {
-    const stat = fs.lstatSync(current);
-    requireThat(stat.isDirectory() && !stat.isSymbolicLink(), 'Expected a real directory without linked ancestors');
-    const parent = path.dirname(current);
-    if (parent === current) break;
-    current = parent;
-  }
-  const real = fs.realpathSync.native(resolved);
-  const canonical = process.platform === 'win32'
-    ? fs.realpathSync(resolved).toLowerCase() === resolved.toLowerCase() &&
-      real.slice(0, 2).toLowerCase() === resolved.slice(0, 2).toLowerCase()
-    : real === resolved;
-  requireThat(canonical, 'Expected a real directory without linked ancestors');
-  return real;
-}
-
-export function regularFile(base, name) {
-  const relative = relativePath(name);
-  const file = path.join(base, relative);
-  safeDirectory(path.dirname(file));
-  const stat = fs.lstatSync(file);
-  requireThat(stat.isFile() && !stat.isSymbolicLink() && stat.size <= maxBytes, `Unsafe file or size: ${name}`);
-  return fs.readFileSync(file);
 }
 
 export function createPlan(root, index, { profile, id, selections }) {
@@ -103,10 +75,6 @@ export function createPlan(root, index, { profile, id, selections }) {
   const manifest = { version: 1, id, profile, delivery: 'passive', requested, entries: [...entries.values()].sort((a, b) => compare(a.name, b.name)),
     files: [...payload.values()].map(({ meta }) => meta).sort(byPath), blocked: [...blocked].sort(compare), bytes: size };
   return { manifest, sha256: digest(JSON.stringify(manifest)), payload };
-}
-
-export function exists(file) {
-  try { fs.lstatSync(file); return true; } catch (error) { if (error.code === 'ENOENT') return false; throw error; }
 }
 
 function managedPath(target, profile, create) {

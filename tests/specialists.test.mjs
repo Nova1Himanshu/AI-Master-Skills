@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { adaptive, inventory, list, manage, sessionArgs, handover, writeHandover, loadHandovers } from '../scripts/specialists.mjs';
 import { linkDirectory } from './support/directory-link.mjs';
 
@@ -11,6 +12,29 @@ function fixture(t) {
   fs.mkdirSync(path.join(dir, '.git'));
   return dir;
 }
+
+test('offline specialist routing reads the catalog once and needs no host profile', () => {
+  const source = `
+    import assert from 'node:assert/strict';
+    import fs from 'node:fs';
+    const read = fs.readFileSync;
+    let indexReads = 0;
+    fs.readFileSync = (filename, ...options) => {
+      const location = String(filename).replaceAll(String.fromCharCode(92), '/');
+      assert.ok(!location.endsWith('/portability/profiles.json'), 'Offline routing must not load host profiles');
+      if (location.endsWith('/SKILL_INDEX.json')) indexReads++;
+      return read(filename, ...options);
+    };
+    const { adaptive, list } = await import(${JSON.stringify(new URL('../scripts/specialists.mjs', import.meta.url).href)});
+    assert.ok(adaptive('Fix authorization and add regression tests', 'dynamic').specialists.length);
+    assert.equal(indexReads, 1);
+    assert.equal(list().length, 5);
+    assert.equal(indexReads, 2);
+  `;
+  const result = spawnSync(process.execPath, ['--input-type=module', '--eval', source], { encoding: 'utf8' });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stderr);
+});
 
 test('archive stays passive across all six profiles', () => {
   const rows = inventory();
