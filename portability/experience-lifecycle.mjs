@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { DatabaseSync } from 'node:sqlite';
 import { execFileSync } from 'node:child_process';
 import { exists, safeDirectory } from '../scripts/portable-files.mjs';
 
@@ -62,7 +61,9 @@ export function updateLessons(store, change, { removeEmpty = false, research = f
     }
   };
   for (const name of [lock, lock + '-journal', lock + '-wal', lock + '-shm']) requireRegular(name);
-  const db = new DatabaseSync(lock);
+  const sqlite = process.getBuiltinModule('node:sqlite');
+  requireValue(sqlite, 'Collective learning writes require Node with built-in SQLite support');
+  const db = new sqlite.DatabaseSync(lock);
   try {
     db.exec('PRAGMA busy_timeout=1000; PRAGMA trusted_schema=OFF; BEGIN IMMEDIATE');
     // A v1 writer does not participate in SQLite locking. Never clear its lock from here.
