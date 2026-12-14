@@ -5,8 +5,8 @@ export const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], {
   encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
 }).trim();
 
-export function worker(file) {
-  const child = fork(new URL('./task-state-worker.mjs', import.meta.url), [file], { execArgv: [], stdio: ['ignore', 'ignore', 'inherit', 'ipc'] });
+export function worker(file, args = []) {
+  const child = fork(new URL('./task-state-worker.mjs', import.meta.url), [file, ...args], { execArgv: [], stdio: ['ignore', 'ignore', 'inherit', 'ipc'] });
   let settled = false;
   const closed = once(child, 'exit').finally(() => { settled = true; });
   function receive() {

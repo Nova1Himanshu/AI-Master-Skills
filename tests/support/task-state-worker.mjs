@@ -1,5 +1,12 @@
 import { DatabaseSync } from 'node:sqlite';
-import { TaskRegistry } from '../../scripts/task-registry.mjs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const benchmarkRoot = process.argv[3];
+const metrics = benchmarkRoot ? await import('./task-benchmark-metrics.mjs') : null;
+const { TaskRegistry } = benchmarkRoot
+  ? await import(pathToFileURL(path.join(benchmarkRoot, 'scripts/task-registry.mjs')))
+  : await import('../../scripts/task-registry.mjs');
 
 const registry = new TaskRegistry(process.argv[2]);
 process.send({ ready: true });
@@ -16,14 +23,15 @@ process.once('message', ({ operation, updates, interrupt }) => {
       return execute.call(this, sql);
     };
   }
+  const finish = metrics?.startMetrics();
   const results = updates.map(({ id, input }) => {
     const start = performance.now();
     try {
       return { id, revision: registry[operation](id, input).revision, ms: performance.now() - start };
     } catch (error) {
-      return { id, error: error.message, ms: performance.now() - start };
+      return { id, error: error.message, ...(benchmarkRoot && { errcode: error.errcode }), ms: performance.now() - start };
     }
   });
   registry.close();
-  process.send({ results }, () => process.disconnect());
+  process.send({ results, ...(finish && { metrics: finish() }) }, () => process.disconnect());
 });
