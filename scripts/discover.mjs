@@ -29,29 +29,36 @@ export function discover(skills, args) {
   requireThat(/^(?:[1-9]|1[0-9]|20)$/.test(limit), '--limit must be an integer between 1 and 20');
   const query = [...new Set(tokens(positionals.join(' ')))];
   requireThat(query.length || kind || type || compatibility, 'Supply search terms or a catalog filter');
+  const hasQuery = query.length > 0;
+  const compatibilityFilter = compatibility?.toLowerCase();
   const results = [];
   for (const skill of skills) {
     if (kind && skill.kind !== kind) continue;
-    if (compatibility && !skill.compatibility.some((item) => item.toLowerCase() === compatibility.toLowerCase())) continue;
-    const resources = skill.resources.filter((file) => !type || file.type === type);
+    if (compatibilityFilter && !skill.compatibility.some((item) => item.toLowerCase() === compatibilityFilter)) continue;
+    const resources = type ? skill.resources.filter((file) => file.type === type) : skill.resources;
     if (!resources.length) continue;
-    const main = new Set(tokens([skill.name, ...skill.capabilities].join(' ')));
-    const detail = new Set(tokens([skill.description, ...skill.dependencies, ...skill.compatibility].join(' ')));
-    const candidates = resources.map((resource) => ({
-      resource,
-      keywords: new Set(tokens([resource.path, resource.type, resource.description, ...resource.capabilities].join(' '))),
-    }));
-    // By default a candidate must match every term in one entry/resource pair.
-    // Pass --any to allow partial multi-topic matches ranked by hit count.
-    const ranked = candidates.flatMap(({ resource, keywords }) => {
-      const weights = query.map((term) => (main.has(term) ? 5 : 0) + (detail.has(term) ? 2 : 0) + (keywords.has(term) ? 3 : 0));
-      if (!any && weights.includes(0)) return [];
-      if (any && query.length && weights.every((w) => w === 0)) return [];
-      const hits = weights.filter((w) => w > 0).length;
-      const score = weights.reduce((sum, weight) => sum + weight, 0);
-      const priority = query.some((term) => keywords.has(term)) ? 2 : Number(skill.entryPoints.includes(resource.path));
-      return [{ resource, hits, score, priority }];
-    }).sort((a, b) => b.hits - a.hits || b.priority - a.priority || b.score - a.score || compare(a.resource.path, b.resource.path));
+    const main = hasQuery ? new Set(tokens([skill.name, ...skill.capabilities].join(' '))) : null;
+    const detail = hasQuery ? new Set(tokens([skill.description, ...skill.dependencies, ...skill.compatibility].join(' '))) : null;
+    const ranked = [];
+    for (const resource of resources) {
+      const keywords = hasQuery ? new Set(tokens([resource.path, resource.type, resource.description, ...resource.capabilities].join(' '))) : null;
+      let hits = 0;
+      let score = 0;
+      let keywordMatch = false;
+      // A strict match needs every term in this entry/resource pair.
+      for (const term of query) {
+        const resourceMatch = keywords.has(term);
+        const weight = (main.has(term) ? 5 : 0) + (detail.has(term) ? 2 : 0) + (resourceMatch ? 3 : 0);
+        if (!weight && !any) break;
+        hits += Number(weight > 0);
+        score += weight;
+        keywordMatch ||= resourceMatch;
+      }
+      if (any ? hasQuery && hits === 0 : hits < query.length) continue;
+      const priority = keywordMatch ? 2 : Number(skill.entryPoints.includes(resource.path));
+      ranked.push({ resource, hits, score, priority });
+    }
+    ranked.sort((a, b) => b.hits - a.hits || b.priority - a.priority || b.score - a.score || compare(a.resource.path, b.resource.path));
     if (ranked.length) results.push({
       hits: Math.max(...ranked.map(({ hits }) => hits)),
       score: Math.max(...ranked.map(({ score }) => score)),
