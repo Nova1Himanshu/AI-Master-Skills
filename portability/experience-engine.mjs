@@ -1,4 +1,4 @@
-import { changeLearning, findLearning, learningHistory, readLessons, updateLessons } from './experience-lifecycle.mjs';
+import { changeLearning, findLearning, learningHistory, PROMOTION_DISABLED, updateLessons } from './experience-lifecycle.mjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -103,12 +103,13 @@ export function deleteProjectExperiences(storeDir, { projectId, actorId }) {
   const sessionsDir = path.join(storeDir, 'sessions');
   if (fs.existsSync(sessionsDir)) fs.rmSync(sessionsDir, { recursive: true, force: true });
 
-  const approvedRemoved = updateLessons(storeDir, records => {
+  const removeProjectLessons = research => updateLessons(storeDir, records => {
     const kept = records.filter(item => item.projectHash !== state.projectHash);
     const count = records.length - kept.length;
     if (count) records.splice(0, records.length, ...kept);
     return count;
-  }, { removeEmpty: true });
+  }, { removeEmpty: true, research });
+  const approvedRemoved = removeProjectLessons(false) + removeProjectLessons(true);
 
   let rejectedRemoved = 0;
   const rejectedFile = path.join(storeDir, 'rejected', 'lessons.jsonl');
@@ -504,42 +505,19 @@ export function recordRejectedLesson(storeDir, candidate) {
   return entry;
 }
 
-export function approveCandidateToCollective(storeDir, candidate, { reviewerId, confirmedHumanReview = false, approvalNote = '' }) {
-  requireThat(confirmedHumanReview === true, 'Explicit human review confirmation (confirmedHumanReview: true) is required');
-  requireThat(typeof reviewerId === 'string' && reviewerId.trim().length >= 3, 'Human reviewerId is required');
-  requireThat(!/^(?:auto|bot|system|agent|ai|llm|hook|ci)$/i.test(reviewerId.trim()), 'Automated reviewerId is not permitted');
-  requireThat(candidate.duplicateDetected !== true && candidate.status === 'verified_regression_only', 'Candidate must be verified and non-duplicate');
-  const hv = candidate.heldOutVerification;
-  requireThat(hv?.regressionPassed === true && hv?.staticSafetyChecked === true, 'Cannot approve unverified candidate');
-  const expectedHash = computeVerificationIntegrityHash(candidate, hv.testSha256, hv.evidenceSha256);
-  requireThat(hv.verificationSeal === expectedHash, 'Candidate or verification integrity hash mismatch');
-
-  const lesson = {
-    id: candidate.id,
-    projectHash: candidate.projectHash || null,
-    experienceId: candidate.experienceId || null,
-    action: candidate.action,
-    targetSkill: candidate.targetSkill,
-    title: candidate.title,
-    summary: candidate.summary,
-    instructions: candidate.instructions,
-    approvedBy: hashIdentifier(reviewerId.trim()),
-    approvalNote: redactSensitiveText(approvalNote, 200),
-    testSha256: hv.testSha256,
-    evidenceSha256: hv.evidenceSha256,
-    verificationSeal: hv.verificationSeal,
-    approvedAt: new Date().toISOString(),
-  };
-  updateLessons(storeDir, records => {
-    const index = records.findIndex(item => item.id === lesson.id);
-    requireThat(index < 0 || records[index].lifecycle === undefined, 'Lesson ID belongs to reviewed learning');
-    if (index >= 0) records.splice(index, 1);
-    records.push(lesson);
-  });
-  return lesson;
+export function approveCandidateToCollective() {
+  requireThat(false, PROMOTION_DISABLED);
 }
 
-export function manageLearning(storeDir, { projectId, action, request, actorId, repoRoot, scope, query = '', id }) {
+export function manageLearning(storeDir, options) {
+  return runLearning(storeDir, options, false);
+}
+
+export function manageReplayLearning(storeDir, options) {
+  return runLearning(storeDir, options, true);
+}
+
+function runLearning(storeDir, { projectId, action, request, actorId, repoRoot, scope, query = '', id }, research) {
   const assertConsent = () => requireThat(getConsent(storeDir, projectId).optedIn, 'Project experience learning requires opt-in');
   assertConsent();
   const projectHash = hashIdentifier(projectId);
@@ -547,28 +525,24 @@ export function manageLearning(storeDir, { projectId, action, request, actorId, 
     requireThat(typeof actorId === 'string' && actorId.trim().length >= 3 && actorId.length <= 120
       && !/^(?:auto|bot|system|agent|ai|llm|hook|ci)$/i.test(actorId.trim()), 'Explicit actor ID required');
     return changeLearning(storeDir, request, { projectHash, actor: hashIdentifier(actorId.trim().toLowerCase()),
-      repo: repoRoot, checkText: assertSafeText, assertConsent });
+      repo: repoRoot, checkText: assertSafeText, assertConsent, research });
   }
-  if (action === 'history') return learningHistory(storeDir, { projectHash, id });
+  if (action === 'history') return learningHistory(storeDir, { projectHash, id, research });
   requireThat(action === 'find' || action === 'show', 'Unknown learning command');
   requireThat(typeof scope === 'string' && /^[a-z0-9][a-z0-9-]{0,79}$/.test(scope), 'Exact applicability scope required');
   requireThat(typeof query === 'string' && query.length <= 240, 'Learning query exceeds 240 characters');
   if (action === 'show') requireThat(typeof id === 'string' && id.length > 0, 'Learning ID required');
   return findLearning(storeDir, { projectHash, scope, terms: [...new Set(query.toLowerCase().match(/[a-z0-9]+/g))],
-    id: action === 'show' ? id : undefined });
+    id: action === 'show' ? id : undefined, research });
 }
 
 export function retrieveLessons(storeDir, query, { projectHash = null } = {}) {
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const collective = readLessons(storeDir).filter(lesson => lesson.lifecycle === undefined);
   const project = projectHash ? loadProjectExperiences(storeDir, projectHash) : [];
 
   const score = (text) => terms.filter((t) => text.toLowerCase().includes(t)).length;
   return {
-    collective: collective
-      .map((l) => ({ ...l, hits: score(`${l.title} ${l.summary} ${l.instructions}`) }))
-      .filter((l) => l.hits > 0)
-      .sort((a, b) => b.hits - a.hits),
+    collective: [],
     project: project
       .map((p) => ({ ...p, hits: score(`${p.taskDomain} ${p.taskSummary} ${p.observation}`) }))
       .filter((p) => p.hits > 0)

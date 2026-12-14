@@ -9,7 +9,11 @@ function git(directory, args) {
     if (/^GIT_/i.test(key) && !['GIT_OPTIONAL_LOCKS', 'GIT_TERMINAL_PROMPT'].includes(key)) delete env[key];
   }
   const result = spawnSync('git', ['-C', directory, ...args], { encoding: 'utf8', windowsHide: true, timeout: 10000, env });
-  check(!result.error, 'Unable to complete Git inspection');
+  if (result.error) {
+    const code = result.error.code;
+    const detail = typeof code === 'string' && /^[A-Z0-9_]+$/.test(code) ? code : 'SPAWN_ERROR';
+    check(false, 'Unable to complete Git inspection (' + args[0] + ', ' + detail + ')');
+  }
   return result.status === 0 ? result.stdout.trim() : null;
 }
 

@@ -1,19 +1,22 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
 import { execFileSync } from 'node:child_process';
-import { safeDirectory } from '../scripts/portable-files.mjs';
+import { exists, safeDirectory } from '../scripts/portable-files.mjs';
 
 const MAX_BYTES = 16 * 1024 * 1024;
 const digest = data => createHash('sha256').update(data).digest('hex');
-const fileOf = store => path.join(store, 'collective', 'approved-lessons.json');
+const fileOf = (store, research = false) => path.join(store, 'collective',
+  research ? 'replay-lessons.json' : 'approved-lessons.json');
+export const PROMOTION_DISABLED = 'Operational learning promotion is disabled: no trusted reviewer authorization is configured';
 const idPattern = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const requireValue = (condition, message) => {
   if (!condition) throw Object.assign(new Error(message), { code: 'EXPERIENCE_LIFECYCLE' });
 };
 
-export function readLessons(store) {
-  const file = fileOf(store);
+export function readLessons(store, { research = false } = {}) {
+  const file = fileOf(store, research);
   let bytes;
   try {
     safeDirectory(path.dirname(file));
@@ -41,40 +44,49 @@ export function readLessons(store) {
   return records;
 }
 
-export function updateLessons(store, change, { removeEmpty = false } = {}) {
-  const file = fileOf(store);
-  const lock = file + '.lock';
-  let ancestor = path.dirname(file);
-  while (!fs.existsSync(ancestor) && path.dirname(ancestor) !== ancestor) {
-    ancestor = path.dirname(ancestor);
-  }
+// SQLite owns the writer lock. The JSON snapshot remains the only lesson data.
+export function updateLessons(store, change, { removeEmpty = false, research = false } = {}) {
+  const file = fileOf(store, research);
+  const directory = path.dirname(file);
+  let ancestor = directory;
+  while (!exists(ancestor) && path.dirname(ancestor) !== ancestor) ancestor = path.dirname(ancestor);
   safeDirectory(ancestor);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  safeDirectory(path.dirname(file));
-  try { fs.mkdirSync(lock); } catch (error) {
-    if (error.code === 'EEXIST') requireValue(false, 'Collective store busy or interrupted; confirm writer stop before lock recovery');
-    throw error;
-  }
-  const temp = path.join(lock, randomUUID() + '.json');
+  fs.mkdirSync(directory, { recursive: true });
+  safeDirectory(directory);
+  const lock = path.join(directory, 'writer.sqlite');
+  const pending = file + '.pending';
+  const requireRegular = name => {
+    if (exists(name)) {
+      const stat = fs.lstatSync(name);
+      requireValue(stat.isFile() && !stat.isSymbolicLink() && stat.nlink === 1, 'Unsafe collective writer file');
+    }
+  };
+  for (const name of [lock, lock + '-journal', lock + '-wal', lock + '-shm']) requireRegular(name);
+  const db = new DatabaseSync(lock);
   try {
-    fs.writeFileSync(path.join(lock, 'owner'), String(process.pid), { flag: 'wx' });
-    const records = readLessons(store);
+    db.exec('PRAGMA busy_timeout=1000; PRAGMA trusted_schema=OFF; BEGIN IMMEDIATE');
+    // A v1 writer does not participate in SQLite locking. Never clear its lock from here.
+    requireValue(!exists(fileOf(store) + '.lock'), 'Legacy collective writer lock present; complete offline migration before writing');
+    requireRegular(pending);
+    const records = readLessons(store, { research });
     const result = change(records);
+    if (exists(pending)) fs.unlinkSync(pending);
     if (removeEmpty && records.length === 0) {
       fs.rmSync(file, { force: true });
       return result;
     }
     const bytes = JSON.stringify(records) + '\n';
     requireValue(Buffer.byteLength(bytes) <= MAX_BYTES, 'Collective store exceeds 16 MiB');
-    const fd = fs.openSync(temp, 'wx', 0o600);
+    const fd = fs.openSync(pending, 'wx', 0o600);
     try {
       fs.writeFileSync(fd, bytes);
       fs.fsyncSync(fd);
     } finally { fs.closeSync(fd); }
-    fs.renameSync(temp, file);
+    fs.renameSync(pending, file);
     return result;
   } finally {
-    fs.rmSync(lock, { recursive: true, force: true });
+    // There are no database writes to commit. Closing releases the OS lock.
+    db.close();
   }
 }
 
@@ -111,9 +123,10 @@ const edges = {
   approved: ['withdrawn'],
 };
 
-export function changeLearning(store, request, { projectHash, actor, repo, checkText, assertConsent, now = new Date() }) {
+export function changeLearning(store, request, { projectHash, actor, repo, checkText, assertConsent, research = false, now = new Date() }) {
   requireValue(request && typeof request === 'object' && !Array.isArray(request), 'Expected a learning update object');
   const { action, id, revision } = request;
+  requireValue(research || ['capture', 'candidate', 'rejected'].includes(action), PROMOTION_DISABLED);
   requireValue(typeof id === 'string' && idPattern.test(id), 'Invalid learning ID');
   checkText(id, 'ID');
   const timestamp = now.toISOString();
@@ -149,6 +162,7 @@ export function changeLearning(store, request, { projectHash, actor, repo, check
     }
     requireValue(prior?.lifecycle === 1 && prior.projectHash === projectHash && prior.revision === revision,
       'Unknown learning or stale revision');
+    requireValue(research || ['captured', 'candidate'].includes(prior.state), 'Historical approvals are read-only');
     requireValue(edges[prior.state]?.includes(action), 'Invalid lifecycle transition');
     const reason = clean(request.reason, 'reason', 240);
     if (action === 'candidate') {
@@ -159,15 +173,16 @@ export function changeLearning(store, request, { projectHash, actor, repo, check
         && !(item.state === 'approved' && item.topic === prior.topic
           && request.supersedes?.id === item.id && request.supersedes.revision === item.revision)), 'Duplicate candidate instructions');
     }
-    if (action === 'validated' || action === 'approved' || action === 'withdrawn') {
-      requireValue(request.confirmedHumanReview === true && actor !== prior.author, 'Independent human review required');
-    }
     if (action === 'validated') {
-      requireValue(request.finding === 'supported-engineering-lesson' && request.regressionPassed === true,
-        'Validation requires a supported engineering lesson and passing regression; inconclusive or skill-use evidence is ineligible');
-      return save({ ...prior, evidence: checkEvidence(repo, request.evidence) }, action, reason);
+      const verification = request.verification;
+      requireValue(verification?.procedure === 'historical-replay' && verification.result === 'simulated'
+        && verification.subject === prior.seal, 'Simulation must identify the exact candidate revision and replay procedure');
+      return save({ ...prior, verification: { procedure: verification.procedure, result: verification.result,
+        subject: verification.subject }, evidence: checkEvidence(repo, request.evidence) }, action, reason);
     }
     if (action === 'approved') {
+      requireValue(prior.verification?.result === 'simulated' && request.validationSeal === prior.seal,
+        'Simulation approval requires the exact validation seal');
       checkEvidence(repo, prior.evidence);
       const until = new Date(request.reviewBy);
       requireValue(typeof request.reviewBy === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(request.reviewBy)
@@ -182,12 +197,13 @@ export function changeLearning(store, request, { projectHash, actor, repo, check
       return save({ ...prior, reviewBy: request.reviewBy, supersedes: old?.id ?? null }, action, reason);
     }
     return save(prior, action, reason);
-  });
+  }, { research });
 }
 
-export function findLearning(store, { projectHash, scope, terms, id, now = new Date() }) {
-  const eligible = readLessons(store).filter(record => record.lifecycle === 1 && record.projectHash === projectHash
-    && record.scope === scope && record.state === 'approved' && new Date(record.reviewBy) > now);
+export function findLearning(store, { projectHash, scope, terms, id, research = false, now = new Date() }) {
+  if (!research) return id ? null : [];
+  const eligible = readLessons(store, { research }).filter(record => record.lifecycle === 1 && record.projectHash === projectHash
+    && record.scope === scope && record.verification?.result === 'simulated' && record.state === 'approved' && new Date(record.reviewBy) > now);
   if (id) return eligible.find(record => record.id === id) ?? null;
   if (!terms.length) return [];
   return eligible.map(({ id, revision, topic, title, summary, reviewBy }) => {
@@ -196,8 +212,8 @@ export function findLearning(store, { projectHash, scope, terms, id, now = new D
   }).filter(record => record.hits).sort((a, b) => b.hits - a.hits || a.id.localeCompare(b.id)).slice(0, 3);
 }
 
-export function learningHistory(store, { projectHash, id }) {
+export function learningHistory(store, { projectHash, id, research = false }) {
   requireValue(typeof id === 'string' && idPattern.test(id), 'Invalid learning ID');
-  return readLessons(store).find(record => record.lifecycle === 1 && record.projectHash === projectHash
+  return readLessons(store, { research }).find(record => record.projectHash === projectHash
     && record.id === id) ?? null;
 }

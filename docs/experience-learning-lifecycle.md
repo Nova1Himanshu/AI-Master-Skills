@@ -1,43 +1,39 @@
-# Experience Engine reviewed learning
+# Experience Engine learning lifecycle
 
-## Reviewed learning lifecycle
+## Trust boundary and promotion invariant
 
-This workflow uses the existing project Experience Engine store and opt-in. It runs locally and requires neither native hooks nor a provider call. Use `npm run experience -- enable --project <checkout> --actor <id>` only with project consent.
+Operational promotion is disabled. The Experience CLI and the earlier collective approval API can neither validate nor approve operational guidance. The task registry's exact-SHA gate binds coordinator-attested owner approval to a Git candidate and target. Its actor strings are supplied by clients and do not authenticate a reviewer or authorize a lesson. Experience actor names are similarly unverified labels, even when hashed. A process can present several names. A boolean confirmation or a matching hash cannot establish independence.
 
-| State | Entry and effect |
-| --- | --- |
-| Captured | A bounded observation with an outcome, scope, topic, proposed instructions and limitations. |
-| Candidate | Nominated for review. Normalized duplicate instructions in an active record are rejected. |
-| Validated | An independent human attests that pinned history and a passing regression support the lesson within its stated conditions. |
-| Approved | An independent human explicitly approves the validated record. The engine checks the evidence again and requires a UTC review date within one year. |
-| Superseded | An explicitly named predecessor and exact revision are replaced atomically. Its evidence and history remain available. |
-| Rejected or withdrawn | Rejection ends a pending record. Independent withdrawal removes approved guidance from retrieval. Neither action revives another record. |
+Operational promotion would require an authorization boundary that can establish reviewer authority and independence from the author. A review must bind the exact project, applicability scope, lesson ID and revision, full lesson digest, and digest of the complete evidence package. That package must identify the actual verification procedure and version, its execution and subject, the outcome, and relevant pinned inputs and outputs. The reviewer must establish that the procedure ran successfully and supports the particular lesson within its stated scope. Changed bindings, stale revisions, and reused authorizations must fail before any state change. Content hashes establish which bytes were reviewed. They cannot establish that a regression ran, passed, or tested the stated claim. Missing, unrelated, failed, inconclusive and simulated evidence is ineligible.
 
-Use a JSON request file with `npm run experience -- learning-update --project <checkout> --actor <id> --input <request.json>`. Capture contains `action:"capture"`, `revision:null`, a new `id`, `topic`, `scope`, `outcome` (success, failure, partial or blocked), `title`, `summary`, `instructions` and `limitations`. IDs, topics and scopes are lowercase slugs. Every later request supplies `id`, the current integer `revision`, an `action` from `candidate/validated/approved/rejected/withdrawn`, and a `reason`.
+## Capture, history and experimental replay
 
-Validation, approval and withdrawal require `confirmedHumanReview:true` and an actor distinct from the author. Validation requires `finding:"supported-engineering-lesson"`, `regressionPassed:true`, and an `evidence` array containing a `history` then a `regression` reference. Each reference has `role`, full `commit`, Git-relative `path`, and `sha256` of its exact Git blob. Use distinct regular source or evidence paths. The reviewer must inspect the history, reproduce or independently check the regression, and judge whether it supports the proposed guidance. A checksum detects changed bytes. The reviewer attestation supplies the semantic judgment. Self-report, inconclusive trials, unsupported application and artifact correctness alone are insufficient. The engine never executes evidence files. Historical traces stay at their original locations.
-
-Approval adds `reviewBy:"YYYY-MM-DD"`. Within a project, scope and topic, only one approved record may exist. Potential contradictions under other topics require reviewer judgment. Revalidate by capturing a new ID. For identical guidance, pass `supersedes:{id,revision}` at nomination to identify the approved version being revalidated. At approval supply the current predecessor ID and revision whenever an approved predecessor exists. Expiry hides guidance from normal retrieval and leaves history and the supersession requirement intact. After a withdrawal, rollback requires a fresh review and approval.
+With project consent, the CLI accepts capture, nomination and rejection. Capture includes a new slug ID, null revision, topic, scope, outcome, title, summary, instructions and limitations. Later updates require the exact revision, ID, action and a reason. Normalized duplicate pending instructions within a scope are rejected. Existing history, evidence, revision seals and terminal states remain readable by ID under the opted-in project. Previously approved records are archival. Existing hook and specialist project observations still use their project-local paths. The task registry retains ownership, checkpoints and Git-integration approvals.
 
 ```sh
+npm run experience -- learning-update --project <checkout> --actor <label> --input <request.json>
+npm run experience -- learning-history --project <checkout> --candidate <id>
 npm run experience -- learning-find --project <checkout> --scope task-registry --query "writer relocation"
 npm run experience -- learning-show --project <checkout> --scope task-registry --candidate <id>
-npm run experience -- learning-history --project <checkout> --candidate <id>
 ```
 
-Find matches words from the topic and title and returns up to three metadata results. Show loads exactly one approved, unexpired record for the named scope. History can inspect an individual inactive record for audit and recovery. In a task checkpoint or specialist handoff, pass the lesson ID, scope and revision alongside the query or decision. The receiving session opens the same opted-in project store and checks the current approval and applicability. Task state and approval remain in the task registry. Curated guidance requires explicit retrieval. Existing host hooks and legacy transfer candidates retain their earlier behavior.
+Find and show retain their scoped interfaces and return empty results while operational promotion is disabled. History is for inspection and can be cited as historical evidence in handoffs. It conveys no operational approval. The previous collective hook path excludes archived guidance.
 
-### Local integrity and recovery
+The research harness calls a separate replay interface with a separate snapshot. Replay records label the historical procedure and simulated result explicitly and bind validation to the candidate seal. Simulated approvals require the exact validation seal, mutually exclusive topic/scope approvals, and a UTC review date. Supersession retains the predecessor's history, and withdrawal and expiry remove it from research retrieval. Replay returns up to three scoped metadata records, with full instructions obtained separately. Copying a replay snapshot to the operational path or restoring pre-upgrade data cannot make either eligible. Replaying pinned files checks integrity and transfer mechanics. It does not run those files or establish semantic relevance, reviewer identity, or effectiveness.
 
-Curated records and legacy approvals share `.experience-store/collective/approved-lessons.json`. Every curated record has a lifecycle version and checksum. Mutations use one exclusive filesystem lock, an exact revision check, and a flushed replacement in the same filesystem. Contending clients receive a busy error and must reload state before retrying. Readers see a complete previous or new snapshot. A pinned-source check occurs during validation and approval. This is a local-filesystem design with cooperating clients and trusted local writers. Actor IDs and attestations are operator-provided, and checksums are not signatures. External file writes, shared network filesystems and power-loss durability are outside the guarantee. Consent and other existing project logs have their own write paths.
+## Local recovery and migration
 
-An interrupted writer can leave `approved-lessons.json.lock`, including an owner PID hint and an incomplete replacement. Confirm all project Experience Engine writers have stopped, inspect the current snapshot with the CLI, then remove only that lock directory and reload the record before retrying. A PID hint alone cannot confirm termination. A corrupt snapshot blocks reads and writes. Recover from a known-good local backup after reviewing the missing revisions. Project deletion removes its lessons and follows the existing consent/deletion workflow.
+The existing JSON snapshots hold all lesson data. The separate `writer.sqlite` file uses the same built-in Node SQLite facility as the task registry and adds no data schema or dependency. It holds an OS-managed write reservation around the whole read, validation, revision check and replacement. A transaction on the same lock serializes operational and research writers. Closing the handle, including at process termination, releases the lock. An interrupted temporary file is replaced by the next cooperating writer under the lock. Readers see a complete previous or new snapshot. A corrupt snapshot blocks writes and history reads. Use Node 22.13 or later for unflagged SQLite, with 22.22 and 24.22 as verification runtimes.
 
-Snapshot size is capped at 16 MiB. Reads verify records and scan the snapshot; mutations serialize and rewrite it. Use a local, opted-in project at bounded size. Use the synthetic benchmark below to evaluate larger workloads before relying on the store for them. There is no automatic synchronization or publishing.
+Stop all earlier Engine versions before upgrading. Earlier versions use a separate directory lock and would bypass the new writer protocol. If `approved-lessons.json.lock` exists, new writers fail closed. There is no Engine command to remove it. A trusted local administrator must establish that the earlier writer and any clients running the older protocol have stopped before handling an orphaned lock offline. A stored PID alone is insufficient. Existing JSON is read in place, so there is no conversion and the original evidence remains untouched. Avoid concurrently running versions that use different writer protocols.
+
+The lock applies to cooperating clients on local Windows and Linux filesystems. It does not fence external processes that replace paths, ignore the lock, run older code, or modify evidence. Network filesystems and power-loss durability are outside the verified envelope. For backup or restoration, quiesce all writers, validate the snapshots and their provenance, then restore the applicable JSON files. Leave the live lock database alone. A missing or corrupt backup cannot authorize operational promotion. Consent and other project logs retain their own maintenance boundaries.
+
+## Scalability
+
+Each snapshot retains the 16 MiB cap. Reads verify and linearly scan records. Each update serializes and rewrites the entire affected snapshot while holding the shared writer lock. The prior benchmark measured the same JSON scanning and replacement model with the original lock protocol; its timings do not measure the SQLite reservation or the extra verification metadata. The replay and benchmark are available for deterministic, local investigation.
 
 ```sh
 node capabilities/foundation-008/replay.mjs
 node capabilities/foundation-008/benchmark.mjs
 ```
-
-Replay needs the pinned Git history, including the held review commit. Its simulated reviewers operate in a temporary store and check pinned provenance and retrieval from fresh processes. It runs no native trials, performs no production approvals, and measures no causal effect on agent performance.

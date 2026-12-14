@@ -149,7 +149,7 @@ export function runExperienceCli(argv = process.argv.slice(2)) {
     const candidates = loadLocalCandidates(storeDir, projectHash);
     const lessons = readLessons(storeDir);
     const rejectedFile = path.join(storeDir, 'rejected', 'lessons.jsonl');
-    const approvedCount = lessons.filter(lesson => lesson.lifecycle === undefined || lesson.state === 'approved').length;
+    const archivedApprovalCount = lessons.filter(lesson => lesson.lifecycle === undefined || lesson.state === 'approved').length;
     const rejectedCount = fs.existsSync(rejectedFile) ? fs.readFileSync(rejectedFile, 'utf8').trim().split('\n').filter(Boolean).length : 0;
     const hooks = readJsonSafe(hooksFile, {});
     const hooksEnabled = Boolean(hooks['experience-observer'] && hooks['experience-observer'].enabled !== false);
@@ -162,7 +162,9 @@ export function runExperienceCli(argv = process.argv.slice(2)) {
       hooksEnabled,
       experienceCount: experiences.length,
       candidateCount: candidates.length,
-      approvedCount,
+      approvedCount: 0,
+      operationalPromotion: 'disabled',
+      archivedApprovalCount,
       rejectedCount,
     };
   }

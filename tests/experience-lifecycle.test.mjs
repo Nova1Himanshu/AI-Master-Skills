@@ -6,9 +6,9 @@ import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { hashIdentifier, manageLearning, retrieveLessons, setConsent } from '../portability/experience-engine.mjs';
+import { hashIdentifier, manageLearning, manageReplayLearning, retrieveLessons, setConsent } from '../portability/experience-engine.mjs';
 
-import { findLearning } from '../portability/experience-lifecycle.mjs';
+import { findLearning, readLessons } from '../portability/experience-lifecycle.mjs';
 
 const project = fs.mkdtempSync(path.join(os.tmpdir(), 'ams-learning-'));
 const projectId = path.basename(project);
@@ -26,6 +26,8 @@ git('init', '-q');
 const artifacts = [['history', 'incident.md', 'A fixture records two simultaneous grants.\n'],
   ['regression', 'check.mjs', 'A fixture asserts one successful grant.\n']];
 for (const [, file, text] of artifacts) fs.writeFileSync(path.join(project, file), text);
+const unrelatedText = 'A separate fixture verifies formatting of monetary amounts.\n';
+fs.writeFileSync(path.join(project, 'currency.md'), unrelatedText);
 git('-c', 'core.autocrlf=false', 'add', '.');
 git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', '-c', 'commit.gpgsign=false',
   'commit', '-qm', 'Independent fixture evidence');
@@ -35,7 +37,7 @@ const evidence = artifacts.map(([role, file, body]) => ({ role, path: file, comm
 test.after(() => fs.rmSync(project, { recursive: true, force: true }));
 
 function update(request, actorId = 'lesson-author') {
-  return manageLearning(store, { projectId, action: 'update', request, actorId, repoRoot: project });
+  return manageReplayLearning(store, { projectId, action: 'update', request, actorId, repoRoot: project });
 }
 
 function capture(id, overrides = {}) {
@@ -47,16 +49,20 @@ function capture(id, overrides = {}) {
 }
 
 function transition(id, revision, action, extra = {}) {
-  return { id, revision, action, reason, confirmedHumanReview: true, ...extra };
+  return { id, revision, action, reason, ...extra };
 }
 
 function validation(id, extra = {}) {
-  return transition(id, 2, 'validated', { evidence, regressionPassed: true,
-    finding: 'supported-engineering-lesson', ...extra });
+  return transition(id, 2, 'validated', { evidence, verification: {
+    procedure: 'historical-replay', result: 'simulated', subject: query('history', id).seal }, ...extra });
+}
+
+function approval(id, extra = {}) {
+  return transition(id, 3, 'approved', { reviewBy: deadline, validationSeal: query('history', id).seal, ...extra });
 }
 
 function query(action, id) {
-  return manageLearning(store, { projectId, action, id, scope: 'task-registry', query: 'relocation ownership' });
+  return manageReplayLearning(store, { projectId, action, id, scope: 'task-registry', query: 'relocation ownership' });
 }
 
 function child(args) {
@@ -71,54 +77,117 @@ function child(args) {
   });
 }
 
-test('independent process retrieves only approved scoped guidance; invalid evidence and duplicates stay ineligible', async () => {
+test('simulation validates pinned inputs and transfers sparse, scoped metadata to a fresh process', async () => {
   assert.throws(() => update(capture('relocation')), /requires opt-in/);
   setConsent(store, { projectId, actorId: 'owner', optedIn: true });
   assert.equal(update(capture('relocation')).state, 'captured');
   assert.equal(update(transition('relocation', 1, 'candidate')).state, 'candidate');
-  assert.throws(() => update(validation('relocation')), /Independent human/);
+  const good = validation('relocation');
   for (const extra of [
-    { finding: 'inconclusive-experiment' }, { finding: 'self-reported-skill-use' }, { regressionPassed: false },
+    { verification: { ...good.verification, result: 'failed' } },
+    { verification: { ...good.verification, result: 'inconclusive' } },
+    { verification: { ...good.verification, subject: 'different-revision' } },
     { evidence: [] }, { evidence: [evidence[0], { ...evidence[1], sha256: '0'.repeat(64) }] },
     { evidence: [evidence[0], { ...evidence[1], path: 'unavailable.mjs' }] },
-  ]) assert.throws(() => update(validation('relocation', extra), reviewer), /evidence|Validation|references/i);
+  ]) assert.throws(() => update(validation('relocation', extra), reviewer), /evidence|Simulation|references/i);
   assert.deepEqual(query('find'), []);
-  update(validation('relocation'), reviewer);
+  update(good, reviewer);
   assert.equal(query('show', 'relocation'), null);
-  update(transition('relocation', 3, 'approved', { reviewBy: deadline }), reviewer);
-  assert.equal(retrieveLessons(store, 'ownership').collective.length, 0);
+  assert.throws(() => update(approval('relocation', { validationSeal: good.verification.subject }), reviewer), /exact validation seal/);
+  const approved = approval('relocation');
+  update(approved, reviewer);
+  assert.throws(() => update(approved, reviewer), /stale revision/);
+  assert.deepEqual(retrieveLessons(store, 'ownership').collective, []);
   update(capture('duplicate'));
   assert.throws(() => update(transition('duplicate', 1, 'candidate')), /Duplicate/);
-  const cliFind = await child([cli, 'learning-find', '--project', project, '--scope', 'task-registry', '--query', 'ownership']);
-  assert.equal(cliFind.code, 0, cliFind.stderr);
-  const [found] = JSON.parse(cliFind.stdout).learning;
-  assert.equal(found.id, 'relocation');
-  assert.equal(found.instructions, undefined);
-  const cliShow = await child([cli, 'learning-show', '--project', project, '--scope', 'task-registry', '--candidate', found.id]);
-  assert.equal(cliShow.code, 0, cliShow.stderr);
-  assert.match(JSON.parse(cliShow.stdout).learning.instructions, /competing writer/);
-  assert.equal(manageLearning(store, { projectId, action: 'show', id: found.id, scope: 'another-project' }), null);
+  const engine = new URL('../portability/experience-engine.mjs', import.meta.url).href;
+  const fresh = await child(['--input-type=module', '-e', `
+    import { manageReplayLearning } from ${JSON.stringify(engine)};
+    const [store, projectId] = process.argv.slice(1);
+    const options = { projectId, scope: 'task-registry', query: 'ownership' };
+    const [match] = manageReplayLearning(store, { ...options, action: 'find' });
+    console.log(JSON.stringify({ match, full: manageReplayLearning(store, { ...options, action: 'show', id: match.id }),
+      other: manageReplayLearning(store, { ...options, action: 'show', id: match.id, scope: 'unrelated' }) }));
+  `, store, projectId]);
+  assert.equal(fresh.code, 0, fresh.stderr);
+  const { match, full, other } = JSON.parse(fresh.stdout);
+  assert.equal(match.id, 'relocation');
+  assert.equal(match.instructions, undefined);
+  assert.match(full.instructions, /competing writer/);
+  assert.equal(other, null);
+});
+
+test('operational promotion blocks all reviewer claims, evidence and restored approvals', async () => {
+  const operational = (action, fields) => manageLearning(store, { projectId, repoRoot: project,
+    action, scope: 'task-registry', query: 'ownership', ...fields });
+  const write = (request, actorId = 'lesson-author') => operational('update', { request, actorId });
+  write(capture('operational'));
+  const candidate = write(transition('operational', 1, 'candidate'));
+  const unrelated = [evidence[0], { role: 'regression', path: 'currency.md', commit, sha256: sum(unrelatedText) }];
+  for (const { actor, action, fields } of [
+    { actor: 'lesson-author', action: 'approved' },
+    { actor: 'made-up-reviewer', action: 'approved' },
+    { actor: 'claimed-owner', action: 'approved', fields: { confirmedHumanReview: true } },
+    { actor: 'lesson-author', action: 'validated', fields: { evidence } },
+    { actor: 'claimed-reviewer', action: 'validated', fields: { evidence, regressionPassed: false } },
+    { actor: 'claimed-reviewer', action: 'validated', fields: { evidence, finding: 'inconclusive' } },
+    { actor: 'claimed-reviewer', action: 'validated', fields: { evidence: unrelated, regressionPassed: true } },
+    { actor: 'claimed-reviewer', action: 'validated', fields: { evidence,
+      verification: { procedure: 'historical-replay', result: 'simulated', subject: candidate.seal } } },
+  ]) {
+    assert.throws(() => write(transition('operational', 2, action, fields), actor), /promotion is disabled/);
+  }
+  const input = path.join(project, 'promotion.json');
+  fs.writeFileSync(input, JSON.stringify(transition('operational', 2, 'approved', { reviewBy: deadline })));
+  const cliResult = await child([cli, 'learning-update', '--project', project, '--actor', 'claimed-owner', '--input', input]);
+  assert.notEqual(cliResult.code, 0);
+  assert.match(cliResult.stderr, /promotion is disabled/);
+  assert.equal(operational('history', { id: 'operational' }).seal, candidate.seal);
+  assert.throws(() => operational('update', { research: true, actorId: 'claimed-reviewer',
+    request: { ...validation('relocation'), id: 'operational', research: true } }), /promotion is disabled/);
+  // Simulate a backup restore into the operational snapshot. Both genuine replay approval and pre-upgrade
+  // records with legacy provenance can be inspected historically but cannot enter active retrieval.
+  const archived = query('history', 'relocation');
+  const historicBody = { ...archived, id: 'historic' };
+  delete historicBody.seal;
+  delete historicBody.verification;
+  const previous = fs.readFileSync(lessonFile);
+  fs.writeFileSync(lessonFile, JSON.stringify([...readLessons(store), archived,
+    { ...historicBody, seal: sum(JSON.stringify(historicBody)) }]));
+  try {
+    assert.equal(operational('history', { id: archived.id }).state, 'approved');
+    assert.equal(operational('history', { id: historicBody.id }).state, 'approved');
+    assert.deepEqual(operational('find'), []);
+    assert.equal(operational('show', { id: archived.id }), null);
+    assert.throws(() => write(transition('historic', 4, 'withdrawn'), 'claimed-reviewer'), /promotion is disabled/);
+    const found = await child([cli, 'learning-find', '--project', project, '--scope', 'task-registry', '--query', 'ownership']);
+    assert.equal(found.code, 0, found.stderr);
+    assert.deepEqual(JSON.parse(found.stdout).learning, []);
+    const changed = { ...archived, scope: 'changed-after-approval' };
+    fs.writeFileSync(lessonFile, JSON.stringify([changed]));
+    assert.throws(() => operational('history', { id: archived.id }), /Damaged/);
+    assert.equal(operational('show', { id: archived.id, scope: changed.scope }), null);
+  } finally { fs.writeFileSync(lessonFile, previous); }
 });
 
 test('contradictory guidance requires exact supersession and withdrawal never revives obsolete guidance', () => {
   update(capture('replacement', { instructions: 'Require verified relocation and explicitly release previous ownership.' }));
   update(transition('replacement', 1, 'candidate'));
   update(validation('replacement'), reviewer);
-  const approval = transition('replacement', 3, 'approved', { reviewBy: deadline });
-  assert.throws(() => update(approval, reviewer), /Conflicting guidance/);
-  assert.throws(() => update({ ...approval, supersedes: { id: 'relocation', revision: 3 } }, reviewer), /Conflicting guidance/);
-  update({ ...approval, supersedes: { id: 'relocation', revision: 4 } }, reviewer);
+  const approve = approval('replacement');
+  assert.throws(() => update(approve, reviewer), /Conflicting guidance/);
+  assert.throws(() => update({ ...approve, supersedes: { id: 'relocation', revision: 3 } }, reviewer), /Conflicting guidance/);
+  update({ ...approve, supersedes: { id: 'relocation', revision: 4 } }, reviewer);
   assert.equal(query('history', 'relocation').state, 'superseded');
   assert.deepEqual(query('history', 'relocation').evidence, evidence);
   assert.throws(() => update(transition('replacement', 3, 'withdrawn'), reviewer), /stale revision/);
-  assert.throws(() => update(transition('replacement', 4, 'withdrawn')), /Independent human/);
   update(transition('replacement', 4, 'withdrawn'), reviewer);
   assert.deepEqual(query('find'), []);
   const expired = new Date(Date.now() - 86400000);
   update(capture('revalidate'));
   update(transition('revalidate', 1, 'candidate'));
   update(validation('revalidate'), reviewer);
-  assert.throws(() => update(transition('revalidate', 3, 'approved', { reviewBy: expired.toISOString().slice(0, 10) }), reviewer), /UTC review date/);
+  assert.throws(() => update(approval('revalidate', { reviewBy: expired.toISOString().slice(0, 10) }), reviewer), /UTC review date/);
   update(transition('duplicate', 1, 'rejected'));
   assert.equal(query('history', 'duplicate').state, 'rejected');
 });
@@ -129,9 +198,9 @@ test('revalidation requires an exact current predecessor and expired guidance st
   update(current);
   update(transition(current.id, 1, 'candidate'));
   update(validation(current.id), reviewer);
-  update(transition(current.id, 3, 'approved', { reviewBy: deadline }), reviewer);
+  update(approval(current.id), reviewer);
   const now = new Date(deadline + 'T00:00:00Z');
-  const params = { projectHash: hashIdentifier(projectId), scope: current.scope, terms: ['ownership'], now };
+  const params = { projectHash: hashIdentifier(projectId), scope: current.scope, terms: ['ownership'], now, research: true };
   assert.deepEqual(findLearning(store, params), []);
   assert.equal(query('history', current.id).state, 'approved');
   const successor = { ...current, id: 'revalidated' };
@@ -140,8 +209,36 @@ test('revalidation requires an exact current predecessor and expired guidance st
   const supersedes = { id: current.id, revision: 4 };
   update(transition(successor.id, 1, 'candidate', { supersedes }));
   update(validation(successor.id), reviewer);
-  update(transition(successor.id, 3, 'approved', { reviewBy: deadline, supersedes }), reviewer);
+  update(approval(successor.id, { supersedes }), reviewer);
   assert.equal(query('history', current.id).state, 'superseded');
+});
+
+test('concurrent simulation updates serialize revision checks and bind approval to the validation snapshot', async () => {
+  const id = 'concurrent-review';
+  update(capture(id, { scope: 'concurrent-review' }));
+  const nominated = update(transition(id, 1, 'candidate'));
+  const validate = validation(id);
+  const engine = new URL('../portability/experience-engine.mjs', import.meta.url).href;
+  const source = `
+    import { manageReplayLearning } from ${JSON.stringify(engine)};
+    const [store, projectId, repoRoot, request] = process.argv.slice(1);
+    manageReplayLearning(store, { projectId, repoRoot, action: 'update',
+      actorId: 'simulation-reviewer', request: JSON.parse(request) });
+  `;
+  const submit = request => child(['--input-type=module', '-e', source, store, projectId, project, JSON.stringify(request)]);
+  const early = transition(id, 3, 'approved', { reviewBy: deadline, validationSeal: nominated.seal });
+  const validating = await Promise.all([submit(validate), submit(early), submit(validate)]);
+  assert.equal(validating.filter(result => result.code === 0).length, 1);
+  for (const result of validating.filter(result => result.code !== 0)) assert.match(result.stderr, /stale revision|exact validation seal|locked/);
+  const validated = query('history', id);
+  assert.equal(validated.revision, 3);
+  assert.equal(validated.verification.subject, nominated.seal);
+  const approve = approval(id);
+  const approving = await Promise.all([submit(approve), submit(approve)]);
+  assert.equal(approving.filter(result => result.code === 0).length, 1);
+  for (const result of approving.filter(result => result.code !== 0)) assert.match(result.stderr, /stale revision|locked/);
+  assert.deepEqual(query('history', id).history.map(item => item.state),
+    ['captured', 'candidate', 'validated', 'approved']);
 });
 
 test('a pinned Git link cannot stand in for a regression artifact', () => {
@@ -163,7 +260,7 @@ test('concurrent clients prevent duplicate updates; a terminated writer leaves t
   const command = [cli, 'learning-update', '--project', project, '--actor', 'fixture-author', '--input', commandFile];
   const results = await Promise.all(Array.from({ length: 4 }, () => child(command)));
   assert.equal(results.filter(result => result.code === 0).length, 1);
-  for (const result of results.filter(result => result.code !== 0)) assert.match(result.stderr, /busy|already exists/);
+  for (const result of results.filter(result => result.code !== 0)) assert.match(result.stderr, /busy|locked|already exists/);
   const competingFile = path.join(project, 'other-input.json');
   fs.writeFileSync(commandFile, JSON.stringify(capture('worker-one')));
   fs.writeFileSync(competingFile, JSON.stringify(capture('worker-two')));
@@ -172,33 +269,62 @@ test('concurrent clients prevent duplicate updates; a terminated writer leaves t
   assert.ok(competing.some(result => result.code === 0));
   for (const [index, result] of competing.entries()) {
     if (result.code !== 0) {
-      assert.match(result.stderr, /busy/);
+      assert.match(result.stderr, /busy|locked/);
       const retried = await child(index === 0 ? command : other);
       assert.equal(retried.code, 0, retried.stderr);
     }
   }
-  assert.equal(query('history', 'worker-one').revision, 1);
-  assert.equal(query('history', 'worker-two').revision, 1);
+  const history = id => manageLearning(store, { projectId, action: 'history', id });
+  assert.equal(history('worker-one').revision, 1);
+  assert.equal(history('worker-two').revision, 1);
   const before = fs.readFileSync(lessonFile);
-  const interrupted = await child(['--input-type=module', '-e', `
+  const writer = spawn(process.execPath, ['--input-type=module', '-e', `
     import fs from 'node:fs';
-    import path from 'node:path';
-    import {updateLessons} from ${JSON.stringify(lifecycle)};
+    import { updateLessons } from ${JSON.stringify(lifecycle)};
     updateLessons(${JSON.stringify(store)}, records => {
       records.length = 0;
-      fs.writeFileSync(path.join(${JSON.stringify(lessonFile + '.lock')}, 'partial.json'), '[');
-      process.exit(42);
+      fs.writeFileSync(${JSON.stringify(lessonFile + '.pending')}, '[');
+      console.log('holding-lock');
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30000);
+      throw new Error('Test did not stop the writer');
     });
-  `]);
-  assert.equal(interrupted.code, 42, interrupted.stderr);
+  `], { windowsHide: true });
+  const exited = new Promise(resolve => writer.once('close', resolve));
+  try {
+    await new Promise((resolve, reject) => {
+      writer.stdout.setEncoding('utf8').once('data', data => data.includes('holding-lock') ? resolve() : reject(Error(data)));
+      writer.once('error', reject);
+      writer.once('close', () => reject(Error('Writer exited before locking')));
+    });
+    assert.deepEqual(fs.readFileSync(lessonFile), before);
+    const blocked = await child(command);
+    assert.notEqual(blocked.code, 0);
+    assert.match(blocked.stderr, /locked|busy/i);
+    assert.equal(writer.exitCode, null);
+    assert.deepEqual(fs.readFileSync(lessonFile), before);
+  } finally {
+    writer.kill('SIGKILL');
+    await exited;
+  }
   assert.deepEqual(fs.readFileSync(lessonFile), before);
-  assert.equal(query('history', 'concurrent').state, 'captured');
-  assert.throws(() => update(capture('blocked-write')), /confirm writer stop/);
-  fs.rmSync(lessonFile + '.lock', { recursive: true });
-  assert.equal(update(capture('resumed-write')).state, 'captured');
+  assert.equal(history('concurrent').state, 'captured');
+  fs.mkdirSync(lessonFile + '.lock');
+  try {
+    const blocked = await child(command);
+    assert.notEqual(blocked.code, 0);
+    assert.match(blocked.stderr, /Legacy collective writer lock present/);
+    assert.ok(fs.existsSync(lessonFile + '.lock'));
+  } finally { fs.rmdirSync(lessonFile + '.lock'); }
+  fs.writeFileSync(commandFile, JSON.stringify(capture('resumed-write')));
+  const resumed = await child(command);
+  assert.equal(resumed.code, 0, resumed.stderr);
+  assert.equal(history('resumed-write').state, 'captured');
   const snapshot = fs.readFileSync(lessonFile, 'utf8');
-  fs.writeFileSync(lessonFile, snapshot.replace('Captured engineering observation', 'untrusted'));
-  assert.throws(() => query('history', 'concurrent'), /Damaged/);
-  assert.throws(() => update(capture('unsafe-overwrite')), /Damaged/);
-  assert.equal(fs.readFileSync(lessonFile, 'utf8'), snapshot.replace('Captured engineering observation', 'untrusted'));
+  const corrupted = snapshot.replace('Captured engineering observation', 'untrusted');
+  fs.writeFileSync(lessonFile, corrupted);
+  assert.throws(() => history('concurrent'), /Damaged/);
+  const failed = await child(command);
+  assert.notEqual(failed.code, 0);
+  assert.match(failed.stderr, /Damaged/);
+  assert.equal(fs.readFileSync(lessonFile, 'utf8'), corrupted);
 });
