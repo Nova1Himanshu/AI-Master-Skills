@@ -16,6 +16,7 @@ The lead agent owns the run from assignment through verification. Workers send r
 
 - Split the goal into independently testable tasks with disjoint file ownership. Give each writer its own checkout and unique branch at the same pinned base. Keep dependent tasks sequential and record each handoff SHA. The lead owns shared files and the integration branch. Assign a read-only reviewer with an empty write list.
 - Choose the smallest set of relevant skills for each assignment. Search this repository with `npm run --silent skill:discover -- <keywords>` and inspect each chosen entry before dispatching. Use an applicable installed skill if the catalog has no match. Include the selected `SKILL.md` paths, objective, acceptance checks, approved worktree, allowed resources, owned paths, and result format in each brief.
+- For resource-aware assignments, register a verified local or Codex inventory and use [registry scheduling](orchestration/coordination.md) before dispatch. Reconcile the native process and children on interruption.
 - Use native subagents where the host supports them. Pass the full worktree path to each writer and have them verify `git rev-parse --show-toplevel` and `git rev-parse HEAD` before editing. Creating a subagent and creating a worktree are separate operations. When using Git as a fallback, run the following from the source checkout with unique branch names and a worker directory approved for writes. Set `$base` to the full verified assignment SHA first.
 
 ```powershell

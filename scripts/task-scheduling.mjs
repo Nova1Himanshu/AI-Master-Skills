@@ -119,7 +119,9 @@ export function selectAgent(record, agents, slotsUsed) {
     && (slotsUsed.get(agent.id) ?? 0) < agent.slots
     && agent.capabilities.includes(record.spec.capability)
     && [...required].every(permission => agent.permissions.includes(permission))
-    && (!(critical || escalated) || (agent.kind === 'codex' && agent.trusted && agent.verification.passed > 0))
+    && (critical || escalated
+      ? agent.kind === 'codex' && agent.trusted && agent.verification.passed > 0
+      : agent.kind !== 'codex')
     && (policy.class !== 'complex' || agent.kind !== 'tool'));
   if (!eligible.length) return null;
 
@@ -130,7 +132,7 @@ export function selectAgent(record, agents, slotsUsed) {
       || costs.indexOf(left.cost) - costs.indexOf(right.cost) : 0)
     || reliability(right) - reliability(left)
     || (slotsUsed.get(left.id) ?? 0) - (slotsUsed.get(right.id) ?? 0)
-    || (left.id < right.id ? -1 : 1));
+    || (left.id === right.id ? 0 : left.id < right.id ? -1 : 1));
   const agent = eligible[0];
   const route = escalated ? 'escalated-codex' : critical ? 'critical-codex'
     : agent.kind === 'tool' ? 'deterministic' : routine ? 'routine' : 'complex';

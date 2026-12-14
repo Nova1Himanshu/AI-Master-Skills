@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { validateAttempts, validatePolicy } from './task-scheduling.mjs';
 
 export const queued = 'queued';
 export const running = 'running';
@@ -67,8 +68,13 @@ function time(value) {
   check(Number.isSafeInteger(value) && value > 0 && value <= 8640000000000000, 'Invalid timestamp');
 }
 
+const validators = { check, exact, id, text };
+
 export function specification(value) {
-  exact(value, ['id', 'objective', 'coordinator', 'capability', 'dependencies', 'repository', 'worktree', 'branch', 'baseline', 'paths'], 'task specification');
+  const hasPolicy = value && Object.hasOwn(value, 'scheduling');
+  const fields = ['id', 'objective', 'coordinator', 'capability', 'dependencies', 'repository', 'worktree', 'branch', 'baseline', 'paths'];
+  exact(value, hasPolicy ? [...fields, 'scheduling'] : fields, 'task specification');
+  if (hasPolicy) validatePolicy(value.scheduling, validators);
   id(value.id, 'task ID');
   text(value.objective, 'objective');
   id(value.coordinator, 'coordinator');
@@ -100,10 +106,12 @@ export function checkpoint(value, candidate) {
 
 const recordFields = ['spec', 'revision', 'status', 'attempt', 'lastAgent', 'leaseUntil', 'candidate', 'checkpoint', 'approval'];
 
-export function legacyTask(value, isV1) {
-  exact(value, isV1 ? recordFields : [...recordFields, 'reviewHistory'], 'legacy task record');
-  check(!isV1 || value.status !== released, 'Invalid v1 task status');
-  return task({ reviewHistory: [], ...value, writer: null });
+export function legacyTask(value, version) {
+  const fields = recordFields.concat(version >= 2 ? ['reviewHistory'] : [], version >= 3 ? ['writer'] : []);
+  exact(value, fields, 'legacy task record');
+  check(!value.spec?.scheduling, 'Unsupported scheduling policy in legacy task');
+  check(version !== 1 || value.status !== released, 'Invalid v1 task status');
+  return task({ reviewHistory: [], writer: null, ...value });
 }
 
 function validateDecision(value) {
@@ -126,7 +134,8 @@ function validateDecision(value) {
 }
 
 export function task(value) {
-  exact(value, [...recordFields, 'reviewHistory', 'writer'], 'task record');
+  const fields = [...recordFields, 'reviewHistory', 'writer'];
+  exact(value, value?.spec?.scheduling ? [...fields, 'executions'] : fields, 'task record');
   specification(value.spec);
   check(Number.isSafeInteger(value.revision) && Number.isSafeInteger(value.attempt)
     && value.attempt >= 0 && value.revision >= value.attempt, 'Invalid task counters');
@@ -147,6 +156,7 @@ export function task(value) {
       check(typeof value.writer[key] === 'string' && /^\d{1,24}:[1-9]\d{0,23}:-?\d{1,24}$/.test(value.writer[key]), 'Invalid local writer identity');
     }
   }
+  if (value.spec.scheduling) validateAttempts(value, validators);
   validateDecision(value);
   check(Array.isArray(value.reviewHistory), 'Invalid review history');
   let lastRevision = 0;

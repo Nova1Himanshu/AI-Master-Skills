@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { TaskRegistry } from '../scripts/task-registry.mjs';
 import { digest } from '../scripts/task-schema.mjs';
+import { withContentionRetry } from '../scripts/task-scheduling.mjs';
 import { resumeHandover } from '../scripts/specialists.mjs';
 import { linkDirectory } from './support/directory-link.mjs';
 import { checkpoint, git, heldCheckpoint, worker } from './support/task-state-fixture.mjs';
@@ -365,7 +366,7 @@ test('opening and writing fail closed when essential schema objects are missing 
     try {
       const raw = new DatabaseSync(file);
       try { raw.exec(ddl); } finally { raw.close(); }
-      const error = name === 'version' ? /schema v3 required/ : /schema is damaged or incompatible/;
+      const error = name === 'version' ? /schema v4 required/ : /schema is damaged or incompatible/;
       assert.throws(() => new TaskRegistry(file), error);
       if (name !== 'version') assert.throws(() => opened.create(spec('blocked-by-schema')), error);
       assert.deepEqual(opened.list(), []);
@@ -616,4 +617,212 @@ test('concurrent claims cannot get ahead of reconciliation or share its released
     const other = contenders.find(entry => entry.spec.id !== winner.spec.id);
     assert.throws(() => registry.claim(other.spec.id, claim(other)), /Conflicting writer assignment/);
   } finally { await Promise.all(workers.map(child => child.stop())); }
+});
+
+const scheduled = (spec, id, overrides = {}) => spec(id, {
+  scheduling: { class: 'routine', permissions: [] }, ...overrides,
+});
+const assignment = (record, overrides = {}) => ({
+  revision: record.revision, coordinator: 'lead', leaseMs: 60000, previousStopped: false, ...overrides,
+});
+const availableAgent = (id, overrides = {}) => ({
+  id, revision: null, host: 'codex', kind: 'agent', trusted: false, capabilities: ['node-test'],
+  permissions: ['read', 'write'], verification: { passed: 0, failed: 0, reference: null },
+  limitations: [], status: 'available', quota: null, cost: 'low', slots: 1, ...overrides,
+});
+const usage = {
+  inputTokens: { source: 'measured', value: 120 }, outputTokens: { source: 'estimated', value: 30 },
+  childInputTokens: { source: 'measured', value: 12 }, executionMs: { source: 'measured', value: 35 },
+  retries: { source: 'measured', value: 2 }, humanInterventions: { source: 'measured', value: 1 },
+};
+const report = (failure = null, values = {}) => ({ failure, usage: values });
+
+test('quota interruption persists accounting and permits a compatible handoff without releasing the writer', async t => {
+  const { registry, spec, file, repo, dir } = fixture(t);
+  const original = registry.putAgent(availableAgent('agent-a'));
+  const queued = registry.create(scheduled(spec, 'scheduled'));
+  assert.throws(() => registry.claim(queued.spec.id, claim(queued)), /resource-aware schedule/);
+  assert.throws(() => registry.schedule(queued.spec.id, assignment(queued, { coordinator: 'other' })), /coordinator/);
+  const { record: first, decision } = registry.schedule(queued.spec.id, assignment(queued));
+  assert.equal(decision.quota, null);
+  fs.writeFileSync(path.join(repo, 'uncommitted.txt'), 'preserve');
+  assert.throws(() => registry.checkpoint(first.spec.id, heldCheckpoint(first)), /failure classification/);
+  const paused = registry.checkpoint(first.spec.id, heldCheckpoint(first, { report: report('quota-exhausted', usage) }));
+  const exhausted = registry.agents()[0];
+  assert.equal(exhausted.status, 'quota-exhausted');
+  assert.equal(exhausted.quota, null);
+  assert.throws(() => registry.putAgent(original), /Agent revision changed/);
+
+  const newTask = registry.create(scheduled(spec, 'fresh', { paths: [] }));
+  assert.throws(() => registry.schedule(newTask.spec.id, assignment(newTask)), /No agent/);
+  registry.putAgent(availableAgent('agent-b'));
+  const handover = await resumeHandover(file, first.spec.id);
+  assert.ok(JSON.stringify(handover).includes(checkpoint.nextAction));
+  assert.throws(() => registry.schedule(first.spec.id, assignment(paused)), /previous execution stopped/);
+  const { record: resumed } = registry.schedule(first.spec.id, assignment(paused, { previousStopped: true }));
+  assert.equal(resumed.lastAgent, 'agent-b');
+  assert.deepEqual(resumed.checkpoint, checkpoint);
+  assert.deepEqual(resumed.executions[0], { agent: 'agent-a', route: 'routine', failure: 'quota-exhausted', usage, storageRetries: 0 });
+  assert.equal(fs.readFileSync(path.join(repo, 'uncommitted.txt'), 'utf8'), 'preserve');
+  assert.throws(() => registry.checkpoint(first.spec.id, heldCheckpoint(first, {
+    revision: resumed.revision, report: report('interrupted'),
+  })), /lease/);
+
+  registry.putAgent({ ...exhausted, status: 'available' });
+  assert.equal(registry.schedule(newTask.spec.id, assignment(newTask)).decision.agent, 'agent-a');
+  const copy = new TaskRegistry(path.join(dir, 'schedule-copy.sqlite'), { initialize: true });
+  try {
+    const backup = registry.export();
+    const payload = { format: backup.format, records: backup.records, agents: [] };
+    assert.throws(() => copy.restore({ ...payload, integrity: digest(JSON.stringify(payload)) }), /unknown agent/);
+    copy.restore(backup);
+    assert.deepEqual(copy.export(), backup);
+  } finally { copy.close(); }
+});
+
+test('provider, capability, permission and dependency gates hold before ownership, and repeated failures escalate', t => {
+  const { registry, spec } = fixture(t);
+  const worker = registry.putAgent(availableAgent('helper'));
+  assert.throws(() => registry.putAgent(availableAgent('held', { host: 'opencode' })), /Unsupported scheduling host/);
+  const lead = registry.putAgent(availableAgent('lead-agent', {
+    kind: 'codex', trusted: true, permissions: ['read'],
+    verification: { passed: 2, failed: 0, reference: 'simulated-evidence' },
+  }));
+  const critical = registry.create(scheduled(spec, 'security', { scheduling: { class: 'security', permissions: [] } }));
+  assert.throws(() => registry.schedule(critical.spec.id, assignment(critical)), /No agent/);
+  registry.putAgent({ ...lead, permissions: ['read', 'write'] });
+  const criticalRun = registry.schedule(critical.spec.id, assignment(critical));
+  assert.equal(criticalRun.decision.route, 'critical-codex');
+
+  const dependent = registry.create(scheduled(spec, 'dependent', { dependencies: ['security'], paths: [] }));
+  assert.throws(() => registry.schedule(dependent.spec.id, assignment(dependent)), /dependency/);
+  let record = registry.create(scheduled(spec, 'recover', { paths: [] }));
+  record = registry.schedule(record.spec.id, assignment(record, { previousStopped: record.status === 'blocked' })).record;
+  record = registry.checkpoint(record.spec.id, heldCheckpoint(record, { report: report('provider-unavailable') }));
+  assert.equal(registry.agents().find(agent => agent.id === 'helper').status, 'unavailable');
+  assert.throws(() => registry.schedule(record.spec.id, assignment(record, { previousStopped: record.status === 'blocked' })), /No agent/);
+  registry.putAgent({ ...worker, revision: worker.revision + 1, status: 'available' });
+  for (let count = 0; count < 2; count++) {
+    record = registry.schedule(record.spec.id, assignment(record, { previousStopped: record.status === 'blocked' })).record;
+    assert.equal(record.lastAgent, 'helper');
+    record = registry.checkpoint(record.spec.id, heldCheckpoint(record, { report: report('implementation-failure') }));
+  }
+  assert.throws(() => registry.schedule(record.spec.id, assignment(record, { previousStopped: record.status === 'blocked' })), /No agent/);
+  const candidate = critical.spec.baseline;
+  const ready = registry.checkpoint(critical.spec.id, heldCheckpoint(criticalRun.record, {
+    status: 'ready-for-review', candidate,
+    checkpoint: { completed: ['Fixture verified'], remaining: [], blockers: [], nextAction: null,
+      evidence: [{ check: 'fixture', commit: candidate, exitCode: 0, artifact: 'fixture.log', sha256: digest('fixture') }] },
+  }));
+  const verified = registry.verify(critical.spec.id, { revision: ready.revision, coordinator: 'lead', candidate });
+  const approval = { revision: verified.revision, coordinator: 'lead', owner: 'owner', candidate,
+    targetRef: 'refs/heads/main', targetSha: candidate, decision: 'approved-fixture' };
+  assert.throws(() => registry.approve(critical.spec.id, { ...approval, candidate: 'a'.repeat(40) }), /exact verified candidate/);
+  assert.equal(registry.approve(critical.spec.id, approval).approval.candidate, candidate);
+  assert.equal(registry.schedule(record.spec.id, assignment(record, { previousStopped: record.status === 'blocked' })).decision.route, 'escalated-codex');
+  assert.equal(registry.schedule(dependent.spec.id, assignment(dependent)).decision.agent, 'helper');
+});
+
+test('expired scheduled writers remain reserved until the coordinator confirms stop', t => {
+  const { registry, spec, clock } = fixture(t);
+  registry.putAgent(availableAgent('agent-a'));
+  registry.putAgent(availableAgent('agent-b'));
+  const task = registry.create(scheduled(spec, 'writer'));
+  const first = registry.schedule(task.spec.id, assignment(task)).record;
+  const competing = registry.create(scheduled(spec, 'competing'));
+  const reader = registry.create(scheduled(spec, 'reader', { paths: [] }));
+  clock.now += 61000;
+  assert.throws(() => registry.schedule(task.spec.id, assignment(first)), /previous execution stopped/);
+  assert.throws(() => registry.schedule(competing.spec.id, assignment(competing)), /Conflicting writer assignment/);
+  assert.throws(() => registry.schedule(competing.spec.id, assignment(competing, { limits: { running: 2, writers: 1 } })), /writer reservation limit/);
+  assert.throws(() => registry.schedule(reader.spec.id, assignment(reader, { limits: { running: 1, writers: 4 } })), /running assignment limit/);
+  assert.equal(registry.schedule(reader.spec.id, assignment(reader)).decision.agent, 'agent-b');
+  const resumed = registry.schedule(task.spec.id, assignment(first, { previousStopped: true })).record;
+  assert.equal(resumed.executions[0].failure, 'interrupted');
+  assert.equal(resumed.executions[1].failure, null);
+});
+
+test('concurrent scheduling shares slot and revision checks and a terminated grant never survives', { timeout: 90000 }, async t => {
+  const { registry, spec, file } = fixture(t);
+  registry.putAgent(availableAgent('helper', { slots: 4 }));
+  const tasks = ['a', 'b', 'c', 'd'].map(id => registry.create(scheduled(spec, id, { paths: [] })));
+  async function race(entries, limits) {
+    const processes = entries.map(() => worker(file));
+    try {
+      await Promise.all(processes.map(child => child.ready));
+      const replies = await Promise.all(processes.map((child, index) => child.request({
+        operation: 'schedule', updates: [{
+          id: entries[index].spec.id, input: assignment(entries[index], limits ? { limits } : {}),
+        }],
+      })));
+      return replies.flatMap(reply => reply.results);
+    } finally { await Promise.all(processes.map(child => child.stop())); }
+  }
+  const results = await race(tasks.slice(0, 2), { running: 1, writers: 1 });
+  assert.equal(results.filter(result => result.revision === 1).length, 1);
+  assert.equal(results.filter(result => /running assignment limit/.test(result.error)).length, 1);
+
+  const contested = await race([tasks[2], tasks[2]]);
+  assert.equal(contested.filter(result => result.revision === 1).length, 1);
+  assert.equal(contested.filter(result => /revision changed/.test(result.error)).length, 1);
+  assert.equal(registry.show(tasks[2].spec.id).executions.length, 1);
+
+  const contender = worker(file);
+  try {
+    await contender.ready;
+    const id = tasks[3].spec.id;
+    const pending = contender.request({
+      operation: 'schedule', interrupt: true, updates: [{ id, input: assignment(tasks[3]) }],
+    });
+    assert.deepEqual(await pending, { staged: true });
+    await contender.stop();
+    assert.deepEqual(registry.show(id), tasks[3]);
+    assert.equal(registry.schedule(id, assignment(tasks[3])).record.revision, 1);
+    assert.throws(() => registry.schedule(id, assignment(tasks[3])), /revision changed/);
+  } finally { await contender.stop(); }
+});
+
+test('a real busy BEGIN retries the same revision and accounts only successful retries', async t => {
+  const { registry, spec, file } = fixture(t);
+  registry.putAgent(availableAgent('tool', { host: 'local', kind: 'tool' }));
+  const queued = registry.create(scheduled(spec, 'retry', { paths: [] }));
+  const lock = new DatabaseSync(file);
+  try {
+    registry.db.exec('PRAGMA busy_timeout=0');
+    lock.exec('BEGIN IMMEDIATE');
+    const result = await withContentionRetry(retries => registry.schedule(queued.spec.id, assignment(queued), retries), {
+      wait: async () => { lock.exec('ROLLBACK'); },
+    });
+    assert.equal(result.record.executions[0].storageRetries, 1);
+    assert.throws(() => registry.schedule(queued.spec.id, assignment(queued)), /revision changed/);
+
+    const input = heldCheckpoint(result.record, { report: report('interrupted', usage) });
+    lock.exec('BEGIN IMMEDIATE');
+    await assert.rejects(withContentionRetry(retries => registry.checkpoint(queued.spec.id, input, retries), {
+      wait: async () => {
+        lock.exec('ROLLBACK');
+        registry.checkpoint(queued.spec.id, { ...input, status: 'running', leaseMs: 60000, report: report(null, usage) });
+      },
+    }), /revision changed/);
+    const changed = registry.show(queued.spec.id);
+    assert.equal(changed.revision, 2);
+    assert.equal(changed.executions[0].storageRetries, 1);
+    assert.throws(() => registry.checkpoint(queued.spec.id, { ...input, revision: 2,
+      report: report('interrupted', { inputTokens: { source: 'measured', value: 119 } }),
+    }), /cumulative/);
+    assert.deepEqual(registry.show(queued.spec.id), changed);
+  } finally { lock.close(); }
+});
+
+test('v3 backups retain the original local writer identity when restored to v4', t => {
+  const { registry, spec, dir } = fixture(t);
+  const task = registry.create(spec('v3-writer'));
+  const active = registry.claim(task.spec.id, claim(task));
+  const copy = new TaskRegistry(path.join(dir, 'legacy-v3.sqlite'), { initialize: true });
+  try {
+    assert.deepEqual(copy.restore(seal([active])), { restored: 1 });
+    assert.deepEqual(copy.show(task.spec.id), active);
+    assert.equal(copy.doctor(task.spec.id).error, undefined);
+    assert.deepEqual(copy.agents(), []);
+  } finally { copy.close(); }
 });

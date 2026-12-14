@@ -56,6 +56,8 @@
 
 ---
 
+For managed assignments, use the [resource-aware coordination workflow](docs/orchestration/coordination.md) to persist eligibility, checkpoint progress and measured or estimated consumption. A deterministic tool route can execute locally without a child model call.
+
 ## Matched Task Protocol
 
 For each comparison task:

@@ -29,7 +29,8 @@ process.once('message', ({ operation, updates, interrupt, notifyLock }) => {
   const results = updates.map(({ id, input }) => {
     const start = performance.now();
     try {
-      return { id, revision: registry[operation](id, input).revision, ms: performance.now() - start };
+      const result = registry[operation](id, input);
+      return { id, revision: (result.record ?? result).revision, ms: performance.now() - start };
     } catch (error) {
       return { id, error: error.message, ...(benchmarkRoot && { errcode: error.errcode }), ms: performance.now() - start };
     }
