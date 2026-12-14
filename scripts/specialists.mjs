@@ -156,6 +156,24 @@ export function handover(assignment) {
   };
 }
 
+export async function resumeHandover(database, taskId) {
+  const { TaskRegistry } = await import('./task-registry.mjs');
+  const registry = new TaskRegistry(database);
+  try {
+    const task = registry.show(taskId);
+    const { recordedAt, ...summary } = handover({
+      id: task.spec.id, objective: task.spec.objective, base: task.spec.baseline,
+      candidate: task.candidate, paths: task.spec.paths, evidence: task.checkpoint?.evidence,
+      blockers: task.checkpoint?.blockers, nextStep: task.checkpoint?.nextAction,
+      specialist: task.spec.capability, checked: task.status === 'verified',
+    });
+    return { ...summary, status: task.status, revision: task.revision, attempt: task.attempt,
+      agent: task.lastAgent, leaseUntil: task.leaseUntil, checkpoint: task.checkpoint };
+  } finally {
+    registry.close();
+  }
+}
+
 export function writeHandover(directory, record) {
   requireThat(directory && typeof directory === 'string', 'Expected a directory');
   requireThat(record && typeof record === 'object' && typeof record.id === 'string', 'Expected a handover record with an id');
@@ -227,7 +245,8 @@ export function manage(action, target, apply) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [action, target, hash, ...extra] = process.argv.slice(2);
   requireThat(!extra.length, 'Unexpected arguments');
-  const result = action === 'policy' ? adaptive(hash, target) : action === 'list' ? list() : action === 'inventory' ? inventory()
+  const result = action === 'resume' ? await resumeHandover(target, hash)
+    : action === 'policy' ? adaptive(hash, target) : action === 'list' ? list() : action === 'inventory' ? inventory()
     : action === 'args' ? sessionArgs(target) : action === 'brief' ? brief(target) : action === 'handover' ? handover(JSON.parse(target || '{}'))
     : manage(action, target, hash);
   console.log(JSON.stringify(result, null, 2));

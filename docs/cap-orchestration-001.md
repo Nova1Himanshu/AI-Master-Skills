@@ -10,7 +10,7 @@ The lead agent owns the run from assignment through verification. Workers send r
 
 - Read [AGENTS.md](../AGENTS.md) and applicable nested instructions. Identify the intended target branch, its full SHA, and any draft work to protect. Check `git status --short --branch` and `git worktree list`. Confirm a remote target through Git or an authorized GitHub read if freshness matters. If the target cannot be verified, report the last known SHA and request a decision only if the uncertainty prevents safe work.
 - Prepare an isolated integration worktree at the pinned SHA. Use the Codex worktree feature when it is available and usable. Managed worktrees can start detached. Create a new local branch in the isolated checkout before committing. Leave the original checkout and unrelated branches in place. [Codex worktrees](https://learn.chatgpt.com/docs/environments/git-worktrees)
-- Copy the [run ledger](orchestration/run-template.md) to an allowed local location. Keep it across interruptions. Record roles, ownership, evidence, and approval there. On resume, reconcile assignment IDs with native agent state and local Git refs before dispatching anything again.
+- Initialize or open the [project task registry](orchestration/task-state.md) in its approved private location. Keep task IDs, ownership, checkpoints, candidate evidence and integration decisions there across interruptions. Use the [run template](orchestration/run-template.md) for briefing context. On resume, reconcile the registry with native agent state and local Git before dispatching again.
 
 ## 2. Assign and dispatch
 
@@ -22,7 +22,7 @@ The lead agent owns the run from assignment through verification. Workers send r
 git worktree add -b codex/my-task-worker-a 'C:/approved/project-worktrees/my-task-a' $base
 ```
 
-- Dispatch independent assignments together, collect their native results, and update the ledger. If worktree writes are unavailable, keep read-only tasks parallel and perform edits sequentially in one authorized isolated checkout. If subagents are unavailable, the lead can execute sequentially and mark independent review pending. Stop at the permission boundary if no authorized checkout is writable. [Codex subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents)
+- Dispatch independent assignments together, collect their native results, and checkpoint the tasks in the registry. If worktree writes are unavailable, keep read-only tasks parallel and perform edits sequentially in one authorized isolated checkout. If subagents are unavailable, the lead can execute sequentially and mark independent review pending. Stop at the permission boundary if no authorized checkout is writable. [Codex subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents)
 
 ## 3. Verify handoffs and prepare the candidate
 
