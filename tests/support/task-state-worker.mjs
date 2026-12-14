@@ -10,17 +10,19 @@ const { TaskRegistry } = benchmarkRoot
 
 const registry = new TaskRegistry(process.argv[2]);
 process.send({ ready: true });
-process.once('message', ({ operation, updates, interrupt }) => {
-  if (interrupt) {
+process.once('message', ({ operation, updates, interrupt, notifyLock }) => {
+  if (interrupt || notifyLock) {
     const execute = DatabaseSync.prototype.exec;
     DatabaseSync.prototype.exec = function (sql) {
-      if (sql === 'COMMIT') {
+      if (interrupt && sql === 'COMMIT') {
         process.send({ staged: true });
         // Synchronous commit is paused after the update while its transaction is open.
         Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30000);
         throw new Error('Expected termination before commit');
       }
-      return execute.call(this, sql);
+      const result = execute.call(this, sql);
+      if (notifyLock && sql === 'BEGIN IMMEDIATE') process.send({ acquired: true });
+      return result;
     };
   }
   const finish = metrics?.startMetrics();

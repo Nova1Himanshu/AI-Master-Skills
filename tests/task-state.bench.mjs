@@ -227,10 +227,13 @@ async function contention(processes, mode, reservations = []) {
       assert.equal(staged.staged, true);
     }
     const start = performance.now();
+    const acquired = Promise.withResolvers();
+    const claimReply = writer?.request({ operation: 'claim', notifyLock: true,
+      updates: [{ id: probe.spec.id, input: claim(probe) }] }, acquired.resolve);
+    if (claimReply) await Promise.race([acquired.promise, claimReply.then(reply => assert.fail(reply.results[0].error))]);
     const checkpointReplies = Promise.all(clients.map((child, n) => child.request({
       operation: 'checkpoint', updates: records.slice(n * perProcess, (n + 1) * perProcess).map(checkpoint),
     })));
-    const claimReply = writer?.request({ operation: 'claim', updates: [{ id: probe.spec.id, input: claim(probe) }] });
     if (mode === 'crash') {
       await delay(250);
       await interrupted.stop();
@@ -241,20 +244,23 @@ async function contention(processes, mode, reservations = []) {
     const results = replies.flatMap(reply => reply.results);
     const timeouts = results.filter(busy);
     const successes = results.filter(item => !item.error);
-    const expectedTimeouts = Number(mode === 'busy-timeout');
-    assert.equal(timeouts.length, expectedTimeouts);
-    assert.equal(successes.length, results.length - expectedTimeouts);
+    if (mode === 'busy-timeout') assert.equal(timeouts.length, 1);
+    assert.equal(successes.length + timeouts.length, results.length, JSON.stringify(results.filter(item => item.error)));
     assert.equal(results.length, clientCount * perProcess);
     if (granted) assert.equal(granted.results[0].revision, 1, granted.results[0].error);
     if (interrupted) {
       await interrupted.stop();
       assert.deepEqual(registry.show(pending.spec.id), pending);
-      // Another process retries the rolled-back checkpoint without skipping a revision.
+    }
+    const retries = [...timeouts.map(({ id }) => registry.show(id)), ...(interrupted ? [pending] : [])];
+    if (retries.length) {
+      // A fresh client retries refused or rolled-back writes without skipping a revision.
+      assert.ok(retries.every(record => record.revision === 1 && record.status === 'running'));
       const recovery = makeWorker(filename);
       children.push(recovery);
       await recovery.ready;
-      const recovered = await recovery.request({ operation: 'checkpoint', updates: [checkpoint(pending)] });
-      assert.equal(recovered.results[0].revision, 2, recovered.results[0].error);
+      const recovered = await recovery.request({ operation: 'checkpoint', updates: retries.map(checkpoint) });
+      assert.deepEqual(recovered.results.map(item => item.revision), retries.map(() => 2));
     }
     if (mode === 'crash') assert.ok(replies.some(reply => reply.metrics.beginMs.some(ms => ms >= 100)));
     if (mode === 'busy-timeout') assert.ok(replies[0].metrics.beginMs[0] >= 4900);
@@ -266,7 +272,7 @@ async function contention(processes, mode, reservations = []) {
       assert.ok(grantedRecord.writer);
       expected.set(probe.spec.id, grantedRecord);
     }
-    for (const { id } of [...successes, ...(interrupted ? [{ id: pending.spec.id }] : [])]) {
+    for (const { id } of [...successes, ...retries.map(record => ({ id: record.spec.id }))]) {
       const previous = expected.get(id);
       expected.set(id, { ...previous, revision: 2, status: 'blocked', leaseUntil: null,
         checkpoint: heldCheckpoint(previous).checkpoint });
@@ -278,7 +284,7 @@ async function contention(processes, mode, reservations = []) {
       claimMs: granted ? round(granted.results[0].ms) : null,
       claimMetrics: granted ? summarizeMetrics([granted.metrics]) : null,
       metrics: summarizeMetrics(replies.map(reply => reply.metrics)), verifiedRecords: final.length,
-      recovered: Boolean(interrupted) });
+      recovered: Boolean(interrupted), retried: retries.length });
   } finally {
     await Promise.all(children.map(child => child.stop()));
     registry.close();

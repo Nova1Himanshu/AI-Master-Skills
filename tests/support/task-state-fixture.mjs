@@ -9,17 +9,24 @@ export function worker(file, args = []) {
   const child = fork(new URL('./task-state-worker.mjs', import.meta.url), [file, ...args], { execArgv: [], stdio: ['ignore', 'ignore', 'inherit', 'ipc'] });
   let settled = false;
   const closed = once(child, 'exit').finally(() => { settled = true; });
-  function receive() {
+  function receive(onProgress) {
     return new Promise((resolve, reject) => {
       const cleanup = () => {
         child.off('message', message);
         child.off('exit', exit);
         child.off('error', error);
       };
-      const message = value => { cleanup(); resolve(value); };
+      const message = value => {
+        if (value.acquired && onProgress) {
+          onProgress();
+          return;
+        }
+        cleanup();
+        resolve(value);
+      };
       const error = cause => { cleanup(); reject(cause); };
       const exit = code => error(new Error('Worker exited before reply: ' + code));
-      child.once('message', message);
+      child.on('message', message);
       child.once('exit', exit);
       child.once('error', error);
     });
@@ -28,8 +35,8 @@ export function worker(file, args = []) {
   return {
     ready,
     closed,
-    request(payload) {
-      const response = receive();
+    request(payload, onProgress) {
+      const response = receive(onProgress);
       child.send(payload);
       return response;
     },
