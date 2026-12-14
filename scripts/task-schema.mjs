@@ -100,10 +100,10 @@ export function checkpoint(value, candidate) {
 
 const recordFields = ['spec', 'revision', 'status', 'attempt', 'lastAgent', 'leaseUntil', 'candidate', 'checkpoint', 'approval'];
 
-export function legacyTask(value) {
-  exact(value, recordFields, 'v1 task record');
-  check(value.status !== released, 'Invalid v1 task status');
-  return task({ ...value, reviewHistory: [] });
+export function legacyTask(value, isV1) {
+  exact(value, isV1 ? recordFields : [...recordFields, 'reviewHistory'], 'legacy task record');
+  check(!isV1 || value.status !== released, 'Invalid v1 task status');
+  return task({ reviewHistory: [], ...value, writer: null });
 }
 
 function validateDecision(value) {
@@ -126,7 +126,7 @@ function validateDecision(value) {
 }
 
 export function task(value) {
-  exact(value, [...recordFields, 'reviewHistory'], 'task record');
+  exact(value, [...recordFields, 'reviewHistory', 'writer'], 'task record');
   specification(value.spec);
   check(Number.isSafeInteger(value.revision) && Number.isSafeInteger(value.attempt)
     && value.attempt >= 0 && value.revision >= value.attempt, 'Invalid task counters');
@@ -140,6 +140,13 @@ export function task(value) {
   }
   if (value.status === running) time(value.leaseUntil);
   else check(value.leaseUntil === null, 'Inactive task has an active lease');
+  if (value.writer !== null) {
+    check(value.spec.paths.length && [running, blocked, review].includes(value.status), 'Writer identity requires an active reservation');
+    exact(value.writer, ['repository', 'worktree'], 'writer identity');
+    for (const key of ['repository', 'worktree']) {
+      check(typeof value.writer[key] === 'string' && /^\d{1,24}:[1-9]\d{0,23}:-?\d{1,24}$/.test(value.writer[key]), 'Invalid local writer identity');
+    }
+  }
   validateDecision(value);
   check(Array.isArray(value.reviewHistory), 'Invalid review history');
   let lastRevision = 0;

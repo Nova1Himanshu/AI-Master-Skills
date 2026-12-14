@@ -315,7 +315,7 @@ test('return retires old approval and safely releases a writer reservation', t =
   } finally { copy.close(); }
 });
 
-function seal(records, format = 'ams-task-state/v2') {
+function seal(records, format = 'ams-task-state/v3') {
   const payload = { format, records };
   return { ...payload, integrity: digest(JSON.stringify(payload)) };
 }
@@ -331,14 +331,15 @@ test('restore and claim use canonical Git identities and reject alias reservatio
   const copy = new TaskRegistry(path.join(dir, 'aliased-backup.sqlite'), { initialize: true });
   try {
     assert.throws(() => copy.restore(seal([first, duplicate])), /Conflicting writer assignment/);
-    assert.throws(() => copy.restore(seal([first, { ...duplicate, spec: { ...duplicate.spec, worktree: alias + '-missing' } }])), /Missing or non-local worktree/);
+    assert.throws(() => copy.restore(seal([first, { ...duplicate, spec: { ...duplicate.spec, worktree: alias + '-missing' } }])), /Conflicting writer assignment/);
     assert.deepEqual(copy.list(), []);
-    const { reviewHistory, ...legacy } = duplicate;
+    const { reviewHistory, writer: _writer, ...legacy } = duplicate;
     copy.restore(seal([legacy], 'ams-task-state/v1'));
     const restored = copy.show('alias');
     assert.equal(restored.spec.worktree, first.spec.worktree);
     assert.equal(restored.spec.repository, first.spec.repository);
     assert.deepEqual(restored.reviewHistory, []);
+    assert.throws(() => copy.claim('alias', claim(restored)), /no local identity/);
     const moved = path.join(dir, 'moved checkout');
     fs.renameSync(repo, moved);
     linkDirectory(moved, repo);
@@ -361,10 +362,160 @@ test('opening and writing fail closed when essential schema objects are missing 
     try {
       const raw = new DatabaseSync(file);
       try { raw.exec(ddl); } finally { raw.close(); }
-      const error = name === 'version' ? /schema v2 required/ : /schema is damaged or incompatible/;
+      const error = name === 'version' ? /schema v3 required/ : /schema is damaged or incompatible/;
       assert.throws(() => new TaskRegistry(file), error);
       if (name !== 'version') assert.throws(() => opened.create(spec('blocked-by-schema')), error);
       assert.deepEqual(opened.list(), []);
     } finally { opened.close(); }
   }
+});
+
+test('a relocated primary checkout remains reserved until the original writer is released', async t => {
+  const { registry, spec, repo, dir, clock, file } = fixture(t);
+  const previous = worker(file);
+  t.after(() => previous.stop());
+  await previous.ready;
+  const first = registry.claim('first', claim(registry.create(spec('first')), 'previous-worker'));
+  fs.writeFileSync(path.join(repo, 'preserve.txt'), 'uncommitted');
+  const moved = path.join(dir, 'moved primary');
+  fs.renameSync(repo, moved);
+  const next = registry.create(spec('next', { repository: moved, worktree: moved }));
+  assert.match(registry.doctor('first').error, /Missing or non-local/);
+  assert.throws(() => registry.claim('next', claim(next)), /Unresolved writer reservation: first/);
+  git(moved, 'clone', '--no-local', moved, repo);
+  assert.match(registry.doctor('first').error, /local directory identity changed/);
+  assert.throws(() => registry.claim('next', claim(next)), /Unresolved writer reservation: first/);
+  assert.throws(() => registry.returnForCorrection('first', correction(first, { disposition: 'release' })), /expired/);
+  await previous.stop();
+  clock.now += 61000;
+  assert.throws(() => registry.returnForCorrection('first', correction(first, {
+    disposition: 'release', previousStopped: false,
+  })), /stopped/);
+  const released = registry.returnForCorrection('first', correction(first, { disposition: 'release' }));
+  assert.equal(released.reviewHistory[0].lastAgent, first.lastAgent);
+  assert.equal(registry.claim('next', claim(next, 'agent-b')).status, 'running');
+  assert.equal(fs.readFileSync(path.join(moved, 'preserve.txt'), 'utf8'), 'uncommitted');
+});
+
+test('moving only the Git common directory makes the prior writer reservation unresolved', t => {
+  const { registry, spec, repo, dir } = fixture(t);
+  const assigned = registry.claim('original', claim(registry.create(spec('original'))));
+  const paused = registry.checkpoint('original', heldCheckpoint(assigned));
+  const movedGit = path.join(dir, 'relocated metadata');
+  fs.renameSync(path.join(repo, '.git'), movedGit);
+  fs.writeFileSync(path.join(repo, '.git'), 'gitdir: ' + movedGit + '\n');
+
+  const next = registry.create(spec('successor', { repository: movedGit }));
+  assert.equal(next.spec.worktree, paused.spec.worktree);
+  assert.notEqual(next.spec.repository, paused.spec.repository);
+  assert.throws(() => registry.claim('successor', claim(next)), /Unresolved writer reservation: original/);
+  registry.returnForCorrection('original', correction(paused, { disposition: 'release' }));
+  const successor = registry.claim('successor', claim(next));
+  assert.deepEqual(successor.writer, paused.writer);
+});
+
+test('legacy v2 exports keep checkpoints and require reconciliation of writer reservations', t => {
+  const { registry, spec, dir } = fixture(t);
+  const active = registry.claim('original', claim(registry.create(spec('original'))));
+  const { writer: _writer, ...paused } = registry.checkpoint('original', heldCheckpoint(active));
+  const copy = new TaskRegistry(path.join(dir, 'old-v2.sqlite'), { initialize: true });
+  try {
+    copy.restore(seal([paused], 'ams-task-state/v2'));
+    const restored = copy.show('original');
+    assert.deepEqual(restored, { ...paused, writer: null });
+    assert.throws(() => copy.claim('original', claim(restored)), /no local identity/);
+    const released = copy.returnForCorrection('original', correction(restored, { disposition: 'release' }));
+    assert.deepEqual(released.reviewHistory[0].checkpoint, paused.checkpoint);
+  } finally { copy.close(); }
+});
+
+test('independent clones share a commit and remote while linked worktree aliases share a reservation', t => {
+  const { registry, spec, repo, dir } = fixture(t);
+  const clone = path.join(dir, 'independent clone');
+  git(repo, 'clone', '--no-local', repo, clone);
+  git(repo, 'remote', 'add', 'origin', repo);
+  assert.equal(git(repo, 'rev-parse', 'HEAD'), git(clone, 'rev-parse', 'HEAD'));
+  assert.equal(git(repo, 'remote', 'get-url', 'origin'), git(clone, 'remote', 'get-url', 'origin'));
+  registry.claim('primary', claim(registry.create(spec('primary'))));
+  registry.claim('clone', claim(registry.create(spec('clone', { repository: clone, worktree: clone }))));
+
+  const linked = path.join(dir, 'linked');
+  const alias = linked + '-alias';
+  git(repo, 'worktree', 'add', '-b', 'linked', linked);
+  linkDirectory(linked, alias);
+  const fields = { branch: 'refs/heads/linked', worktree: alias };
+  const assigned = registry.claim('linked', claim(registry.create(spec('linked', fields))));
+  assert.equal(assigned.writer.repository, registry.show('primary').writer.repository);
+  assert.notEqual(assigned.writer.worktree, registry.show('primary').writer.worktree);
+  const duplicate = registry.create(spec('duplicate', { ...fields, worktree: linked }));
+  assert.throws(() => registry.claim('duplicate', claim(duplicate)), /Conflicting writer assignment/);
+
+  const moved = linked + '-moved';
+  git(repo, 'worktree', 'move', linked, moved);
+  const next = registry.create(spec('moved-linked', { ...fields, worktree: moved }));
+  assert.throws(() => registry.claim('moved-linked', claim(next)), /Unresolved writer reservation: linked/);
+});
+
+test('restoring an export after relocation preserves the unresolved reservation and history', t => {
+  const { registry, spec, repo, dir } = fixture(t);
+  const assigned = registry.claim('original', claim(registry.create(spec('original'))));
+  const paused = registry.checkpoint('original', heldCheckpoint(assigned));
+  fs.writeFileSync(path.join(repo, 'preserve.txt'), 'work to resume');
+  const beforeMove = registry.export();
+  const moved = repo + '-moved';
+  fs.renameSync(repo, moved);
+  const queued = registry.create(spec('successor', { repository: moved, worktree: moved }));
+  const afterMove = registry.export();
+  for (const [name, backup] of [['before', beforeMove], ['after', afterMove]]) {
+    const copy = new TaskRegistry(path.join(dir, name + '.sqlite'), { initialize: true });
+    try {
+      copy.restore(backup);
+      const candidate = name === 'before' ? copy.create(queued.spec) : copy.show('successor');
+      assert.deepEqual(copy.show('original'), paused);
+      assert.throws(() => copy.claim('successor', claim(candidate)), /Unresolved writer reservation: original/);
+      const closed = copy.returnForCorrection('original', correction(paused, { disposition: 'release' }));
+      assert.deepEqual(closed.reviewHistory[0].checkpoint, paused.checkpoint);
+      assert.equal(copy.claim('successor', claim(candidate)).status, 'running');
+    } finally { copy.close(); }
+  }
+  assert.equal(fs.readFileSync(path.join(moved, 'preserve.txt'), 'utf8'), 'work to resume');
+});
+
+test('concurrent claims cannot get ahead of reconciliation or share its released reservation', { timeout: 90000 }, async t => {
+  const { registry, spec, repo, file } = fixture(t);
+  const assigned = registry.claim('original', claim(registry.create(spec('original'))));
+  const paused = registry.checkpoint('original', heldCheckpoint(assigned));
+  const moved = repo + '-moved';
+  fs.renameSync(repo, moved);
+  const fields = { repository: moved, worktree: moved };
+  const contenders = ['first', 'second'].map(id => registry.create(spec(id, fields)));
+  const input = correction(paused, { disposition: 'release' });
+  const interrupted = worker(file);
+  try {
+    await interrupted.ready;
+    assert.deepEqual(await interrupted.request({
+      operation: 'returnForCorrection', interrupt: true, updates: [{ id: 'original', input }],
+    }), { staged: true });
+  } finally { await interrupted.stop(); }
+  assert.deepEqual(registry.show('original'), paused);
+  assert.throws(() => registry.claim('first', claim(contenders[0])), /Unresolved writer reservation: original/);
+  const workers = [worker(file), worker(file), worker(file)];
+  try {
+    await Promise.all(workers.map(child => child.ready));
+    const [release, ...claims] = await Promise.all([
+      workers[0].request({ operation: 'returnForCorrection', updates: [{ id: 'original', input }] }),
+      ...contenders.map((entry, index) => workers[index + 1].request({
+        operation: 'claim', updates: [{ id: entry.spec.id, input: claim(entry) }],
+      })),
+    ]);
+    assert.equal(release.results[0].revision, paused.revision + 1);
+    for (const { results: [result] } of claims) {
+      if (result.error) assert.match(result.error, /Unresolved writer reservation: original|Conflicting writer assignment/);
+    }
+    const winners = contenders.filter(entry => registry.show(entry.spec.id).status === 'running');
+    assert.ok(winners.length <= 1);
+    const winner = winners[0] ?? registry.claim('first', claim(contenders[0]));
+    const other = contenders.find(entry => entry.spec.id !== winner.spec.id);
+    assert.throws(() => registry.claim(other.spec.id, claim(other)), /Conflicting writer assignment/);
+  } finally { await Promise.all(workers.map(child => child.stop())); }
 });

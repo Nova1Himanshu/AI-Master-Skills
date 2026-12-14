@@ -34,6 +34,17 @@ export function resolveGitIdentity(spec) {
   return { repository: real(repoGitDir), worktree };
 }
 
+export function writerIdentity(spec) {
+  function directoryId(location) {
+    check(real(location) === location, 'Recorded Git identity changed');
+    const info = fs.statSync(location, { bigint: true });
+    check(info.isDirectory() && info.ino > 0n, 'Filesystem does not supply a local directory identity');
+    const { dev, ino, birthtimeNs } = info;
+    return `${dev}:${ino}:${birthtimeNs}`;
+  }
+  return { repository: directoryId(spec.repository), worktree: directoryId(spec.worktree) };
+}
+
 export function inspectGit(spec, candidate, approval = null, requireCanonical = false) {
   const { repository, worktree } = resolveGitIdentity(spec);
   if (requireCanonical) check(repository === spec.repository && worktree === spec.worktree, 'Recorded Git identity changed');
