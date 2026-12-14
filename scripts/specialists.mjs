@@ -1,10 +1,11 @@
-import { selectRelevantCapabilities } from '../portability/experience-engine.mjs';
+import { analyzeTaskSpecification, selectRelevantCapabilities } from '../portability/experience-engine.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { parse } from 'yaml';
 import { fileURLToPath } from 'node:url';
 import { readIndex } from './discover.mjs';
+import { domainProfiles } from './domain-profiles.mjs';
 import { digest, requireThat } from './registry.mjs';
 import { safeDirectory, regularFile, exists } from './portable-files.mjs';
 
@@ -74,6 +75,11 @@ export function sessionArgs(target) {
   ]);
 }
 
+function needsSecurityReview(task, { taskDomain, requiredCapabilities }) {
+  return taskDomain === 'security' || requiredCapabilities.includes('security-hardening')
+    || /\b(authorization|permissions?|access control|privacy|tenant|membership|revocation|owner.only)\b/i.test(task);
+}
+
 export function adaptive(task, mode) {
   requireThat(['dynamic', 'registered'].includes(mode) && task?.trim(), 'Expected dynamic|registered and task');
   const index = readIndex(root);
@@ -129,6 +135,51 @@ export function adaptive(task, mode) {
     'Briefly report the routing rationale and checks with the result.',
   ].join('\n');
   return { signals, retrieval, catalogSkills, specialists, delegation, policy };
+}
+
+// Composition consumes needs confirmed by the coordinator. Task analysis is advisory.
+export function compose({ task, needs, independentReview = false } = {}) {
+  requireThat(typeof task === 'string' && task.trim() && task.length <= 12000, 'Expected a task of at most 12000 characters');
+  requireThat(Array.isArray(needs) && needs.length <= 8 && typeof independentReview === 'boolean',
+    'Expected up to eight capability needs and a boolean independentReview');
+  const requested = new Map();
+  for (const need of needs) {
+    requireThat(typeof need?.capability === 'string' && /^[a-z][a-z0-9-]{0,63}$/.test(need.capability)
+      && (need.tool === undefined || (typeof need.tool === 'string' && /^[a-z][a-z0-9-]{0,63}$/.test(need.tool))),
+    'Each need requires a capability ID and optionally an exact tool ID');
+    requireThat(!requested.has(need.capability), 'Duplicate capability need: ' + need.capability);
+    requested.set(need.capability, need.tool);
+  }
+  const { taskDomain, taskIntent, requiredCapabilities, requiredVerificationSurfaces } = analyzeTaskSpecification(task);
+  const index = readIndex(root);
+  const selected = [];
+  const gaps = [];
+  for (const [capability, tool] of requested) {
+    const profile = domainProfiles.find(item => item.capability === capability);
+    const entry = profile && index.find(item => item.name === profile.skill && item.path === 'skills/' + profile.skill + '/SKILL.md'
+      && item.kind === 'skill' && item.activation === 'manual' && item.entryPoints.includes('SKILL.md'));
+    if (!entry || (tool !== undefined && profile.tool?.id !== tool)) {
+      gaps.push({ capability, reason: !entry ? 'no-eligible-profile' : 'no-supported-tool' });
+      continue;
+    }
+    selected.push({
+      ...profile,
+      skill: entry.path,
+      catalogCompatibility: entry.compatibility,
+      tool: profile.tool ? { ...profile.tool, status: 'requires-local-verification' } : null,
+    });
+  }
+  const security = needsSecurityReview(task, { taskDomain, requiredCapabilities });
+  const disposition = gaps.length || selected.length === 0 ? 'abstain'
+    : security || independentReview ? 'review-team' : 'solo';
+  const reviewers = disposition === 'review-team' ? reviewedRoles(index).filter(role =>
+    role.name === 'ams_verification' || (security && role.name === 'ams_security')) : [];
+  return {
+    version: 1, disposition, selected, gaps, reviewers,
+    analysis: { taskDomain, taskIntent, requiredCapabilities, requiredVerificationSurfaces },
+    reason: !requested.size ? 'no-confirmed-capability-needs' : gaps.length ? 'required-capability-unavailable'
+      : security ? 'security-review' : independentReview ? 'independent-review-requested' : 'lead-can-compose-guidance',
+  };
 }
 
 export function brief(task) {
@@ -254,6 +305,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const [action, target, hash, ...extra] = process.argv.slice(2);
   requireThat(!extra.length, 'Unexpected arguments');
   const result = action === 'resume' ? await resumeHandover(target, hash)
+    : action === 'domains' ? domainProfiles
+    : action === 'compose' ? compose(JSON.parse(fs.readFileSync(target, 'utf8')))
     : action === 'policy' ? adaptive(hash, target) : action === 'list' ? list() : action === 'inventory' ? inventory()
     : action === 'args' ? sessionArgs(target) : action === 'brief' ? brief(target) : action === 'handover' ? handover(JSON.parse(target || '{}'))
     : manage(action, target, hash);

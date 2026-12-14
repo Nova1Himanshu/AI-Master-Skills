@@ -3,7 +3,7 @@ import test from 'node:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { adaptive, inventory, list, manage, sessionArgs, handover, writeHandover, loadHandovers } from '../scripts/specialists.mjs';
+import { adaptive, compose, inventory, list, manage, sessionArgs, handover, writeHandover, loadHandovers } from '../scripts/specialists.mjs';
 import { linkDirectory } from './support/directory-link.mjs';
 
 function fixture(t) {
@@ -192,4 +192,87 @@ test('compact persistent handover records round-trip', () => {
   assert.deepEqual(loadHandovers(path.resolve('.skill-tests-nonexistent')), []);
   assert.throws(() => handover({}));
   assert.throws(() => handover({ id: 'x' }));
+});
+
+test('domain profiles resolve exact manual instructions and independently runnable local checks', () => {
+  const profileNeeds = [
+    ['regression-testing', 'skills/test-driven-development/SKILL.md'],
+    ['content-planning', 'skills/content-calendar/SKILL.md'],
+    ['paired-benchmark-design', 'skills/engineering-benchmark-design/SKILL.md'],
+    ['design-critique', 'skills/design-critique/SKILL.md'],
+    ['persistent-shift-diagnosis', 'skills/time-series-fault-diagnosis/SKILL.md'],
+    ['caption-planning', 'skills/captions-overlay/SKILL.md'],
+    ['learner-text-revision', 'skills/simplified-english/SKILL.md'],
+    ['issue-triage', 'skills/issue-triage/SKILL.md'],
+  ];
+  for (const [capability, expected] of profileNeeds) {
+    const plan = compose({ task: 'Review the supplied material', needs: [{ capability }] });
+    assert.equal(plan.disposition, 'solo', capability);
+    assert.equal(plan.selected[0].skill, expected);
+    assert.equal(plan.reviewers.length, 0);
+    assert.ok(plan.selected[0].scope && plan.selected[0].verification && plan.selected[0].limitation);
+  }
+  for (const [capability, id] of [
+    ['paired-benchmark-design', 'paired-deltas-fixture'],
+    ['persistent-shift-diagnosis', 'persistent-shift-fixture'],
+  ]) {
+    const { selected } = compose({ task: 'Analyze supplied observations', needs: [{ capability, tool: id }] });
+    const { argv, status } = selected[0].tool;
+    assert.equal(status, 'requires-local-verification');
+    assert.equal(argv[0], 'node');
+    const check = spawnSync(process.execPath, argv.slice(1), { encoding: 'utf8' });
+    assert.equal(check.status, 0, check.error?.message ?? check.stdout + check.stderr);
+  }
+});
+
+test('composition stays solo by default and proposes only the distinct reviews required', () => {
+  const task = 'Benchmark an API and explain the matched workloads to learners';
+  const needs = ['regression-testing', 'paired-benchmark-design', 'learner-text-revision']
+    .map(capability => ({ capability }));
+  assert.equal(compose({ task, needs }).disposition, 'solo');
+  const team = compose({ task, needs, independentReview: true });
+  assert.equal(team.disposition, 'review-team');
+  assert.deepEqual(team.selected.map(profile => profile.capability), needs.map(need => need.capability));
+  assert.deepEqual(team.reviewers.map(role => role.name), ['ams_verification']);
+  const security = compose({ task: 'Fix authorization for this API', needs: [needs[0]] });
+  assert.deepEqual(security.reviewers.map(role => role.name), ['ams_security', 'ams_verification']);
+  assert.ok(security.reviewers.every(role => role.sandbox_mode === 'read-only'));
+});
+
+test('composition abstains on unconfirmed requirements, held resources and unsupported execution', () => {
+  const task = 'Review the supplied material';
+  assert.equal(compose({ task, needs: [] }).disposition, 'abstain');
+  for (const [need, reason] of [
+    [{ capability: 'ecc-agent-orchestration' }, 'no-eligible-profile'],
+    [{ capability: 'caption-planning', tool: 'video-renderer' }, 'no-supported-tool'],
+  ]) {
+    const result = compose({ task, independentReview: true, needs: [{ capability: 'design-critique' }, need] });
+    assert.equal(result.disposition, 'abstain');
+    assert.deepEqual(result.gaps, [{ capability: need.capability, reason }]);
+    assert.equal(result.reviewers.length, 0);
+  }
+  assert.throws(() => compose({ task, needs: Array(2).fill({ capability: 'issue-triage' }) }), /Duplicate capability/);
+});
+
+test('compose CLI reads one catalog and no instruction or host setup files', t => {
+  const input = path.join(fixture(t), 'needs.json');
+  fs.writeFileSync(input, JSON.stringify({ task: 'Critique this layout', needs: [{ capability: 'design-critique' }] }));
+  const cli = spawnSync(process.execPath, ['scripts/specialists.mjs', 'compose', input], { encoding: 'utf8' });
+  assert.equal(cli.status, 0, cli.stderr);
+  assert.equal(JSON.parse(cli.stdout).selected[0].skill, 'skills/design-critique/SKILL.md');
+
+  const oldRead = fs.readFileSync;
+  let catalogReads = 0;
+  fs.readFileSync = (filename, ...args) => {
+    const location = String(filename).replaceAll(path.sep, '/');
+    assert.ok(!/SKILL\.md|portability\/profiles\.json/.test(location), location);
+    if (location.endsWith('/SKILL_INDEX.json')) catalogReads++;
+    return oldRead(filename, ...args);
+  };
+  try {
+    compose({ task: 'Critique this layout', needs: [{ capability: 'design-critique' }] });
+    assert.equal(catalogReads, 1);
+  } finally {
+    fs.readFileSync = oldRead;
+  }
 });
