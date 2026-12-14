@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { check, exact, id, sha, ref, digest, specification, task, queued, running, blocked, review, verified, released, legacyTask, text } from './task-schema.mjs';
-import { inspectGit, resolveGitIdentity, writerIdentity } from './task-git.mjs';
+import { availableWriterResources, inspectGit, resolveGitIdentity, verifyGitWriter, writerIdentity } from './task-git.mjs';
 
 const legacyFormats = ['ams-task-state/v1', 'ams-task-state/v2'];
 const format = 'ams-task-state/v3';
@@ -13,17 +13,16 @@ const definition = [
   { type: 'index', name: 'writer_worktree', sql: "CREATE UNIQUE INDEX writer_worktree ON tasks (lower(json_extract(body, '$.spec.worktree'))) " + reservation },
 ];
 const applicationId = 0x414d5354;
-const sameWriter = (left, right) => left.repository === right.repository && left.worktree === right.worktree;
 const reservesWriter = record => record.spec.paths.length > 0 && [running, blocked, review].includes(record.status);
 
-function verifyWriter(record) {
+function verifyWriter(record, details = null) {
   const message = 'Unresolved writer reservation: ' + record.spec.id;
   check(record.writer !== null, message + ' (no local identity)');
-  let observed;
-  try { observed = writerIdentity(record.spec); } catch (error) {
+  try {
+    return verifyGitWriter(record.spec, record.writer, details);
+  } catch (error) {
     throw new Error(message + ' (' + (error.code ?? error.message) + ')');
   }
-  check(sameWriter(record.writer, observed), message + ' (local directory identity changed)');
 }
 
 const leaseMin = 1000;
@@ -160,48 +159,57 @@ export class TaskRegistry {
     return this.transaction(() => {
       const record = this.show(taskId);
       sameRevision(record, revision);
-      change(record, this.clock());
+      const beforeCommit = change(record, this.clock());
       record.revision++;
-      return this.save(record);
+      this.save(record);
+      beforeCommit?.();
+      return record;
     });
   }
 
-  reserveWriter(record) {
-    if (!record.spec.paths.length) return;
-    const requested = writerIdentity(record.spec);
-    for (const row of this.getWriters.all()) {
-      const reserved = decode(row);
-      verifyWriter(reserved);
-      if (reserved.spec.id === record.spec.id) {
-        check(sameWriter(requested, reserved.writer), 'Unresolved writer reservation: ' + record.spec.id);
-        continue;
-      }
-      check(requested.worktree !== reserved.writer.worktree
-        && (requested.repository !== reserved.writer.repository
-          || record.spec.branch.toLowerCase() !== reserved.spec.branch.toLowerCase()),
-      'Conflicting writer assignment for this repository branch or worktree');
+  prepareWriterGrant(record, candidate = record.candidate) {
+    if (!record.spec.paths.length) {
+      inspectGit(record.spec, candidate, null, true);
+      return;
     }
-    record.writer = requested;
+    if (!reservesWriter(record)) record.writer = writerIdentity(record.spec);
+    verifyWriter(record, { candidate, approval: null });
+
+    const active = this.getWriters.all().map(decode).filter(other => other.spec.id !== record.spec.id);
+    const { repository, worktree, branch } = record.spec;
+    for (const other of active) {
+      const sameWorktree = worktree.toLowerCase() === other.spec.worktree.toLowerCase()
+        || record.writer.worktree === other.writer?.worktree;
+      const sameRepository = repository.toLowerCase() === other.spec.repository.toLowerCase()
+        || record.writer.repository === other.writer?.repository;
+      if (sameWorktree || (sameRepository && branch.toLowerCase() === other.spec.branch.toLowerCase())) {
+        verifyWriter(other);
+        throw new Error('Conflicting writer assignment for this repository branch or worktree');
+      }
+    }
+    // SQLite holds the same write lock through staging and the last filesystem observations.
+    return () => {
+      for (const other of active) verifyWriter(other);
+      verifyWriter(record);
+    };
   }
 
   claim(taskId, input) {
     exact(input, ['revision', 'agent', 'capability', 'leaseMs', 'previousStopped'], 'claim');
     id(input.agent, 'agent');
     check(typeof input.previousStopped === 'boolean', 'Expected explicit previousStopped boolean');
-    const before = this.show(taskId);
-    sameRevision(before, input.revision);
-    inspectGit(before.spec, before.candidate, null, true);
     return this.change(taskId, input.revision, (record, now) => {
       check(record.spec.capability === input.capability, 'Agent capability does not match task');
       const canResume = record.status === running && now >= record.leaseUntil && input.previousStopped;
       check(record.status === queued || record.status === blocked || canResume, 'Assignment is active, finalized, or awaiting confirmation that the previous execution stopped');
       for (const dep of record.spec.dependencies) check(this.show(dep).status === verified, 'Assignment dependency is not verified');
-      this.reserveWriter(record);
+      const beforeCommit = this.prepareWriterGrant(record);
       // Reclaiming a stale writer replaces the old lease in the same transaction.
       record.status = running;
       record.attempt++;
       record.lastAgent = input.agent;
       record.leaseUntil = leaseEnd(now, input.leaseMs);
+      return beforeCommit;
     });
   }
 
@@ -262,10 +270,8 @@ export class TaskRegistry {
         check(!this.list().some(other => ![queued, released].includes(other.status) && other.spec.dependencies.includes(taskId)),
           'Cannot return a verified task after a dependent started');
       }
-      if (status === verified && input.disposition === 'retain' && record.spec.paths.length) {
-        inspectGit(record.spec, null, null, true);
-        this.reserveWriter(record);
-      }
+      const beforeCommit = status === verified && input.disposition === 'retain' && record.spec.paths.length
+        ? this.prepareWriterGrant(record, null) : undefined;
       record.reviewHistory.push({
         status, revision, attempt, lastAgent, candidate, checkpoint, approval,
         disposition: input.disposition, reason: input.reason, nextAction: input.nextAction, recordedAt: now,
@@ -279,6 +285,7 @@ export class TaskRegistry {
         completed: checkpoint?.completed ?? [], remaining: checkpoint?.remaining ?? [],
         blockers: [input.reason], nextAction: input.nextAction, evidence: [],
       };
+      return beforeCommit;
     });
   }
 
@@ -303,8 +310,9 @@ export class TaskRegistry {
     const record = this.show(taskId);
     const stale = record.status === running && this.clock() >= record.leaseUntil;
     try {
-      const observed = inspectGit(record.spec, record.candidate, record.approval, true);
-      if (reservesWriter(record)) verifyWriter(record);
+      const observed = reservesWriter(record)
+        ? verifyWriter(record, { candidate: record.candidate, approval: record.approval })
+        : inspectGit(record.spec, record.candidate, record.approval, true);
       if ([review, verified].includes(record.status)) check(observed.head === record.candidate && !observed.dirty,
         'Checkout drifted from the clean review candidate');
       return { id: taskId, stale, ...observed };
@@ -334,31 +342,43 @@ export class TaskRegistry {
     const legacy = legacyFormats.includes(backup.format);
     const records = backup.records.map(record => legacy ? legacyTask(record, backup.format === legacyFormats[0]) : { ...task(record) });
     graph(records);
-    const worktrees = new Set();
-    const branches = new Set();
-    for (const record of records) {
-      if (!legacy && !reservesWriter(record)) continue;
-      // Legacy paths may be canonicalized, but only a new claim may establish a local identity.
-      let observed;
-      try { observed = resolveGitIdentity(record.spec); } catch { /* Preserve unresolved records. */ }
-      if (observed && legacy) record.spec = { ...record.spec, ...observed };
-      if (!reservesWriter(record)) continue;
-      const branch = record.spec.branch.toLowerCase();
-      let local;
-      if (observed) {
-        try { local = writerIdentity(observed); } catch { /* No usable local directory identity. */ }
-      }
-      const worktreeKeys = [observed?.worktree.toLowerCase(), local?.worktree, record.writer?.worktree].filter(Boolean);
-      const branchKeys = [observed?.repository.toLowerCase(), local?.repository, record.writer?.repository].filter(Boolean)
-        .map(repository => JSON.stringify([repository, branch]));
-      check(!worktreeKeys.some(key => worktrees.has(key)) && !branchKeys.some(key => branches.has(key)),
-        'Conflicting writer assignment for this repository branch or worktree');
-      for (const key of worktreeKeys) worktrees.add(key);
-      for (const key of branchKeys) branches.add(key);
-    }
     return this.transaction(() => {
       this.checkStorage();
       check(!this.db.prepare('SELECT 1 FROM tasks LIMIT 1').get(), 'Restore requires an empty task registry');
+      const worktrees = new Set();
+      const branches = new Set();
+      for (const record of records) {
+        const active = reservesWriter(record);
+        if (!active && !legacy) continue;
+        if (legacy) {
+          try {
+            const { repository, worktree } = resolveGitIdentity(record.spec);
+            record.spec = { ...record.spec, repository, worktree };
+          } catch { /* Preserve unresolved paths. */ }
+        }
+        if (!active) continue;
+
+        let resources;
+        if (!legacy) {
+          try {
+            verifyWriter(record);
+            resources = {
+              repository: { canonical: record.spec.repository, identity: record.writer.repository },
+              worktree: { canonical: record.spec.worktree, identity: record.writer.worktree },
+            };
+          } catch { /* Preserve the hold and check its observable aliases for conflicts. */ }
+        }
+        const { repository, worktree } = resources ?? availableWriterResources(record.spec);
+        const branch = record.spec.branch.toLowerCase();
+        const worktreeKeys = [record.spec.worktree.toLowerCase(), worktree.canonical?.toLowerCase(), worktree.identity, record.writer?.worktree]
+          .filter(Boolean);
+        const branchKeys = [record.spec.repository.toLowerCase(), repository.canonical?.toLowerCase(), repository.identity, record.writer?.repository]
+          .filter(Boolean).map(identity => JSON.stringify([identity, branch]));
+        check(!worktreeKeys.some(key => worktrees.has(key)) && !branchKeys.some(key => branches.has(key)),
+          'Conflicting writer assignment for this repository branch or worktree');
+        for (const key of worktreeKeys) worktrees.add(key);
+        for (const key of branchKeys) branches.add(key);
+      }
       for (const record of records) this.save(record, true);
       return { restored: records.length };
     });

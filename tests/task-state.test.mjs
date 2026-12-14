@@ -332,8 +332,11 @@ test('restore and claim use canonical Git identities and reject alias reservatio
   try {
     assert.throws(() => copy.restore(seal([first, duplicate])), /Conflicting writer assignment/);
     assert.throws(() => copy.restore(seal([first, { ...duplicate, spec: { ...duplicate.spec, worktree: alias + '-missing' } }])), /Conflicting writer assignment/);
-    assert.deepEqual(copy.list(), []);
     const { reviewHistory, writer: _writer, ...legacy } = duplicate;
+    const { reviewHistory: _history, writer: _originalWriter, ...legacyFirst } = first;
+    const staleAlias = { ...legacy, spec: { ...legacy.spec, worktree: alias + '-missing' } };
+    assert.throws(() => copy.restore(seal([legacyFirst, staleAlias], 'ams-task-state/v1')), /Conflicting writer assignment/);
+    assert.deepEqual(copy.list(), []);
     copy.restore(seal([legacy], 'ams-task-state/v1'));
     const restored = copy.show('alias');
     assert.equal(restored.spec.worktree, first.spec.worktree);
@@ -343,7 +346,7 @@ test('restore and claim use canonical Git identities and reject alias reservatio
     const moved = path.join(dir, 'moved checkout');
     fs.renameSync(repo, moved);
     linkDirectory(moved, repo);
-    assert.throws(() => copy.claim('alias', claim(restored, 'agent-b')), /Recorded Git identity changed/);
+    assert.throws(() => copy.claim('alias', claim(restored, 'agent-b')), /no local identity/);
     assert.deepEqual(copy.show('alias'), restored);
   } finally { copy.close(); }
 });
@@ -397,22 +400,142 @@ test('a relocated primary checkout remains reserved until the original writer is
   assert.equal(fs.readFileSync(path.join(moved, 'preserve.txt'), 'utf8'), 'uncommitted');
 });
 
-test('moving only the Git common directory makes the prior writer reservation unresolved', t => {
-  const { registry, spec, repo, dir } = fixture(t);
-  const assigned = registry.claim('original', claim(registry.create(spec('original'))));
-  const paused = registry.checkpoint('original', heldCheckpoint(assigned));
-  const movedGit = path.join(dir, 'relocated metadata');
-  fs.renameSync(path.join(repo, '.git'), movedGit);
-  fs.writeFileSync(path.join(repo, '.git'), 'gitdir: ' + movedGit + '\n');
 
-  const next = registry.create(spec('successor', { repository: movedGit }));
-  assert.equal(next.spec.worktree, paused.spec.worktree);
-  assert.notEqual(next.spec.repository, paused.spec.repository);
-  assert.throws(() => registry.claim('successor', claim(next)), /Unresolved writer reservation: original/);
-  registry.returnForCorrection('original', correction(paused, { disposition: 'release' }));
-  const successor = registry.claim('successor', claim(next));
-  assert.deepEqual(successor.writer, paused.writer);
-});
+function moveContents(source, destination, exclude = []) {
+  fs.mkdirSync(destination, { recursive: true });
+  for (const name of fs.readdirSync(source)) {
+    if (!exclude.includes(name)) fs.renameSync(path.join(source, name), path.join(destination, name));
+  }
+}
+
+const brokenBindings = [
+  ['checkout relocated', ({ repo }) => {
+    const moved = repo + '-moved';
+    fs.renameSync(repo, moved);
+    return { worktree: moved, repository: moved };
+  }],
+  ['Git common directory relocated', ({ repo, dir }) => {
+    const repository = path.join(dir, 'relocated metadata');
+    fs.renameSync(path.join(repo, '.git'), repository);
+    fs.writeFileSync(path.join(repo, '.git'), 'gitdir: ' + repository + '\n');
+    return { worktree: repo, repository, samePhysicalDirectories: true };
+  }],
+  ['both original directory shells survive', ({ repo }) => {
+    const worktree = repo + '-moved';
+    const oldCommon = path.join(repo, '.git');
+    const before = [repo, oldCommon].map(location => fs.statSync(location, { bigint: true }).ino);
+    moveContents(repo, worktree, ['.git']);
+    moveContents(oldCommon, path.join(worktree, '.git'));
+    assert.deepEqual([repo, oldCommon].map(location => fs.statSync(location, { bigint: true }).ino), before);
+    return { worktree, repository: worktree };
+  }],
+  ['original directory replaced by a clone', ({ repo }) => {
+    const moved = repo + '-moved';
+    fs.renameSync(repo, moved);
+    git(moved, 'clone', '--no-local', moved, repo);
+    return { worktree: moved, repository: moved };
+  }],
+  ['old path redirected through a directory link', ({ repo }) => {
+    const moved = repo + '-moved';
+    fs.renameSync(repo, moved);
+    linkDirectory(moved, repo);
+    return { worktree: repo, repository: repo };
+  }],
+  ['missing Git objects directory', ({ repo, dir }) => {
+    const contender = path.join(dir, 'separate checkout');
+    git(repo, 'clone', '--no-local', repo, contender);
+    fs.renameSync(path.join(repo, '.git', 'objects'), path.join(dir, 'saved objects'));
+    return { worktree: contender, repository: contender, source: repo };
+  }],
+  ['invalid Git HEAD', ({ repo, dir }) => {
+    const contender = path.join(dir, 'separate checkout');
+    git(repo, 'clone', '--no-local', repo, contender);
+    fs.writeFileSync(path.join(repo, '.git', 'HEAD'), 'invalid\n');
+    return { worktree: contender, repository: contender, source: repo };
+  }],
+  ['valid Git branch changed in place', ({ repo }) => {
+    git(repo, 'switch', '-c', 'different');
+    return { worktree: repo, repository: repo, branch: 'refs/heads/different' };
+  }],
+];
+
+for (const [scenario, breakBinding] of brokenBindings) {
+  test('writer reservation invariant: ' + scenario, t => {
+    const f = fixture(t);
+    const { registry, spec, dir, repo, clock } = f;
+    const first = registry.claim('original', claim(registry.create(spec('original'))));
+    const assigned = registry.checkpoint('original', heldCheckpoint(first, { status: 'running', leaseMs: 60000 }));
+    fs.writeFileSync(path.join(repo, 'preserve.txt'), 'uncommitted work');
+    const before = registry.export();
+    const { worktree, repository, branch = assigned.spec.branch, source = worktree, samePhysicalDirectories } = breakBinding(f);
+    const successor = registry.create(spec('successor', { worktree, repository, branch }));
+    assert.throws(() => registry.claim('successor', claim(successor)), /Unresolved writer reservation: original/);
+    assert.match(registry.doctor('original').error, /Unresolved writer reservation: original/);
+    assert.deepEqual(registry.show('successor'), successor);
+    clock.now += 61000;
+    assert.equal(registry.doctor('original').stale, true);
+    assert.throws(() => registry.claim('original', claim(assigned, 'agent-b')), /previous execution stopped/);
+    assert.throws(() => registry.claim('original', claim(assigned, 'agent-b', { previousStopped: true })),
+      /Unresolved writer reservation: original/);
+
+    const copy = new TaskRegistry(path.join(dir, 'restored.sqlite'), { initialize: true, clock: () => clock.now });
+    try {
+      copy.restore(scenario === 'checkout relocated' ? before : registry.export());
+      const queued = scenario === 'checkout relocated' ? copy.create(successor.spec) : copy.show('successor');
+      assert.deepEqual(copy.show('original'), assigned);
+      assert.match(copy.doctor('original').error, /Unresolved writer reservation: original/);
+      assert.throws(() => copy.claim('successor', claim(queued)), /Unresolved writer reservation: original/);
+      const retained = copy.returnForCorrection('original', correction(assigned, { disposition: 'retain' }));
+      assert.deepEqual(retained.writer, assigned.writer);
+      assert.throws(() => copy.claim('successor', claim(queued)), /Unresolved writer reservation: original/);
+      const released = copy.returnForCorrection('original', correction(retained, { disposition: 'release' }));
+      assert.deepEqual(released.reviewHistory[0].checkpoint, assigned.checkpoint);
+      const running = copy.claim('successor', claim(queued, 'agent-b'));
+      assert.equal(running.status, 'running');
+      if (samePhysicalDirectories) assert.deepEqual(running.writer, assigned.writer);
+    } finally { copy.close(); }
+    assert.equal(fs.readFileSync(path.join(source, 'preserve.txt'), 'utf8'), 'uncommitted work');
+    if (scenario === 'checkout relocated') {
+      fs.renameSync(worktree, repo);
+      assert.equal(registry.doctor('original').error, undefined);
+      const resumed = registry.claim('original', claim(assigned, 'agent-b', { previousStopped: true }));
+      assert.deepEqual(resumed.writer, assigned.writer);
+      assert.deepEqual(resumed.checkpoint, assigned.checkpoint);
+    }
+  });
+}
+
+for (const [operation, changed] of [['claim', 'proposed checkout'], ['claim', 'existing reservation'], ['return', 'proposed checkout']]) {
+  test('writer reservation invariant: ' + changed + ' changes after staging a ' + operation, t => {
+    const { registry, repo, spec, dir, baseline } = fixture(t);
+    const worktree = path.join(dir, 'independent checkout');
+    git(repo, 'clone', '--no-local', repo, worktree);
+    const original = registry.claim('original', claim(registry.create(spec('original'))));
+    const queued = registry.create(spec('successor', { repository: worktree, worktree }));
+    const successor = operation === 'claim' ? queued : registry.verify('successor', verification(propose(
+      registry, registry.claim('successor', claim(queued)), baseline)));
+    const staged = operation === 'claim' ? 'running' : 'blocked';
+    const grant = operation === 'claim' ? () => registry.claim('successor', claim(successor))
+      : () => registry.returnForCorrection('successor', correction(successor));
+    const changedPath = changed === 'proposed checkout' ? worktree : repo;
+    const moved = changedPath + '-moved';
+    fs.writeFileSync(path.join(changedPath, 'preserve.txt'), 'uncommitted work');
+    const save = registry.save.bind(registry);
+    registry.save = (record, insert) => {
+      const result = save(record, insert);
+      if (record.spec.id === 'successor' && record.status === staged) {
+        moveContents(changedPath, moved, ['.git']);
+        moveContents(path.join(changedPath, '.git'), path.join(moved, '.git'));
+      }
+      return result;
+    };
+    const affected = changed === 'proposed checkout' ? 'successor' : 'original';
+    assert.throws(grant, new RegExp('Unresolved writer reservation: ' + affected));
+    assert.deepEqual(registry.show('successor'), successor);
+    assert.deepEqual(registry.show('original'), original);
+    assert.equal(fs.readFileSync(path.join(moved, 'preserve.txt'), 'utf8'), 'uncommitted work');
+  });
+}
 
 test('legacy v2 exports keep checkpoints and require reconciliation of writer reservations', t => {
   const { registry, spec, dir } = fixture(t);
@@ -454,31 +577,6 @@ test('independent clones share a commit and remote while linked worktree aliases
   git(repo, 'worktree', 'move', linked, moved);
   const next = registry.create(spec('moved-linked', { ...fields, worktree: moved }));
   assert.throws(() => registry.claim('moved-linked', claim(next)), /Unresolved writer reservation: linked/);
-});
-
-test('restoring an export after relocation preserves the unresolved reservation and history', t => {
-  const { registry, spec, repo, dir } = fixture(t);
-  const assigned = registry.claim('original', claim(registry.create(spec('original'))));
-  const paused = registry.checkpoint('original', heldCheckpoint(assigned));
-  fs.writeFileSync(path.join(repo, 'preserve.txt'), 'work to resume');
-  const beforeMove = registry.export();
-  const moved = repo + '-moved';
-  fs.renameSync(repo, moved);
-  const queued = registry.create(spec('successor', { repository: moved, worktree: moved }));
-  const afterMove = registry.export();
-  for (const [name, backup] of [['before', beforeMove], ['after', afterMove]]) {
-    const copy = new TaskRegistry(path.join(dir, name + '.sqlite'), { initialize: true });
-    try {
-      copy.restore(backup);
-      const candidate = name === 'before' ? copy.create(queued.spec) : copy.show('successor');
-      assert.deepEqual(copy.show('original'), paused);
-      assert.throws(() => copy.claim('successor', claim(candidate)), /Unresolved writer reservation: original/);
-      const closed = copy.returnForCorrection('original', correction(paused, { disposition: 'release' }));
-      assert.deepEqual(closed.reviewHistory[0].checkpoint, paused.checkpoint);
-      assert.equal(copy.claim('successor', claim(candidate)).status, 'running');
-    } finally { copy.close(); }
-  }
-  assert.equal(fs.readFileSync(path.join(moved, 'preserve.txt'), 'utf8'), 'work to resume');
 });
 
 test('concurrent claims cannot get ahead of reconciliation or share its released reservation', { timeout: 90000 }, async t => {

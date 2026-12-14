@@ -23,33 +23,86 @@ function directory(location, label) {
   return real(location);
 }
 
+function checkoutBinding(worktree) {
+  const output = git(worktree, ['rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir',
+    'HEAD^{commit}', '--symbolic-full-name', 'HEAD']);
+  const fields = output?.split(/\r?\n/) ?? [];
+  const [root, common, head, branch] = fields;
+  check(fields.length === 4 && path.isAbsolute(root) && path.isAbsolute(common) && /^[a-f0-9]{40}$/.test(head),
+    'Cannot establish a live Git checkout binding');
+  check(real(root) === worktree, 'Git checkout root changed');
+  return { repository: directory(common, 'Git common directory'), worktree, head, branch };
+}
+
 export function resolveGitIdentity(spec) {
   const repository = directory(spec.repository, 'repository');
   const worktree = directory(spec.worktree, 'worktree');
+  const binding = checkoutBinding(worktree);
   const repoGitDir = commonDir(repository);
-  const worktreeGitDir = commonDir(worktree);
-  const root = git(worktree, ['rev-parse', '--show-toplevel']);
-  check(root && real(root) === worktree && repoGitDir && worktreeGitDir
-    && real(repoGitDir) === real(worktreeGitDir), 'Worktree does not belong to the recorded repository');
-  return { repository: real(repoGitDir), worktree };
+  check(repoGitDir && real(repoGitDir) === binding.repository, 'Worktree does not belong to the recorded repository');
+  return binding;
+}
+
+function recordedBinding(spec) {
+  const worktree = directory(spec.worktree, 'worktree');
+  const binding = checkoutBinding(worktree);
+  check(binding.repository === spec.repository && binding.worktree === spec.worktree, 'Recorded Git identity changed');
+  check(binding.branch === spec.branch, 'Worktree branch changed');
+  return binding;
+}
+
+function directoryId(location, label) {
+  check(directory(location, label) === location, 'Recorded Git identity changed');
+  const info = fs.statSync(location, { bigint: true });
+  check(info.isDirectory() && info.ino > 0n, 'Filesystem does not supply a local directory identity');
+  const { dev, ino, birthtimeNs } = info;
+  return [dev, ino, birthtimeNs].join(':');
 }
 
 export function writerIdentity(spec) {
-  function directoryId(location) {
-    check(real(location) === location, 'Recorded Git identity changed');
-    const info = fs.statSync(location, { bigint: true });
-    check(info.isDirectory() && info.ino > 0n, 'Filesystem does not supply a local directory identity');
-    const { dev, ino, birthtimeNs } = info;
-    return `${dev}:${ino}:${birthtimeNs}`;
-  }
-  return { repository: directoryId(spec.repository), worktree: directoryId(spec.worktree) };
+  return { repository: directoryId(spec.repository, 'Git common directory'), worktree: directoryId(spec.worktree, 'worktree') };
+}
+
+// Partial observations can detect backup conflicts. Only verifyGitWriter establishes a live binding.
+export function availableWriterResources(spec) {
+  const probe = (location, label, resolveCommon = false) => {
+    let canonical = null;
+    let identity = null;
+    try {
+      canonical = directory(location, label);
+      if (resolveCommon) {
+        const common = commonDir(canonical);
+        if (common) canonical = directory(common, label);
+      }
+      identity = directoryId(canonical, label);
+    } catch { /* Preserve whatever local evidence is available. */ }
+    return { canonical, identity };
+  };
+  const repository = probe(spec.repository, 'repository', true);
+  const worktree = probe(spec.worktree, 'worktree');
+  return { repository, worktree };
+}
+
+export function verifyGitWriter(spec, expected, details = null) {
+  const checkDirectories = () => {
+    const actual = writerIdentity(spec);
+    check(actual.repository === expected.repository && actual.worktree === expected.worktree, 'local directory identity changed');
+  };
+  checkDirectories();
+  const binding = recordedBinding(spec);
+  const observed = details === null ? null : inspectCheckout(spec, binding, details.candidate, details.approval);
+  checkDirectories();
+  return observed;
 }
 
 export function inspectGit(spec, candidate, approval = null, requireCanonical = false) {
-  const { repository, worktree } = resolveGitIdentity(spec);
-  if (requireCanonical) check(repository === spec.repository && worktree === spec.worktree, 'Recorded Git identity changed');
-  check(git(worktree, ['symbolic-ref', '--quiet', 'HEAD']) === spec.branch, 'Worktree branch changed');
-  const head = commit(worktree, 'HEAD');
+  const binding = requireCanonical ? recordedBinding(spec) : resolveGitIdentity(spec);
+  check(binding.branch === spec.branch, 'Worktree branch changed');
+  return inspectCheckout(spec, binding, candidate, approval);
+}
+
+function inspectCheckout(spec, binding, candidate, approval) {
+  const { repository, worktree, head } = binding;
   check(commit(repository, spec.baseline) === spec.baseline, 'Baseline SHA is missing or is not a commit');
   check(head && ancestor(repository, spec.baseline, head), 'Worktree HEAD diverged from the baseline');
   if (candidate !== null) {
