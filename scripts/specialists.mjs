@@ -168,7 +168,7 @@ export async function resumeHandover(database, taskId) {
       specialist: task.spec.capability, checked: task.status === 'verified',
     });
     return { ...summary, status: task.status, revision: task.revision, attempt: task.attempt,
-      agent: task.lastAgent, leaseUntil: task.leaseUntil, checkpoint: task.checkpoint };
+      agent: task.lastAgent, leaseUntil: task.leaseUntil, checkpoint: task.checkpoint, reviewHistory: task.reviewHistory };
   } finally {
     registry.close();
   }

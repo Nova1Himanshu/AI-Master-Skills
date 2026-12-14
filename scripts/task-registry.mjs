@@ -1,9 +1,17 @@
 import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { check, exact, id, sha, ref, digest, specification, task, queued, running, blocked, review, verified } from './task-schema.mjs';
-import { inspectGit } from './task-git.mjs';
+import { check, exact, id, sha, ref, digest, specification, task, queued, running, blocked, review, verified, released, legacyTask, text } from './task-schema.mjs';
+import { inspectGit, resolveGitIdentity } from './task-git.mjs';
 
-const format = 'ams-task-state/v1';
+const legacyFormat = 'ams-task-state/v1';
+const format = 'ams-task-state/v2';
+const version = 2;
+const reservation = "WHERE json_extract(body, '$.status') IN ('running', 'blocked', 'ready-for-review') AND json_array_length(body, '$.spec.paths') > 0";
+const definition = [
+  { type: 'table', name: 'tasks', sql: 'CREATE TABLE tasks (task_id TEXT PRIMARY KEY NOT NULL, body TEXT NOT NULL CHECK(json_valid(body)), seal TEXT NOT NULL) STRICT' },
+  { type: 'index', name: 'writer_branch', sql: "CREATE UNIQUE INDEX writer_branch ON tasks (lower(json_extract(body, '$.spec.repository')), lower(json_extract(body, '$.spec.branch'))) " + reservation },
+  { type: 'index', name: 'writer_worktree', sql: "CREATE UNIQUE INDEX writer_worktree ON tasks (lower(json_extract(body, '$.spec.worktree'))) " + reservation },
+];
 const applicationId = 0x414d5354;
 const leaseMin = 1000;
 const leaseMax = 3600000;
@@ -31,7 +39,7 @@ function graph(records) {
     for (const dependency of entry.record.spec.dependencies) {
       const parent = entries.get(dependency);
       check(parent, 'Unknown task dependency');
-      check(entry.record.status === queued || parent.record.status === verified, 'Started task has an unverified dependency');
+      check([queued, released].includes(entry.record.status) || parent.record.status === verified, 'Started task has an unverified dependency');
       parent.children.push(entry);
     }
   }
@@ -54,17 +62,16 @@ export class TaskRegistry {
         this.transaction(() => {
           if (readPragma('application_id') === applicationId) return;
           const objects = this.db.prepare('SELECT count(*) AS count FROM sqlite_schema').get().count;
-          check(objects === 0 && readPragma('application_id') === 0, 'Refusing to initialize an unrelated database');
+          check(objects === 0 && readPragma('application_id') === 0 && readPragma('user_version') === 0, 'Refusing to initialize an unrelated database');
           this.db.exec([
             'PRAGMA application_id=' + applicationId,
-            'PRAGMA user_version=1',
-            'CREATE TABLE tasks (task_id TEXT PRIMARY KEY NOT NULL, body TEXT NOT NULL CHECK(json_valid(body)), seal TEXT NOT NULL) STRICT',
-            "CREATE UNIQUE INDEX writer_worktree ON tasks (lower(json_extract(body, '$.spec.worktree'))) WHERE json_extract(body, '$.status') IN ('running', 'blocked', 'ready-for-review') AND json_array_length(body, '$.spec.paths') > 0",
-            "CREATE UNIQUE INDEX writer_branch ON tasks (lower(json_extract(body, '$.spec.repository')), lower(json_extract(body, '$.spec.branch'))) WHERE json_extract(body, '$.status') IN ('running', 'blocked', 'ready-for-review') AND json_array_length(body, '$.spec.paths') > 0",
+            'PRAGMA user_version=' + version,
+            ...definition.map(object => object.sql),
           ].join('; '));
         });
       }
-      check(readPragma('application_id') === applicationId && readPragma('user_version') === 1, 'Unknown task registry format');
+      this.readSchemaVersion = this.db.prepare('PRAGMA schema_version');
+      this.checkSchema();
       this.getRow = this.db.prepare('SELECT task_id, body, seal FROM tasks WHERE task_id = ?');
       this.getRows = this.db.prepare('SELECT task_id, body, seal FROM tasks ORDER BY task_id COLLATE BINARY');
       this.insert = this.db.prepare('INSERT INTO tasks (task_id, body, seal) VALUES (?, ?, ?)');
@@ -75,11 +82,26 @@ export class TaskRegistry {
     }
   }
 
+  checkSchema() {
+    const versionAtRead = this.readSchemaVersion.get().schema_version;
+    if (this.schemaVersion === versionAtRead) return;
+    check(this.db.prepare('PRAGMA application_id').get().application_id === applicationId
+      && this.db.prepare('PRAGMA user_version').get().user_version === version,
+    'Unsupported task registry format; schema v2 required');
+    const actual = this.db.prepare('SELECT type, name, sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY name').all();
+    check(actual.length === definition.length && definition.every((expected, i) => {
+      const { type, name, sql } = actual[i];
+      return type === expected.type && name === expected.name && sql === expected.sql;
+    }), 'Task registry schema is damaged or incompatible; expected table and writer reservation indexes');
+    this.schemaVersion = versionAtRead;
+  }
+
   close() { this.db.close(); }
 
   transaction(operation) {
     this.db.exec('BEGIN IMMEDIATE');
     try {
+      if (this.readSchemaVersion) this.checkSchema();
       const result = operation();
       this.db.exec('COMMIT');
       return result;
@@ -108,14 +130,14 @@ export class TaskRegistry {
 
   create(spec) {
     specification(spec);
-    const observed = inspectGit(spec, null);
-    const canonical = { ...spec, repository: observed.common, worktree: observed.worktree };
+    const { repository, worktree } = inspectGit(spec, null);
+    const canonical = { ...spec, repository, worktree };
     return this.transaction(() => {
       check(!this.getRow.get(spec.id), 'Duplicate task ID');
       for (const dep of spec.dependencies) this.show(dep);
       return this.save({
         spec: canonical, revision: 0, status: queued, attempt: 0, lastAgent: null, leaseUntil: null,
-        candidate: null, checkpoint: null, approval: null,
+        candidate: null, checkpoint: null, approval: null, reviewHistory: [],
       }, true);
     });
   }
@@ -136,7 +158,7 @@ export class TaskRegistry {
     check(typeof input.previousStopped === 'boolean', 'Expected explicit previousStopped boolean');
     const before = this.show(taskId);
     sameRevision(before, input.revision);
-    inspectGit(before.spec, before.candidate);
+    inspectGit(before.spec, before.candidate, null, true);
     return this.change(taskId, input.revision, (record, now) => {
       check(record.spec.capability === input.capability, 'Agent capability does not match task');
       const canResume = record.status === running && now >= record.leaseUntil && input.previousStopped;
@@ -159,7 +181,7 @@ export class TaskRegistry {
     this.assertActive(before, input, this.clock());
     // Saving a blocker must remain possible when the checkout vanished.
     if (input.status !== blocked || input.candidate !== before.candidate) {
-      const observed = inspectGit(before.spec, input.candidate);
+      const observed = inspectGit(before.spec, input.candidate, null, true);
       if (input.status === review) check(observed.head === input.candidate && !observed.dirty, 'Review requires a clean checkout at the candidate');
     }
     return this.change(taskId, input.revision, (record, now) => {
@@ -182,9 +204,39 @@ export class TaskRegistry {
     sameRevision(before, input.revision);
     check(before.spec.coordinator === input.coordinator && before.status === review
       && before.candidate === input.candidate, 'Verification requires the coordinator and exact review candidate');
-    const observed = inspectGit(before.spec, before.candidate);
+    const observed = inspectGit(before.spec, before.candidate, null, true);
     check(observed.head === before.candidate && !observed.dirty, 'Verification requires a clean checkout at the candidate');
     return this.change(taskId, input.revision, record => { record.status = verified; });
+  }
+
+  returnForCorrection(taskId, input) {
+    exact(input, ['revision', 'coordinator', 'disposition', 'previousStopped', 'reason', 'nextAction'], 'return for correction');
+    check(['retain', 'release'].includes(input.disposition), 'Return disposition must retain or release the reservation');
+    check(input.previousStopped === true, 'Returning work requires confirmation that the previous execution stopped');
+    text(input.reason, 'return reason');
+    text(input.nextAction, 'return next action');
+    return this.change(taskId, input.revision, (record, now) => {
+      const { status, revision, attempt, lastAgent, candidate, checkpoint, approval } = record;
+      const expired = status === running && now >= record.leaseUntil;
+      check(record.spec.coordinator === input.coordinator && ([blocked, review, verified].includes(status) || expired),
+        'Return requires the coordinator and a review, blocked task, or expired assignment');
+      if (status === verified) {
+        check(!this.list().some(other => ![queued, released].includes(other.status) && other.spec.dependencies.includes(taskId)),
+          'Cannot return a verified task after a dependent started');
+      }
+      record.reviewHistory.push({
+        status, revision, attempt, lastAgent, candidate, checkpoint, approval,
+        disposition: input.disposition, reason: input.reason, nextAction: input.nextAction, recordedAt: now,
+      });
+      record.status = input.disposition === 'retain' ? blocked : released;
+      record.leaseUntil = null;
+      record.candidate = null;
+      record.approval = null;
+      record.checkpoint = {
+        completed: checkpoint?.completed ?? [], remaining: checkpoint?.remaining ?? [],
+        blockers: [input.reason], nextAction: input.nextAction, evidence: [],
+      };
+    });
   }
 
   approve(taskId, input) {
@@ -197,7 +249,8 @@ export class TaskRegistry {
     sha(input.targetSha);
     const { owner, candidate, targetRef, targetSha, decision } = input;
     const binding = { owner, candidate, targetRef, targetSha, decision };
-    inspectGit(before.spec, candidate, binding);
+    const observed = inspectGit(before.spec, candidate, binding, true);
+    check(observed.head === candidate && !observed.dirty, 'Approval requires a clean checkout at the verified candidate');
     return this.change(taskId, input.revision, (record, now) => {
       record.approval = { ...binding, recordedAt: now };
     });
@@ -207,7 +260,9 @@ export class TaskRegistry {
     const record = this.show(taskId);
     const stale = record.status === running && this.clock() >= record.leaseUntil;
     try {
-      const observed = inspectGit(record.spec, record.candidate, record.approval);
+      const observed = inspectGit(record.spec, record.candidate, record.approval, true);
+      if ([review, verified].includes(record.status)) check(observed.head === record.candidate && !observed.dirty,
+        'Checkout drifted from the clean review candidate');
       return { id: taskId, stale, ...observed };
     } catch (error) {
       return { id: taskId, stale, error: error.message };
@@ -215,10 +270,11 @@ export class TaskRegistry {
   }
 
   checkStorage() {
-    check(this.db.prepare('PRAGMA quick_check').all().every(row => row.quick_check === 'ok'), 'SQLite integrity check failed');
+    check(this.db.prepare('PRAGMA integrity_check').all().every(row => row.integrity_check === 'ok'), 'SQLite integrity check failed');
   }
 
   export() {
+    this.checkSchema();
     this.checkStorage();
     const records = this.list();
     graph(records);
@@ -229,10 +285,16 @@ export class TaskRegistry {
   restore(backup) {
     exact(backup, ['format', 'records', 'integrity'], 'backup');
     const payload = { format: backup.format, records: backup.records };
-    check(backup.format === format && Array.isArray(backup.records)
+    check([format, legacyFormat].includes(backup.format) && Array.isArray(backup.records)
       && digest(JSON.stringify(payload)) === backup.integrity, 'Backup format or integrity check failed');
-    const records = backup.records.map(task);
+    const records = backup.records.map(record => backup.format === legacyFormat ? legacyTask(record) : { ...task(record) });
     graph(records);
+    const identities = new Map();
+    for (const record of records) {
+      const key = JSON.stringify([record.spec.repository, record.spec.worktree]);
+      if (!identities.has(key)) identities.set(key, resolveGitIdentity(record.spec));
+      record.spec = { ...record.spec, ...identities.get(key) };
+    }
     return this.transaction(() => {
       this.checkStorage();
       check(!this.db.prepare('SELECT 1 FROM tasks LIMIT 1').get(), 'Restore requires an empty task registry');

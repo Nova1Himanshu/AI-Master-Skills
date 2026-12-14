@@ -4,7 +4,7 @@ import { TaskRegistry } from './task-registry.mjs';
 
 const [command, db, taskId, input, ...extra] = process.argv.slice(2);
 const options = {
-  init: 0, create: 1, list: 0, show: 1, claim: 2, checkpoint: 2, verify: 2, approve: 2, doctor: 1, export: 0, restore: 1,
+  init: 0, create: 1, list: 0, show: 1, claim: 2, checkpoint: 2, verify: 2, return: 2, approve: 2, doctor: 1, export: 0, restore: 1,
 };
 
 function json(file, maxBytes = 128 * 1024) {
@@ -26,6 +26,7 @@ try {
       claim: () => registry.claim(taskId, json(input)),
       checkpoint: () => registry.checkpoint(taskId, json(input)),
       verify: () => registry.verify(taskId, json(input)),
+      return: () => registry.returnForCorrection(taskId, json(input)),
       approve: () => registry.approve(taskId, json(input)),
       doctor: () => registry.doctor(taskId),
       export: () => registry.export(),

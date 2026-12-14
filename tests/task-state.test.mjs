@@ -8,6 +8,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { TaskRegistry } from '../scripts/task-registry.mjs';
 import { digest } from '../scripts/task-schema.mjs';
+import { resumeHandover } from '../scripts/specialists.mjs';
+import { linkDirectory } from './support/directory-link.mjs';
 import { checkpoint, git, heldCheckpoint, worker } from './support/task-state-fixture.mjs';
 
 function fixture(t) {
@@ -213,4 +215,156 @@ test('management CLI records and restores through normal entry points', t => {
   assert.equal(run('init', copy).initialized, true);
   assert.equal(run('restore', copy, input).restored, 1);
   assert.deepEqual(run('export', copy), backup);
+
+  fs.writeFileSync(input, JSON.stringify(claim(backup.records[0])));
+  const active = run('claim', file, 'cli', input);
+  fs.writeFileSync(input, JSON.stringify(heldCheckpoint(active)));
+  const blocked = run('checkpoint', file, 'cli', input);
+  fs.writeFileSync(input, JSON.stringify(correction(blocked, { disposition: 'release' })));
+  const released = run('return', file, 'cli', input);
+  assert.equal(released.status, 'released');
+  assert.deepEqual(released.reviewHistory[0].checkpoint, blocked.checkpoint);
+});
+
+function propose(registry, active, candidate, evidenceCommit = candidate) {
+  return registry.checkpoint(active.spec.id, heldCheckpoint(active, {
+    status: 'ready-for-review', candidate,
+    checkpoint: { completed: ['Implemented'], remaining: [], blockers: [], nextAction: null,
+      evidence: [{ check: 'unit', commit: evidenceCommit, exitCode: 0, artifact: 'checks/unit.txt', sha256: digest('pass') }] },
+  }));
+}
+
+const verification = record => ({ revision: record.revision, coordinator: 'lead', candidate: record.candidate });
+const correction = (record, fields = {}) => ({
+  revision: record.revision, coordinator: 'lead', disposition: 'retain', previousStopped: true,
+  reason: 'Correct the checkout and review findings', nextAction: 'Run fresh verification', ...fields,
+});
+
+test('coordinator returns a drifted review and a compatible replacement completes fresh review', async t => {
+  const { registry, spec, repo, baseline, file } = fixture(t);
+  const proposed = propose(registry, registry.claim('first', claim(registry.create(spec('first')))), baseline);
+  const alternative = registry.create(spec('alternative'));
+  assert.throws(() => registry.returnForCorrection('first', correction(proposed, { coordinator: 'other' })), /coordinator/);
+  assert.throws(() => registry.returnForCorrection('first', correction(proposed, { revision: 0 })), /revision changed/);
+  assert.throws(() => registry.returnForCorrection('first', correction(proposed, { previousStopped: false })), /stopped/);
+
+  git(repo, 'commit', '--allow-empty', '-m', 'Checkout drift');
+  assert.match(registry.doctor('first').error, /drifted/);
+  assert.throws(() => registry.verify('first', verification(proposed)), /clean checkout/);
+  const changed = path.join(repo, 'uncommitted.txt');
+  fs.writeFileSync(changed, 'preserved source');
+  const returned = registry.returnForCorrection('first', correction(proposed));
+  assert.equal(returned.status, 'blocked');
+  assert.equal(returned.candidate, null);
+  assert.deepEqual(returned.checkpoint.completed, proposed.checkpoint.completed);
+  assert.deepEqual(returned.checkpoint.evidence, []);
+  assert.deepEqual(returned.reviewHistory[0].checkpoint, proposed.checkpoint);
+  assert.equal(returned.reviewHistory[0].lastAgent, proposed.lastAgent);
+  assert.throws(() => registry.claim('alternative', claim(alternative)), /Conflicting writer assignment/);
+
+  const resumed = registry.claim('first', claim(returned, 'agent-b'));
+  assert.equal(resumed.attempt, proposed.attempt + 1);
+  const handover = await resumeHandover(file, 'first');
+  assert.equal(handover.agent, 'agent-b');
+  assert.deepEqual(handover.checkpoint, returned.checkpoint);
+  assert.deepEqual(handover.reviewHistory, returned.reviewHistory);
+  assert.throws(() => registry.checkpoint('first', heldCheckpoint(proposed, { revision: resumed.revision })), /lease/);
+  assert.equal(fs.readFileSync(changed, 'utf8'), 'preserved source');
+  git(repo, 'add', 'uncommitted.txt');
+  git(repo, 'commit', '-m', 'Correction');
+  const corrected = git(repo, 'rev-parse', 'HEAD');
+  assert.throws(() => propose(registry, resumed, corrected, baseline), /current candidate/);
+  const submitted = propose(registry, resumed, corrected);
+  assert.throws(() => registry.verify('first', { ...verification(submitted), candidate: baseline }), /exact review candidate/);
+  const verified = registry.verify('first', verification(submitted));
+  assert.equal(verified.status, 'verified');
+  assert.equal(verified.candidate, corrected);
+  assert.deepEqual(verified.reviewHistory, returned.reviewHistory);
+});
+
+test('return retires old approval and safely releases a writer reservation', t => {
+  const { registry, spec, repo, baseline, dir } = fixture(t);
+  git(repo, 'branch', 'target');
+  const proposed = propose(registry, registry.claim('first', claim(registry.create(spec('first')))), baseline);
+  const verified = registry.verify('first', verification(proposed));
+  const approval = { ...verification(verified), owner: 'owner', targetRef: 'refs/heads/target', targetSha: baseline, decision: 'original' };
+  const changed = path.join(repo, 'keep.txt');
+  fs.writeFileSync(changed, 'keep me');
+  assert.throws(() => registry.approve('first', approval), /clean checkout/);
+  fs.unlinkSync(changed);
+  const approved = registry.approve('first', approval);
+  fs.writeFileSync(changed, 'keep me');
+  const returned = registry.returnForCorrection('first', correction(approved));
+  assert.equal(returned.approval, null);
+  assert.deepEqual(returned.reviewHistory[0].approval, approved.approval);
+  assert.equal(returned.reviewHistory[0].candidate, baseline);
+  const next = registry.create(spec('next'));
+  assert.throws(() => registry.claim('next', claim(next)), /Conflicting writer assignment/);
+  const released = registry.returnForCorrection('first', correction(returned, { disposition: 'release' }));
+  assert.equal(released.status, 'released');
+  assert.equal(released.approval, null);
+  assert.throws(() => registry.approve('first', { ...approval, revision: released.revision }), /exact verified candidate/);
+  assert.throws(() => registry.claim('first', claim(released)), /finalized/);
+  assert.equal(registry.claim('next', claim(next, 'agent-b')).lastAgent, 'agent-b');
+  assert.equal(fs.readFileSync(changed, 'utf8'), 'keep me');
+  const copy = new TaskRegistry(path.join(dir, 'released-backup.sqlite'), { initialize: true });
+  try {
+    const backup = registry.export();
+    copy.restore(backup);
+    assert.deepEqual(copy.export(), backup);
+  } finally { copy.close(); }
+});
+
+function seal(records, format = 'ams-task-state/v2') {
+  const payload = { format, records };
+  return { ...payload, integrity: digest(JSON.stringify(payload)) };
+}
+
+test('restore and claim use canonical Git identities and reject alias reservation conflicts atomically', t => {
+  const { registry, spec, repo, dir } = fixture(t);
+  const alias = path.join(dir, 'checkout alias');
+  linkDirectory(repo, alias);
+  const original = registry.create(spec('original', { repository: alias, worktree: alias }));
+  assert.equal(original.spec.worktree, fs.realpathSync.native(repo));
+  const first = registry.checkpoint('original', heldCheckpoint(registry.claim('original', claim(original))));
+  const duplicate = { ...first, spec: { ...first.spec, id: 'alias', repository: alias, worktree: alias } };
+  const copy = new TaskRegistry(path.join(dir, 'aliased-backup.sqlite'), { initialize: true });
+  try {
+    assert.throws(() => copy.restore(seal([first, duplicate])), /Conflicting writer assignment/);
+    assert.throws(() => copy.restore(seal([first, { ...duplicate, spec: { ...duplicate.spec, worktree: alias + '-missing' } }])), /Missing or non-local worktree/);
+    assert.deepEqual(copy.list(), []);
+    const { reviewHistory, ...legacy } = duplicate;
+    copy.restore(seal([legacy], 'ams-task-state/v1'));
+    const restored = copy.show('alias');
+    assert.equal(restored.spec.worktree, first.spec.worktree);
+    assert.equal(restored.spec.repository, first.spec.repository);
+    assert.deepEqual(restored.reviewHistory, []);
+    const moved = path.join(dir, 'moved checkout');
+    fs.renameSync(repo, moved);
+    linkDirectory(moved, repo);
+    assert.throws(() => copy.claim('alias', claim(restored, 'agent-b')), /Recorded Git identity changed/);
+    assert.deepEqual(copy.show('alias'), restored);
+  } finally { copy.close(); }
+});
+
+test('opening and writing fail closed when essential schema objects are missing or changed', t => {
+  const { registry, spec, dir } = fixture(t);
+  registry.create(spec('queued'));
+  for (const [name, ddl] of [
+    ['missing', 'DROP INDEX writer_worktree'],
+    ['changed', 'DROP INDEX writer_branch; CREATE INDEX writer_branch ON tasks(task_id)'],
+    ['table', 'ALTER TABLE tasks ADD COLUMN unvalidated TEXT'],
+    ['version', 'PRAGMA user_version=1'],
+  ]) {
+    const file = path.join(dir, name + '.sqlite');
+    const opened = new TaskRegistry(file, { initialize: true });
+    try {
+      const raw = new DatabaseSync(file);
+      try { raw.exec(ddl); } finally { raw.close(); }
+      const error = name === 'version' ? /schema v2 required/ : /schema is damaged or incompatible/;
+      assert.throws(() => new TaskRegistry(file), error);
+      if (name !== 'version') assert.throws(() => opened.create(spec('blocked-by-schema')), error);
+      assert.deepEqual(opened.list(), []);
+    } finally { opened.close(); }
+  }
 });

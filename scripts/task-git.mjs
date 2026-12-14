@@ -23,7 +23,7 @@ function directory(location, label) {
   return real(location);
 }
 
-export function inspectGit(spec, candidate, approval = null) {
+export function resolveGitIdentity(spec) {
   const repository = directory(spec.repository, 'repository');
   const worktree = directory(spec.worktree, 'worktree');
   const repoGitDir = commonDir(repository);
@@ -31,6 +31,12 @@ export function inspectGit(spec, candidate, approval = null) {
   const root = git(worktree, ['rev-parse', '--show-toplevel']);
   check(root && real(root) === worktree && repoGitDir && worktreeGitDir
     && real(repoGitDir) === real(worktreeGitDir), 'Worktree does not belong to the recorded repository');
+  return { repository: real(repoGitDir), worktree };
+}
+
+export function inspectGit(spec, candidate, approval = null, requireCanonical = false) {
+  const { repository, worktree } = resolveGitIdentity(spec);
+  if (requireCanonical) check(repository === spec.repository && worktree === spec.worktree, 'Recorded Git identity changed');
   check(git(worktree, ['symbolic-ref', '--quiet', 'HEAD']) === spec.branch, 'Worktree branch changed');
   const head = commit(worktree, 'HEAD');
   check(commit(repository, spec.baseline) === spec.baseline, 'Baseline SHA is missing or is not a commit');
@@ -43,5 +49,5 @@ export function inspectGit(spec, candidate, approval = null) {
     && ancestor(repository, approval.targetSha, candidate), 'Integration target drifted or cannot fast-forward');
   const status = git(worktree, ['status', '--porcelain=v1', '--untracked-files=normal']);
   check(status !== null, 'Cannot inspect worktree status');
-  return { repository, worktree, common: real(repoGitDir), head, dirty: status !== '' };
+  return { repository, worktree, common: repository, head, dirty: status !== '' };
 }

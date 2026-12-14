@@ -26,6 +26,8 @@ git worktree add -b codex/my-task-worker-a 'C:/approved/project-worktrees/my-tas
 
 ## 3. Verify handoffs and prepare the candidate
 
+If review finds defects or the checkout drifts, use the registry's `return` command after confirming the prior execution stopped. Retain the reservation for correction, or release it when a new task should take over. Reconcile Git before assigning a writer and verify the corrected candidate with fresh evidence.
+
 Each writer returns its base SHA, local commit SHA, changed paths, check commands and outcomes, and any remaining blockers. Use one ordinary commit per assignment for this workflow. Keep tests and evidence in the assigned scope, and send evidence through the subagent result or reference it by an allowed local path. A missing commit or failed check remains blocked until resolved.
 
 From the coordinator checkout, inspect each reported commit. The sample uses PowerShell. Set `$assignmentBase` and `$workerCommit` to the full SHAs recorded for that assignment. Resolve both in Git before using them.

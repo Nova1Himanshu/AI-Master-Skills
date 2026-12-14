@@ -6,6 +6,7 @@ export const running = 'running';
 export const blocked = 'blocked';
 export const review = 'ready-for-review';
 export const verified = 'verified';
+export const released = 'released';
 
 export function check(condition, message) {
   if (!condition) throw new Error(message);
@@ -18,7 +19,7 @@ export function exact(value, keys, label) {
 
 const credential = /(?:-----BEGIN |:\/\/|@[^/\s]+\.|(?:api[_ -]?key|password|secret|token)\s*[:=]|\b(?:sk-[\w-]{16,}|gh[pousr]_[\w-]{20,}|github_pat_[\w-]{15,}|AKIA[A-Z0-9]{16}|Bearer\s+\S+))/i;
 
-function text(value, label, length = 240) {
+export function text(value, label, length = 240) {
   check(typeof value === 'string' && value.length > 0 && value.length <= length
     && value === value.trim() && !/[\x00-\x1f\x7f]/.test(value) && !credential.test(value), 'Invalid or sensitive ' + label);
 }
@@ -97,24 +98,18 @@ export function checkpoint(value, candidate) {
   check(new Set(value.evidence.map(item => item.check)).size === value.evidence.length, 'Duplicate check name');
 }
 
-export function task(value) {
-  exact(value, ['spec', 'revision', 'status', 'attempt', 'lastAgent', 'leaseUntil', 'candidate', 'checkpoint', 'approval'], 'task record');
-  specification(value.spec);
-  check(Number.isSafeInteger(value.revision) && Number.isSafeInteger(value.attempt)
-    && value.attempt >= 0 && value.revision >= value.attempt, 'Invalid task counters');
-  check([queued, running, blocked, review, verified].includes(value.status), 'Invalid task status');
-  if (value.status === queued) {
-    check(value.revision === 0 && value.attempt === 0 && value.lastAgent === null && value.candidate === null
-      && value.checkpoint === null, 'Invalid queued task');
-  } else {
-    check(value.attempt > 0, 'Missing task attempt');
-    id(value.lastAgent, 'assigned agent');
-  }
-  if (value.status === running) time(value.leaseUntil);
-  else check(value.leaseUntil === null, 'Inactive task has an active lease');
+const recordFields = ['spec', 'revision', 'status', 'attempt', 'lastAgent', 'leaseUntil', 'candidate', 'checkpoint', 'approval'];
+
+export function legacyTask(value) {
+  exact(value, recordFields, 'v1 task record');
+  check(value.status !== released, 'Invalid v1 task status');
+  return task({ ...value, reviewHistory: [] });
+}
+
+function validateDecision(value) {
   if (value.candidate !== null) sha(value.candidate, 'candidate SHA');
   if (value.checkpoint !== null) checkpoint(value.checkpoint, value.candidate);
-  if (value.status === blocked) check(value.checkpoint?.blockers.length && value.checkpoint.nextAction, 'Blocked task requires a blocker and next action');
+  if ([blocked, released].includes(value.status)) check(value.checkpoint?.blockers.length && value.checkpoint.nextAction, 'Inactive task requires a blocker and next action');
   if ([review, verified].includes(value.status)) {
     check(value.candidate && value.checkpoint?.evidence.length && !value.checkpoint.blockers.length
       && !value.checkpoint.remaining.length && value.checkpoint.evidence.every(item => item.exitCode === 0), 'Review requires a candidate and passing checks');
@@ -128,5 +123,44 @@ export function task(value) {
     id(value.approval.decision, 'decision reference');
     time(value.approval.recordedAt);
   }
+}
+
+export function task(value) {
+  exact(value, [...recordFields, 'reviewHistory'], 'task record');
+  specification(value.spec);
+  check(Number.isSafeInteger(value.revision) && Number.isSafeInteger(value.attempt)
+    && value.attempt >= 0 && value.revision >= value.attempt, 'Invalid task counters');
+  check([queued, running, blocked, review, verified, released].includes(value.status), 'Invalid task status');
+  if (value.status === queued) {
+    check(value.revision === 0 && value.attempt === 0 && value.lastAgent === null && value.candidate === null
+      && value.checkpoint === null, 'Invalid queued task');
+  } else {
+    check(value.attempt > 0, 'Missing task attempt');
+    id(value.lastAgent, 'assigned agent');
+  }
+  if (value.status === running) time(value.leaseUntil);
+  else check(value.leaseUntil === null, 'Inactive task has an active lease');
+  validateDecision(value);
+  check(Array.isArray(value.reviewHistory), 'Invalid review history');
+  let lastRevision = 0;
+  let lastAttempt = 0;
+  for (const entry of value.reviewHistory) {
+    exact(entry, ['revision', 'status', 'attempt', 'lastAgent', 'candidate', 'checkpoint', 'approval',
+      'disposition', 'reason', 'nextAction', 'recordedAt'], 'review history entry');
+    check(Number.isSafeInteger(entry.revision) && entry.revision > lastRevision && entry.revision < value.revision
+      && Number.isSafeInteger(entry.attempt) && entry.attempt > 0 && entry.attempt >= lastAttempt
+      && entry.attempt <= value.attempt && entry.attempt <= entry.revision, 'Invalid review history counters');
+    check([running, blocked, review, verified].includes(entry.status), 'Invalid archived status');
+    check(entry.disposition === 'retain' || (entry.disposition === 'release' && entry === value.reviewHistory.at(-1)
+      && value.status === released && entry.revision === value.revision - 1), 'Invalid archived reservation disposition');
+    id(entry.lastAgent, 'archived agent');
+    text(entry.reason, 'return reason');
+    text(entry.nextAction, 'return next action');
+    time(entry.recordedAt);
+    validateDecision(entry);
+    lastRevision = entry.revision;
+    lastAttempt = entry.attempt;
+  }
+  if (value.status === released) check(value.reviewHistory.at(-1)?.disposition === 'release' && value.candidate === null, 'Invalid released task');
   return value;
 }

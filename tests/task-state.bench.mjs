@@ -3,21 +3,22 @@ import os from 'node:os';
 import path from 'node:path';
 import { TaskRegistry } from '../scripts/task-registry.mjs';
 import { digest } from '../scripts/task-schema.mjs';
-import { heldCheckpoint, worker } from './support/task-state-fixture.mjs';
+import { git, heldCheckpoint, worker } from './support/task-state-fixture.mjs';
 
 const workers = 4;
 const updatesPerWorker = 20;
 const now = Date.now();
+const baseline = git(process.cwd(), 'rev-parse', 'HEAD');
 
 function records(count) {
   return Array.from({ length: count }, (_, n) => ({
     spec: {
       id: 'task-' + String(n).padStart(5, '0'), objective: 'Measure registry overhead', coordinator: 'lead',
       capability: 'node-test', dependencies: [], repository: process.cwd(), worktree: process.cwd(),
-      branch: 'refs/heads/main', baseline: '0'.repeat(40), paths: [],
+      branch: 'refs/heads/main', baseline, paths: [],
     },
     revision: 1, status: 'running', attempt: 1, lastAgent: 'fixture', leaseUntil: now + 3600000,
-    candidate: null, checkpoint: null, approval: null,
+    candidate: null, checkpoint: null, approval: null, reviewHistory: [],
   }));
 }
 
@@ -33,7 +34,7 @@ for (const count of [100, 1000, 10000]) {
   const store = new TaskRegistry(file, { initialize: true });
   const children = [];
   try {
-    const payload = { format: 'ams-task-state/v1', records: records(count) };
+    const payload = { format: 'ams-task-state/v2', records: records(count) };
     const restoreMs = measure(() => store.restore({ ...payload, integrity: digest(JSON.stringify(payload)) }));
     const listMs = measure(() => store.list());
     const exportMs = measure(() => store.export());
