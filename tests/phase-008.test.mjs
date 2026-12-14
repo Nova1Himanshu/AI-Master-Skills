@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { readIndex, discover } from '../scripts/discover.mjs';
 import { createPlan, preview, install, rollback } from '../scripts/portability.mjs';
 import { verifyOutput, evaluateEfficiencyGate } from '../portability/verifier.mjs';
+import { linkDirectory } from './support/directory-link.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const index = readIndex(root);
@@ -121,7 +122,13 @@ test('boundary and negative control', () => {
   assert.notEqual(isExpired(999, 1000), true);
 });
 `);
-  execFileSync(process.execPath, ['--test', demoTest], { cwd: projectDir, windowsHide: true });
+  const output = execFileSync(process.execPath, ['--test', '--test-reporter=tap', demoTest], {
+    cwd: projectDir,
+    env: { ...process.env, NODE_TEST_CONTEXT: undefined },
+    encoding: 'utf8',
+    windowsHide: true,
+  });
+  assert.match(output, /^ok 1 - boundary and negative control$/m);
 
   const rolledBack = rollback(projectDir, 'antigravity', 'demo-regression', plan.sha256);
   assert.equal(fs.existsSync(installed.destination), false);
@@ -184,9 +191,10 @@ test('portability accepts legitimate Windows 8.3 short-path aliases and rejects 
       const progPlan = createPlan(root, index, { profile: 'antigravity', id: 'short-preview', selections: ['portable-agent-contract'] });
       assert.equal(preview(progPlan, 'C:\\PROGRA~1').conflict, false);
     }
-    const shortPath = execFileSync('cmd.exe', ['/d', '/c', `for %I in (${longDir}) do @echo %~sI`], {
+    const shortPath = execFileSync('cmd.exe', ['/d', '/c', `for %I in ("${longDir}") do @echo %~sI`], {
       encoding: 'utf8',
       windowsHide: true,
+      windowsVerbatimArguments: true,
     }).trim().replace(/^"|"$/g, '');
     const shortPlan = createPlan(root, index, { profile: 'antigravity', id: 'short-alias', selections: ['portable-agent-contract'] });
     assert.equal(preview(shortPlan, shortPath).conflict, false);
@@ -199,12 +207,7 @@ test('portability accepts legitimate Windows 8.3 short-path aliases and rejects 
 
   const linkTarget = stage(t);
   const linkedParent = path.join(realBase, 'linked-parent');
-  try {
-    fs.symlinkSync(linkTarget, linkedParent, process.platform === 'win32' ? 'junction' : 'dir');
-  } catch (err) {
-    if (!['EPERM', 'EACCES'].includes(err.code)) throw err;
-    return;
-  }
+  linkDirectory(linkTarget, linkedParent);
   const nestedTarget = path.join(linkedParent, 'nested');
   fs.mkdirSync(path.join(linkTarget, 'nested'));
   const blockedPlan = createPlan(root, index, { profile: 'antigravity', id: 'blocked-link', selections: ['portable-agent-contract'] });

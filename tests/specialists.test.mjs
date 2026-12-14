@@ -3,6 +3,7 @@ import test from 'node:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { adaptive, inventory, list, manage, sessionArgs, handover, writeHandover, loadHandovers } from '../scripts/specialists.mjs';
+import { linkDirectory } from './support/directory-link.mjs';
 
 function fixture(t) {
   const dir = fs.mkdtempSync(path.resolve('.skill-tests-roles-'));
@@ -53,8 +54,15 @@ test('content and destination bound review, registration and removal', t => {
 test('reject linked configuration ancestors', t => {
   const root = fixture(t);
   const other = fixture(t);
-  fs.symlinkSync(other, path.join(root, '.codex'), 'junction');
-  assert.throws(() => manage('install', root));
+  const approved = manage('install', root);
+  const canary = path.join(other, 'unmanaged.txt');
+  fs.writeFileSync(canary, 'unchanged');
+  linkDirectory(other, path.join(root, '.codex'));
+
+  assert.throws(() => manage('install', root), /without linked ancestors/);
+  assert.throws(() => manage('install', root, approved.hash), /without linked ancestors/);
+  assert.deepEqual(fs.readdirSync(other).sort(), ['.git', 'unmanaged.txt']);
+  assert.equal(fs.readFileSync(canary, 'utf8'), 'unchanged');
 });
 
 test('adaptive routing shares assessment and limits across native modes', () => {

@@ -342,6 +342,8 @@ npm run index:check
 npm test
 ```
 
+Run the regression suite on a writable test volume that permits NTFS junctions on Windows or directory symlinks on Linux. The specialist and portability tests create real links and check that managed writes are refused and linked targets are preserved. A runner that blocks fixture creation fails the security gate. The capability workflow runs this gate on Windows and Ubuntu with Node.js 22.
+
 Validation checks YAML metadata, provenance fields, listed license files, relative Markdown links, resource dependencies, regular file types, and portable paths. It detects duplicate entry names, normalized native instructions, and canonical vendored repository paths. It reads files as data. Behavioral tests and license and security decisions belong in the recorded review.
 
 ## Importing a skill

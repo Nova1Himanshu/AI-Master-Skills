@@ -10,6 +10,7 @@ import { digest } from '../scripts/registry.mjs';
 import { cluster } from '../scripts/phase005-cluster.mjs';
 import { authorizeIntent, judgeEvidence } from '../portability/contracts.mjs';
 import { documentIndex, pointerDelta, sceneEvidence, reviewTimeline, captureEvidence, chapterAt } from '../skills/portable-workflow-fixtures/fixtures.mjs';
+import { linkDirectory } from './support/directory-link.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const index = readIndex(root);
@@ -99,15 +100,13 @@ test('a preexisting unrelated file at the managed path is preserved', (t) => {
 test('a linked management root is preserved', (t) => {
   const target = stage(t), other = stage(t), candidate = plan();
   const link = path.join(target, '.agent-portability');
-  try { fs.symlinkSync(other, link, process.platform === 'win32' ? 'junction' : 'dir'); }
-  catch (error) {
-    if (!['EPERM', 'EACCES'].includes(error.code)) throw error;
-    t.skip('Host denied link creation in the isolated fixture');
-    return;
-  }
+  const canary = path.join(other, 'unmanaged.txt');
+  fs.writeFileSync(canary, 'unchanged');
+  linkDirectory(other, link);
   assert.throws(() => preview(candidate, target), /linked ancestors/);
   assert.throws(() => install(candidate, target, candidate.sha256), /linked ancestors/);
-  assert.deepEqual(fs.readdirSync(other), []);
+  assert.deepEqual(fs.readdirSync(other), ['unmanaged.txt']);
+  assert.equal(fs.readFileSync(canary, 'utf8'), 'unchanged');
 });
 
 test('clustering preserves rows and separates exact content from approximate capability and dependency', () => {
