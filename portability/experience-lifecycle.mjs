@@ -45,7 +45,9 @@ export function updateLessons(store, change, { removeEmpty = false } = {}) {
   const file = fileOf(store);
   const lock = file + '.lock';
   let ancestor = path.dirname(file);
-  while (!fs.existsSync(ancestor)) ancestor = path.dirname(ancestor);
+  while (!fs.existsSync(ancestor) && path.dirname(ancestor) !== ancestor) {
+    ancestor = path.dirname(ancestor);
+  }
   safeDirectory(ancestor);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   safeDirectory(path.dirname(file));
@@ -92,9 +94,10 @@ function checkEvidence(repo, refs) {
     let bytes;
     try {
       requireValue(git('cat-file', '-t', commit).toString().trim() === 'commit', 'Evidence must pin a commit');
-      const object = commit + ':' + file;
-      requireValue(git('cat-file', '-t', object).toString().trim() === 'blob', 'Evidence must pin a file');
-      bytes = git('cat-file', 'blob', object);
+      const entry = git('--literal-pathspecs', 'ls-tree', '-z', commit, '--', file).toString();
+      requireValue(/^100(?:644|755) blob [a-f0-9]{40}\t/.test(entry)
+        && entry.slice(entry.indexOf('\t') + 1) === file + '\0', 'Evidence must pin a regular Git file');
+      bytes = git('cat-file', 'blob', commit + ':' + file);
     } catch { requireValue(false, 'Pinned evidence unavailable: ' + file); }
     requireValue(bytes.length > 0 && digest(bytes) === sha256, 'Evidence digest mismatch: ' + file);
     return { role, commit, path: file, sha256 };

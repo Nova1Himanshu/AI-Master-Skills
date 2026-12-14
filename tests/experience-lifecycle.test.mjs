@@ -6,7 +6,9 @@ import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { manageLearning, retrieveLessons, setConsent } from '../portability/experience-engine.mjs';
+import { hashIdentifier, manageLearning, retrieveLessons, setConsent } from '../portability/experience-engine.mjs';
+
+import { findLearning } from '../portability/experience-lifecycle.mjs';
 
 const project = fs.mkdtempSync(path.join(os.tmpdir(), 'ams-learning-'));
 const projectId = path.basename(project);
@@ -121,6 +123,40 @@ test('contradictory guidance requires exact supersession and withdrawal never re
   assert.equal(query('history', 'duplicate').state, 'rejected');
 });
 
+
+test('revalidation requires an exact current predecessor and expired guidance stays out of normal retrieval', () => {
+  const current = capture('reviewable', { topic: 'current-guidance', scope: 'revalidation' });
+  update(current);
+  update(transition(current.id, 1, 'candidate'));
+  update(validation(current.id), reviewer);
+  update(transition(current.id, 3, 'approved', { reviewBy: deadline }), reviewer);
+  const now = new Date(deadline + 'T00:00:00Z');
+  const params = { projectHash: hashIdentifier(projectId), scope: current.scope, terms: ['ownership'], now };
+  assert.deepEqual(findLearning(store, params), []);
+  assert.equal(query('history', current.id).state, 'approved');
+  const successor = { ...current, id: 'revalidated' };
+  update(successor);
+  assert.throws(() => update(transition(successor.id, 1, 'candidate')), /Duplicate/);
+  const supersedes = { id: current.id, revision: 4 };
+  update(transition(successor.id, 1, 'candidate', { supersedes }));
+  update(validation(successor.id), reviewer);
+  update(transition(successor.id, 3, 'approved', { reviewBy: deadline, supersedes }), reviewer);
+  assert.equal(query('history', current.id).state, 'superseded');
+});
+
+test('a pinned Git link cannot stand in for a regression artifact', () => {
+  const link = 'check.mjs';
+  const oid = execFileSync('git', ['-C', project, 'hash-object', '-w', '--stdin'], { input: link, encoding: 'utf8' }).trim();
+  git('update-index', '--add', '--cacheinfo', '120000,' + oid + ',shortcut.mjs');
+  git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', '-c', 'commit.gpgsign=false',
+    'commit', '-qm', 'Git link negative control');
+  const pinnedLink = { role: 'regression', path: 'shortcut.mjs', commit: git('rev-parse', 'HEAD'), sha256: sum(link) };
+  update(capture('git-link', { topic: 'git-link', scope: 'provenance' }));
+  update(transition('git-link', 1, 'candidate'));
+  assert.throws(() => update(validation('git-link', { evidence: [evidence[0], pinnedLink] }), reviewer), /Pinned evidence unavailable/);
+  assert.equal(query('history', 'git-link').state, 'candidate');
+});
+
 test('concurrent clients prevent duplicate updates; a terminated writer leaves the last checkpoint readable', async () => {
   const commandFile = path.join(project, 'input.json');
   fs.writeFileSync(commandFile, JSON.stringify(capture('concurrent', { topic: 'writer-contention' })));
@@ -128,6 +164,21 @@ test('concurrent clients prevent duplicate updates; a terminated writer leaves t
   const results = await Promise.all(Array.from({ length: 4 }, () => child(command)));
   assert.equal(results.filter(result => result.code === 0).length, 1);
   for (const result of results.filter(result => result.code !== 0)) assert.match(result.stderr, /busy|already exists/);
+  const competingFile = path.join(project, 'other-input.json');
+  fs.writeFileSync(commandFile, JSON.stringify(capture('worker-one')));
+  fs.writeFileSync(competingFile, JSON.stringify(capture('worker-two')));
+  const other = [...command.slice(0, -1), competingFile];
+  const competing = await Promise.all([child(command), child(other)]);
+  assert.ok(competing.some(result => result.code === 0));
+  for (const [index, result] of competing.entries()) {
+    if (result.code !== 0) {
+      assert.match(result.stderr, /busy/);
+      const retried = await child(index === 0 ? command : other);
+      assert.equal(retried.code, 0, retried.stderr);
+    }
+  }
+  assert.equal(query('history', 'worker-one').revision, 1);
+  assert.equal(query('history', 'worker-two').revision, 1);
   const before = fs.readFileSync(lessonFile);
   const interrupted = await child(['--input-type=module', '-e', `
     import fs from 'node:fs';
