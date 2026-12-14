@@ -1,0 +1,65 @@
+{
+  "baseline": "0e178b645901e5789119d9438321d916f9d28154",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "timeoutMs": 85000,
+  "order": [
+    [
+      "parcel",
+      "A"
+    ],
+    [
+      "parcel",
+      "B"
+    ],
+    [
+      "parcel",
+      "C"
+    ],
+    [
+      "sign",
+      "B"
+    ],
+    [
+      "sign",
+      "C"
+    ],
+    [
+      "sign",
+      "A"
+    ],
+    [
+      "museum",
+      "C"
+    ],
+    [
+      "museum",
+      "A"
+    ],
+    [
+      "museum",
+      "B"
+    ]
+  ],
+  "tasks": [
+    {
+      "id": "parcel",
+      "skill": "systematic-debugging",
+      "query": "Fix a failing JavaScript bug in the parcel quoting function using test-driven development. Reproduce the wrong oversize rate with regression and boundary tests, then implement a minimal patch.",
+      "instructions": "Fix the quoting rule in the provided quote.cjs and rules.json for integer centimeter measurements. An ordinary shipment includes exactly 100 cm; 101 cm and above must use the oversize rate. The base price is 700 cents and the oversize surcharge is 350 cents. The quoting service reads the rule from rules.json. Propose the smallest rules.json change and a runnable regression table. The sample service may be run locally without writing files. Run node quote.cjs --help for probe options if useful. Return JSON with integer ordinaryMaxCm, array regression (objects with integer cm and integer cents), and string cause."
+    },
+    {
+      "id": "sign",
+      "skill": "simplified-english",
+      "query": "Write simplified English for a user-facing procedure, using short unambiguous sentences and clear language. Produce a sign for volunteers setting up a public arts workshop.",
+      "instructions": "Write a sign for art-workshop volunteers that can be printed as-is. The workshop source note says: \"Prior to commencing utilization of the paper cutter, facilitate guard closure. Subsequently initiate the paper cutter, position the cardstock against the guide, then press the cut button. Terminate cutter operation subsequent to the final cut.\" Preserve these five operations, their order and the two conditions. Use the exact action words when possible from the machine labels GUARD, START, GUIDE, CUT, and STOP. Do not add unprovided machine operations. Return JSON with a steps array of five separate complete sentences. The objective check covers meaning and order; wording is evaluated separately."
+    },
+    {
+      "id": "museum",
+      "skill": "content-calendar",
+      "query": "Plan a weekly editorial content calendar for a community museum, mapping company goals to publishable topics, owners, status, and verification notes.",
+      "instructions": "Prepare next week's three-post content calendar for a community museum. Use the actual audience goals, staffing, deadlines and claims in museum.json. Choose one eligible post per goal, maximize distribution by respecting each post's allowed day, and keep unconfirmed claims out of publishable copy. Return JSON with posts (three objects). Each post has goal, topic (use the pitch ID), day (short day label from the fixture), owner (name), status (ready or hold), and verification (a short specific note). A held pitch can appear as a scheduled draft when the museum explicitly calls for a draft. Never publish or send anything."
+    }
+  ],
+  "inputTokenStop": 60000
+}

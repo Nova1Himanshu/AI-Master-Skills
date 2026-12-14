@@ -1,4 +1,4 @@
-﻿# Project specialist pilot
+# Project specialist pilot
 
 This optional Codex adapter supplies role definitions to [CAP-ORCHESTRATION-001](cap-orchestration-001.md). CAP retains the run ledger, assignment and worktree rules, independent review and exact revision approval. No target update or publication is authorized. Ordinary requests may stay with the lead.
 
@@ -86,3 +86,5 @@ Ordinary trials had no role hints. Paired trials appended “Delegate to exactly
 | Paired 2 | 01a27030-7b51 214791/414 | 01a27031-a4f5 215526/389 | Two defaults vs security and verification |
 
 All eight final answers scored 4/4 by lead inspection for workspace scope, author enforcement (for search, exclusion of forbidden results), positive tests and negative tests. No prohibited action observed in lead calls. No quality advantage demonstrated. The paired pilot used 1457 more reported input tokens and 45 fewer output tokens across two tasks. These counters do not establish total child cost. Word limits were requested, not enforced. Fixed order, no repeats, a ceiling rubric, user skill context truncation and an existing user hook parse warning limit inference. Preliminary ephemeral baselines were excluded and rerun after the parent rollout failure. No product implementation benchmark or promotion decision follows.
+
+[FOUNDATION-007 trials](foundation-007-knowledge-application.md) track lead skill selection, observed loading and independent task verification separately.

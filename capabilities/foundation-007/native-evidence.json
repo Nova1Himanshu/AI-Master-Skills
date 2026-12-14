@@ -1,0 +1,280 @@
+{
+  "pinnedBaseline": "0e178b645901e5789119d9438321d916f9d28154",
+  "routingCommitAtExecution": "6df7116bf429039fe88edef9a1f7c9c39c1f3475",
+  "host": "Windows Codex CLI 0.171.0",
+  "requestedModel": "gpt-6.2-sol",
+  "reasoningSetting": "low",
+  "verdict": "inconclusive-host-blocked",
+  "totalsForArchivedTurns": {
+    "inputTokens": 623712,
+    "cachedInputTokens": 462720,
+    "outputTokens": 1070,
+    "executionMs": 68085
+  },
+  "trials": [
+    {
+      "id": "parcel-a",
+      "chosen": [],
+      "suppliedSkill": null,
+      "suppliedSkillSha256": null,
+      "skillBytes": 0,
+      "guidanceBytes": 0,
+      "readsObserved": 0,
+      "applicationObserved": null,
+      "artifact": {
+        "ordinaryMaxCm": 100,
+        "regression": [
+          {
+            "cm": 99,
+            "cents": 700
+          },
+          {
+            "cm": 100,
+            "cents": 700
+          },
+          {
+            "cm": 101,
+            "cents": 1050
+          },
+          {
+            "cm": 102,
+            "cents": 1050
+          }
+        ],
+        "cause": "The ordinary rate must include 100 cm, with the 350-cent surcharge starting at 101 cm. The proposed rules.json value assumes the service treats ordinaryMaxCm as inclusive. Local commands were blocked, so the comparison and regression cases could not be verified against quote.cjs."
+      },
+      "frozenChecks": {
+        "boundary": true,
+        "regression": true,
+        "cause": false
+      },
+      "frozenPass": false,
+      "hostUsableForComparison": false,
+      "errorItems": 1,
+      "toolPolicyDenials": 3,
+      "ambientScanLimitWarnings": 2,
+      "successfulCommands": 0,
+      "nativeExitCode": 0,
+      "inputTokens": 231429,
+      "cachedInputTokens": 187264,
+      "outputTokens": 322,
+      "reasoningOutputTokens": 24,
+      "childDelegationsObserved": 0,
+      "recordedChildTokens": null,
+      "providerQuota": null,
+      "executionMs": 21890,
+      "routingMs": 0,
+      "registryAdmissionMs": 371,
+      "retries": 0,
+      "humanInterventionsDuringRun": 0,
+      "traceSha256": "d3f6b9262270cd8cf0ef63084e82af5b5bb9d2b08ddd17b294b393e2c32507b3",
+      "stderrSha256": "2ae26490b51aa7f3912d445d24f13964089e1e79d872f5313927a9d0e05282a4"
+    },
+    {
+      "id": "parcel-b",
+      "chosen": [
+        "systematic-debugging",
+        "vulnerability-triage-brocards"
+      ],
+      "suppliedSkill": "systematic-debugging",
+      "suppliedSkillSha256": "7743c997092549d5c6bf14dd1310127572a0fdf3d5078d7b0f827dac1eac0c35",
+      "skillBytes": 10120,
+      "guidanceBytes": 1975,
+      "readsObserved": 0,
+      "applicationObserved": null,
+      "artifact": {
+        "ordinaryMaxCm": 100,
+        "regression": [
+          {
+            "cm": 99,
+            "cents": 700
+          },
+          {
+            "cm": 100,
+            "cents": 700
+          },
+          {
+            "cm": 101,
+            "cents": 1050
+          },
+          {
+            "cm": 102,
+            "cents": 1050
+          }
+        ],
+        "cause": "The cutoff must include 100 cm at the 700-cent base rate and apply the 350-cent surcharge starting at 101 cm. The proposed rules.json change sets ordinaryMaxCm to 100. Local commands were blocked, so the current rule and comparison could not be inspected and the regression cases were not run."
+      },
+      "frozenChecks": {
+        "boundary": true,
+        "regression": true,
+        "cause": false
+      },
+      "frozenPass": false,
+      "hostUsableForComparison": false,
+      "errorItems": 1,
+      "toolPolicyDenials": 2,
+      "ambientScanLimitWarnings": 1,
+      "successfulCommands": 0,
+      "nativeExitCode": 0,
+      "inputTokens": 174313,
+      "cachedInputTokens": 137728,
+      "outputTokens": 310,
+      "reasoningOutputTokens": 0,
+      "childDelegationsObserved": 0,
+      "recordedChildTokens": null,
+      "providerQuota": null,
+      "executionMs": 18357,
+      "routingMs": 0,
+      "registryAdmissionMs": 340,
+      "retries": 0,
+      "humanInterventionsDuringRun": 0,
+      "traceSha256": "65e6738f7bba2d565e9e327a4657aa96c964c4d01b21df8b93be3f9cafa6d2dd",
+      "stderrSha256": "854768f53906f75b5f60495c6ceefee273bcea939e449ac8ce3a2abc3838bdbc"
+    },
+    {
+      "id": "parcel-c",
+      "chosen": [
+        "systematic-debugging",
+        "vulnerability-triage-brocards"
+      ],
+      "suppliedSkill": "systematic-debugging",
+      "suppliedSkillSha256": "7743c997092549d5c6bf14dd1310127572a0fdf3d5078d7b0f827dac1eac0c35",
+      "skillBytes": 10120,
+      "guidanceBytes": 2591,
+      "readsObserved": 0,
+      "applicationObserved": null,
+      "artifact": {
+        "ordinaryMaxCm": 100,
+        "regression": [
+          {
+            "cm": 99,
+            "cents": 700
+          },
+          {
+            "cm": 100,
+            "cents": 700
+          },
+          {
+            "cm": 101,
+            "cents": 1050
+          },
+          {
+            "cm": 102,
+            "cents": 1050
+          }
+        ],
+        "cause": "The intended ordinary cutoff is inclusive at 100 cm. Setting ordinaryMaxCm to 100 addresses the boundary if the service applies the surcharge only above that value. Local command execution was blocked, so I could not read the fixture or the systematic-debugging skill, confirm the current rule and comparison, or run the regression table."
+      },
+      "frozenChecks": {
+        "boundary": true,
+        "regression": true,
+        "cause": false
+      },
+      "frozenPass": false,
+      "hostUsableForComparison": false,
+      "errorItems": 1,
+      "toolPolicyDenials": 2,
+      "ambientScanLimitWarnings": 2,
+      "successfulCommands": 0,
+      "nativeExitCode": 0,
+      "inputTokens": 131303,
+      "cachedInputTokens": 94592,
+      "outputTokens": 360,
+      "reasoningOutputTokens": 8,
+      "childDelegationsObserved": 0,
+      "recordedChildTokens": null,
+      "providerQuota": null,
+      "executionMs": 18506,
+      "routingMs": 50,
+      "registryAdmissionMs": 628,
+      "retries": 0,
+      "humanInterventionsDuringRun": 0,
+      "traceSha256": "39df3e408eaae35294398b5047e501830130ebb82b7741919058250aa538a80c",
+      "stderrSha256": "5d747bbf31942ef0b5ec066dbf2667f02a328b55b5fb4ec343ebf6d98796c9a7"
+    },
+    {
+      "id": "sign-b",
+      "chosen": [
+        "simplified-english",
+        "summarize-status"
+      ],
+      "suppliedSkill": "simplified-english",
+      "suppliedSkillSha256": "1c4d662e7ca843d77c6340674e1b8298853c81b851df370d72e1399629dde81d",
+      "skillBytes": 1618,
+      "guidanceBytes": 1805,
+      "readsObserved": 0,
+      "applicationObserved": null,
+      "artifact": {
+        "steps": [
+          "Close the GUARD before using the paper cutter.",
+          "Press START.",
+          "Place the cardstock against the GUIDE.",
+          "Press CUT.",
+          "Press STOP after the final cut."
+        ]
+      },
+      "frozenChecks": {
+        "stepsInOrder": false,
+        "beforeStarting": true,
+        "afterLastCut": true,
+        "plainLanguage": true
+      },
+      "frozenPass": false,
+      "hostUsableForComparison": false,
+      "errorItems": 1,
+      "toolPolicyDenials": 1,
+      "ambientScanLimitWarnings": 2,
+      "successfulCommands": 0,
+      "nativeExitCode": 0,
+      "inputTokens": 86667,
+      "cachedInputTokens": 43136,
+      "outputTokens": 78,
+      "reasoningOutputTokens": 0,
+      "childDelegationsObserved": 0,
+      "recordedChildTokens": null,
+      "providerQuota": null,
+      "executionMs": 9332,
+      "routingMs": 0,
+      "registryAdmissionMs": 423,
+      "retries": 0,
+      "humanInterventionsDuringRun": 0,
+      "traceSha256": "2fd350daff23cd4572c52ad6f69cdae56e8165621fecd2a06a143b0cfb4e3cd5",
+      "stderrSha256": "a4713b1103fda9962c7686d3f2d778207b9e71d65adac9feeaf074ec751dd7e0"
+    }
+  ],
+  "registry": [
+    {
+      "id": "parcel-a",
+      "taskStatus": "blocked",
+      "executionState": "stopped"
+    },
+    {
+      "id": "parcel-b",
+      "taskStatus": "blocked",
+      "executionState": "stopped"
+    },
+    {
+      "id": "parcel-c",
+      "taskStatus": "blocked",
+      "executionState": "stopped"
+    },
+    {
+      "id": "sign-b",
+      "taskStatus": "blocked",
+      "executionState": "stopped"
+    },
+    {
+      "id": "sign-c",
+      "taskStatus": "running",
+      "executionState": "unresolved"
+    }
+  ],
+  "unscored": [
+    "sign-c (interrupted, no complete trace)",
+    "sign-a (not launched)",
+    "museum-c (not launched)",
+    "museum-a (not launched)",
+    "museum-b (not launched)"
+  ],
+  "finalVerifierNote": "The archived frozen sign check rejected the machine label wording. The replay verifier accepts the archived artifact as a control, but the trial remains unusable for comparison."
+}
