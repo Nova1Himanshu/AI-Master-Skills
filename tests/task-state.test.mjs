@@ -185,7 +185,7 @@ test('validated backup restoration is atomic and rejects bad records and sensiti
   const restored = new TaskRegistry(path.join(dir, 'copy.sqlite'), { initialize: true });
   try {
     assert.throws(() => restored.restore({ ...backup, integrity: 'broken' }), /integrity/);
-    const payload = { format: backup.format, records: [...backup.records, backup.records[0]] };
+    const payload = { format: backup.format, records: [...backup.records, backup.records[0]], agents: backup.agents };
     assert.throws(() => restored.restore({ ...payload, integrity: digest(JSON.stringify(payload)) }), /Duplicate task ID/);
     assert.deepEqual(restored.list(), []);
     assert.deepEqual(restored.restore(backup), { restored: 1 });
