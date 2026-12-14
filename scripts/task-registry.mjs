@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { check, exact, id, sha, ref, digest, specification, task, queued, running, blocked, review, verified, released, legacyTask, text } from './task-schema.mjs';
@@ -8,21 +9,26 @@ import {
   validateAgent, validateLimits, validateUsage,
 } from './task-scheduling.mjs';
 
-const legacyFormats = ['ams-task-state/v1', 'ams-task-state/v2', 'ams-task-state/v3'];
-const format = 'ams-task-state/v4';
-const version = 4;
+const legacyFormats = ['ams-task-state/v1', 'ams-task-state/v2', 'ams-task-state/v3', 'ams-task-state/v4'];
+const format = 'ams-task-state/v5';
+const version = 5;
 const validators = { check, exact, id, text };
-const runningOnly = "WHERE json_extract(body, '$.status') = 'running'";
+const charged = "WHERE (json_extract(body, '$.executions[#-1].state') = 'unresolved' OR (json_extract(body, '$.spec.scheduling') IS NULL AND json_extract(body, '$.status') = 'running'))";
 const reservation = "WHERE json_extract(body, '$.status') IN ('running', 'blocked', 'ready-for-review') AND json_array_length(body, '$.spec.paths') > 0";
 const definition = [
   { type: 'table', name: 'agents', sql: 'CREATE TABLE agents (agent_id TEXT PRIMARY KEY NOT NULL, body TEXT NOT NULL CHECK(json_valid(body)), seal TEXT NOT NULL) STRICT' },
-  { type: 'index', name: 'running_tasks', sql: 'CREATE INDEX running_tasks ON tasks(task_id) ' + runningOnly },
+  { type: 'index', name: 'charged_tasks', sql: 'CREATE INDEX charged_tasks ON tasks(task_id) ' + charged },
   { type: 'table', name: 'tasks', sql: 'CREATE TABLE tasks (task_id TEXT PRIMARY KEY NOT NULL, body TEXT NOT NULL CHECK(json_valid(body)), seal TEXT NOT NULL) STRICT' },
   { type: 'index', name: 'writer_branch', sql: "CREATE UNIQUE INDEX writer_branch ON tasks (lower(json_extract(body, '$.spec.repository')), lower(json_extract(body, '$.spec.branch'))) " + reservation },
   { type: 'index', name: 'writer_worktree', sql: "CREATE UNIQUE INDEX writer_worktree ON tasks (lower(json_extract(body, '$.spec.worktree'))) " + reservation },
 ];
 const applicationId = 0x414d5354;
 const reservesWriter = record => record.spec.paths.length > 0 && [running, blocked, review].includes(record.status);
+
+function requireStoppedAttempt(record) {
+  check(!record.spec.scheduling || record.attempt === 0 || record.executions.at(-1).state === 'stopped',
+    'Coordinator must confirm that the previous execution stopped before this operation');
+}
 
 function verifyWriter(record, details = null) {
   const message = 'Unresolved writer reservation: ' + record.spec.id;
@@ -114,7 +120,9 @@ export class TaskRegistry {
       this.checkSchema();
       this.getRow = this.db.prepare('SELECT task_id, body, seal FROM tasks WHERE task_id = ?');
       this.getRows = this.db.prepare('SELECT task_id, body, seal FROM tasks ORDER BY task_id COLLATE BINARY');
-      this.getRunning = this.db.prepare('SELECT task_id, body, seal FROM tasks INDEXED BY running_tasks ' + runningOnly + ' AND task_id != ? LIMIT ?');
+      this.getCharged = this.db.prepare('SELECT task_id, body, seal FROM tasks INDEXED BY charged_tasks ' + charged + ' LIMIT ?');
+      this.getUnprovenWriter = this.db.prepare('SELECT task_id, body, seal FROM tasks INDEXED BY charged_tasks ' + charged
+        + " AND json_extract(body, '$.status') = 'verified' AND json_array_length(body, '$.spec.paths') > 0 LIMIT 1");
       this.admissionWriters = this.db.prepare('SELECT task_id FROM tasks INDEXED BY writer_worktree ' + reservation + ' AND task_id != ? LIMIT ?');
       this.getAgents = this.db.prepare('SELECT agent_id, body, seal FROM agents ORDER BY agent_id COLLATE BINARY');
       this.getAgent = this.db.prepare('SELECT agent_id, body, seal FROM agents WHERE agent_id = ?');
@@ -133,7 +141,7 @@ export class TaskRegistry {
     if (this.schemaVersion === versionAtRead) return;
     check(this.db.prepare('PRAGMA application_id').get().application_id === applicationId
       && this.db.prepare('PRAGMA user_version').get().user_version === version,
-    'Unsupported task registry format; schema v4 required (export with the previous tool and restore into a new database)');
+    'Unsupported task registry format; schema v5 required (export with the previous tool and restore into a new database)');
     const actual = this.db.prepare('SELECT type, name, sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY name').all();
     check(actual.length === definition.length && definition.every((expected, i) => {
       const { type, name, sql } = actual[i];
@@ -234,6 +242,9 @@ export class TaskRegistry {
       inspectGit(record.spec, candidate, null, true);
       return;
     }
+    // A v4 verified writer may have released its binding before execution actually stopped.
+    const unproven = this.getUnprovenWriter.get();
+    if (unproven) throw new Error('Unresolved migrated writer execution: ' + decode(unproven).spec.id);
     if (!reservesWriter(record)) record.writer = writerIdentity(record.spec);
     verifyWriter(record, { candidate, approval: null });
 
@@ -260,7 +271,11 @@ export class TaskRegistry {
     check(typeof input.previousStopped === 'boolean', 'Expected explicit previousStopped boolean');
     const canResume = record.status === running && now >= record.leaseUntil && input.previousStopped;
     check(record.status === queued || record.status === blocked || canResume, 'Assignment is active, finalized, or awaiting confirmation that the previous execution stopped');
-    for (const dep of record.spec.dependencies) check(this.show(dep).status === verified, 'Assignment dependency is not verified');
+    for (const dep of record.spec.dependencies) {
+      const dependency = this.show(dep);
+      check(dependency.status === verified, 'Assignment dependency is not verified');
+      requireStoppedAttempt(dependency);
+    }
   }
 
   #grantClaim(record, agent, leaseMs, now) {
@@ -291,14 +306,15 @@ export class TaskRegistry {
     let decision;
     const record = this.change(taskId, input.revision, (record, now) => {
       check(record.spec.scheduling && record.spec.coordinator === input.coordinator, 'Scheduling requires the task policy and its coordinator');
+      requireStoppedAttempt(record);
       this.#checkClaim(record, input, now);
       check(record.status !== blocked || input.previousStopped, 'Handoff requires confirmation that the previous execution stopped');
       check(record.executions.length < attemptLimit, 'Execution history limit reached; reconcile this task before creating a successor');
       const slotsUsed = new Map();
-      const active = this.getRunning.all(taskId, limits.running);
-      check(active.length < limits.running, 'Backpressure: running assignment limit reached');
-      for (const row of active) {
-        const agent = decode(row).lastAgent.toLowerCase();
+      const active = this.getCharged.all(limits.running).map(decode);
+      check(active.length < limits.running, 'Backpressure: running assignment limit reached (unresolved executions count)');
+      for (const other of active) {
+        const agent = other.lastAgent.toLowerCase();
         slotsUsed.set(agent, (slotsUsed.get(agent) ?? 0) + 1);
       }
       if (record.spec.paths.length) {
@@ -308,9 +324,10 @@ export class TaskRegistry {
 
       decision = selectAgent(record, this.agents(), slotsUsed);
       check(decision, 'No agent meets the task capability, permission, trust and availability requirements');
-      if (record.status === running) record.executions.at(-1).failure = 'interrupted';
       const beforeCommit = this.#grantClaim(record, decision.agent, input.leaseMs, now);
-      record.executions.push({ agent: decision.agent, route: decision.route, failure: null, usage: {}, storageRetries });
+      record.executions.push({
+        id: randomUUID(), agent: decision.agent, route: decision.route, failure: null, usage: {}, storageRetries, state: 'unresolved',
+      });
       return beforeCommit;
     });
     return { record, decision };
@@ -367,6 +384,32 @@ export class TaskRegistry {
     });
   }
 
+  confirmStop(taskId, input) {
+    const fields = ['revision', 'coordinator', 'attempt', 'executionId', 'previousStopped'];
+    exact(input, input && Object.hasOwn(input, 'failure') ? [...fields, 'failure'] : fields, 'stop confirmation');
+    check(input.previousStopped === true, 'Stop confirmation requires confirmation that execution and its children stopped');
+    return this.change(taskId, input.revision, record => {
+      check(record.spec.scheduling && record.spec.coordinator === input.coordinator,
+        'Stop confirmation requires the scheduled task coordinator');
+      const execution = record.executions.at(-1);
+      check(execution && record.attempt === input.attempt && execution.id === input.executionId,
+        'Stop confirmation does not match the current execution attempt');
+      check(execution.state === 'unresolved', 'Execution attempt is already confirmed stopped');
+      check(input.failure === undefined || record.status === running, 'Stop can classify only a running execution');
+      execution.state = 'stopped';
+      if (record.status === running) {
+        this.#recordFailure(record, input.failure === undefined ? 'interrupted' : input.failure);
+        record.status = blocked;
+        record.leaseUntil = null;
+        record.checkpoint = {
+          completed: [], remaining: [], evidence: [], ...record.checkpoint,
+          blockers: record.checkpoint?.blockers.length ? record.checkpoint.blockers : ['Execution stopped before handoff'],
+          nextAction: record.checkpoint?.nextAction ?? 'Review the checkpoint and resume or release the task',
+        };
+      }
+    });
+  }
+
   assertActive(record, input, now) {
     check(record.status === running && record.lastAgent === input.agent && record.attempt === input.attempt
       && now < record.leaseUntil, 'Assignment lease is stale or belongs to a different agent or attempt');
@@ -378,9 +421,11 @@ export class TaskRegistry {
     sameRevision(before, input.revision);
     check(before.spec.coordinator === input.coordinator && before.status === review
       && before.candidate === input.candidate, 'Verification requires the coordinator and exact review candidate');
+    requireStoppedAttempt(before);
     const observed = inspectGit(before.spec, before.candidate, null, true);
     check(observed.head === before.candidate && !observed.dirty, 'Verification requires a clean checkout at the candidate');
     return this.change(taskId, input.revision, record => {
+      requireStoppedAttempt(record);
       if (reservesWriter(record)) verifyWriter(record);
       record.status = verified;
       record.writer = null;
@@ -399,9 +444,10 @@ export class TaskRegistry {
       const expired = status === running && now >= record.leaseUntil;
       check(record.spec.coordinator === input.coordinator && ([blocked, review, verified].includes(status) || expired),
         'Return requires the coordinator and a review, blocked task, or expired assignment');
-      if (input.failure !== undefined || (expired && record.spec.scheduling)) {
+      requireStoppedAttempt(record);
+      if (input.failure !== undefined) {
         check(record.spec.scheduling, 'Failure classification requires a scheduled task');
-        this.#recordFailure(record, input.failure === undefined ? 'interrupted' : input.failure);
+        this.#recordFailure(record, input.failure);
       }
       if (status === verified) {
         check(!this.list().some(other => ![queued, released].includes(other.status) && other.spec.dependencies.includes(taskId)),
@@ -432,6 +478,7 @@ export class TaskRegistry {
     sameRevision(before, input.revision);
     check(before.spec.coordinator === input.coordinator && before.status === verified
       && before.candidate === input.candidate, 'Approval requires the coordinator and exact verified candidate');
+    requireStoppedAttempt(before);
     ref(input.targetRef);
     sha(input.targetSha);
     const { owner, candidate, targetRef, targetSha, decision } = input;
@@ -446,15 +493,17 @@ export class TaskRegistry {
   doctor(taskId) {
     const record = this.show(taskId);
     const stale = record.status === running && this.clock() >= record.leaseUntil;
+    const execution = record.executions?.at(-1);
+    const lifecycle = execution ? { execution: { attempt: record.attempt, id: execution.id, state: execution.state } } : {};
     try {
       const observed = reservesWriter(record)
         ? verifyWriter(record, { candidate: record.candidate, approval: record.approval })
         : inspectGit(record.spec, record.candidate, record.approval, true);
       if ([review, verified].includes(record.status)) check(observed.head === record.candidate && !observed.dirty,
         'Checkout drifted from the clean review candidate');
-      return { id: taskId, stale, ...observed };
+      return { id: taskId, stale, ...lifecycle, ...observed };
     } catch (error) {
-      return { id: taskId, stale, error: error.message };
+      return { id: taskId, stale, ...lifecycle, error: error.message };
     }
   }
 
@@ -476,13 +525,14 @@ export class TaskRegistry {
 
   restore(backup) {
     const current = backup?.format === format;
-    exact(backup, current ? ['format', 'records', 'agents', 'integrity'] : ['format', 'records', 'integrity'], 'backup');
-    const payload = { format: backup.format, records: backup.records, ...(current && { agents: backup.agents }) };
-    const legacyVersion = legacyFormats.indexOf(backup.format) + 1;
+    const legacyVersion = legacyFormats.indexOf(backup?.format) + 1;
+    const includesAgents = current || legacyVersion === 4;
+    exact(backup, includesAgents ? ['format', 'records', 'agents', 'integrity'] : ['format', 'records', 'integrity'], 'backup');
+    const payload = { format: backup.format, records: backup.records, ...(includesAgents && { agents: backup.agents }) };
     check((current || legacyVersion) && Array.isArray(backup.records)
       && digest(JSON.stringify(payload)) === backup.integrity, 'Backup format or integrity check failed');
     const records = backup.records.map(record => current ? { ...task(record) } : legacyTask(record, legacyVersion));
-    const agents = current ? backup.agents : [];
+    const agents = includesAgents ? backup.agents : [];
     check(Array.isArray(agents) && agents.length <= agentLimit, 'Invalid agent backup inventory');
     for (const agent of agents) validateAgent(agent, validators);
     graph(records);

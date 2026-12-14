@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { validateAttempts, validatePolicy } from './task-scheduling.mjs';
 
 export const queued = 'queued';
@@ -107,6 +107,19 @@ export function checkpoint(value, candidate) {
 const recordFields = ['spec', 'revision', 'status', 'attempt', 'lastAgent', 'leaseUntil', 'candidate', 'checkpoint', 'approval'];
 
 export function legacyTask(value, version) {
+  if (version === 4) {
+    task(value, { legacyExecutions: true });
+    if (!value.spec.scheduling) return value;
+    return task({
+      ...value,
+      executions: value.executions.map((execution, index) => ({
+        ...execution,
+        id: randomUUID(),
+        // v4 required a stop attestation for replaced and released attempts only.
+        state: index < value.attempt - 1 || value.status === released ? 'stopped' : 'unresolved',
+      })),
+    });
+  }
   const fields = recordFields.concat(version >= 2 ? ['reviewHistory'] : [], version >= 3 ? ['writer'] : []);
   exact(value, fields, 'legacy task record');
   check(!value.spec?.scheduling, 'Unsupported scheduling policy in legacy task');
@@ -133,7 +146,7 @@ function validateDecision(value) {
   }
 }
 
-export function task(value) {
+export function task(value, { legacyExecutions = false } = {}) {
   const fields = [...recordFields, 'reviewHistory', 'writer'];
   exact(value, value?.spec?.scheduling ? [...fields, 'executions'] : fields, 'task record');
   specification(value.spec);
@@ -156,7 +169,7 @@ export function task(value) {
       check(typeof value.writer[key] === 'string' && /^\d{1,24}:[1-9]\d{0,23}:-?\d{1,24}$/.test(value.writer[key]), 'Invalid local writer identity');
     }
   }
-  if (value.spec.scheduling) validateAttempts(value, validators);
+  if (value.spec.scheduling) validateAttempts(value, validators, { legacy: legacyExecutions });
   validateDecision(value);
   check(Array.isArray(value.reviewHistory), 'Invalid review history');
   let lastRevision = 0;

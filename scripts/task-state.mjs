@@ -5,7 +5,7 @@ import { withContentionRetry } from './task-scheduling.mjs';
 
 const [command, db, taskId, input, ...extra] = process.argv.slice(2);
 const options = {
-  init: 0, create: 1, list: 0, show: 1, agents: 0, 'agent-put': 1, claim: 2, schedule: 2, checkpoint: 2, verify: 2, return: 2, approve: 2, doctor: 1, export: 0, restore: 1,
+  init: 0, create: 1, list: 0, show: 1, agents: 0, 'agent-put': 1, claim: 2, schedule: 2, checkpoint: 2, stop: 2, verify: 2, return: 2, approve: 2, doctor: 1, export: 0, restore: 1,
 };
 
 function json(file, maxBytes = 128 * 1024) {
@@ -33,6 +33,7 @@ try {
       claim: () => registry.claim(taskId, json(input)),
       schedule: () => retryUpdate((value, retries) => registry.schedule(taskId, value, retries)),
       checkpoint: () => retryUpdate((value, retries) => registry.checkpoint(taskId, value, retries)),
+      stop: () => registry.confirmStop(taskId, json(input)),
       verify: () => registry.verify(taskId, json(input)),
       return: () => registry.returnForCorrection(taskId, json(input)),
       approve: () => registry.approve(taskId, json(input)),

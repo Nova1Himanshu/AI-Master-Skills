@@ -75,21 +75,33 @@ export function validateUsage(usage, { check, exact }) {
   }
 }
 
-export function validateAttempts(record, validators) {
+export function validateAttempts(record, validators, { legacy = false } = {}) {
   const { check, exact, id } = validators;
   check(Array.isArray(record.executions) && record.executions.length === record.attempt
     && record.executions.length <= attemptLimit, 'Invalid execution history');
+  const fields = ['agent', 'route', 'failure', 'usage', 'storageRetries'];
+  const ids = new Set();
+  const last = record.executions.at(-1);
   for (const execution of record.executions) {
-    exact(execution, ['agent', 'route', 'failure', 'usage', 'storageRetries'], 'execution record');
+    exact(execution, legacy ? fields : [...fields, 'id', 'state'], 'execution record');
+    if (!legacy) {
+      check(typeof execution.id === 'string' && /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/.test(execution.id)
+        && !ids.has(execution.id), 'Invalid or duplicate execution ID');
+      ids.add(execution.id);
+      check(execution.state === 'stopped' || (execution === last && execution.state === 'unresolved'),
+        'Only the latest execution attempt can remain unresolved');
+    }
     id(execution.agent, 'execution agent');
     check(routes.includes(execution.route) && (execution.failure === null || failureReasons.includes(execution.failure))
       && integer(execution.storageRetries, 0, Number.MAX_SAFE_INTEGER), 'Invalid execution outcome');
     validateUsage(execution.usage, validators);
   }
   if (record.attempt) {
-    const last = record.executions.at(-1);
     check(last.agent === record.lastAgent, 'Execution history and assignment disagree');
-    check(record.status !== 'running' || last.failure === null, 'Running task cannot have a terminal failure');
+    check(record.status !== 'running' || (last.failure === null && (legacy || last.state === 'unresolved')),
+      'Running task requires an unresolved attempt without a reported failure');
+    check(legacy || record.status !== 'released' || last.state === 'stopped',
+      'Released task requires confirmed termination');
   }
 }
 
