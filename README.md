@@ -7,6 +7,8 @@ Clone or open this repository with your AI agent and ask it to set up AI-Master-
 
 Each catalog entry lives under `skills/<name>/`. Native Codex skills have a `SKILL.md` entry point. Tools, technical knowledge, workflows, examples, and reusable projects can declare their own entry points. Each entry's `UPSTREAM.md` records provenance, licenses, dependencies, local changes, and review results.
 
+Maintainers can use the [repository architecture map](docs/architecture.md) to find component owners, supported interfaces and extension checks.
+
 ## Agent portability
 
 Discover and install selected catalog references into a managed, passive pack for Codex, Claude Code, Cursor, Gemini CLI or a local LLM. The [Phase 005 guide](docs/phase-005.md) explains preview, install, rollback, recovery decisions and local evaluation.
