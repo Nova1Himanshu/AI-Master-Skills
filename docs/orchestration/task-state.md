@@ -66,4 +66,4 @@ Redirect `node scripts/task-state.mjs export DATABASE` to a new UTF-8 file and k
 
 The export contains task metadata and checkpoint/evidence references. Use a separate Git/source backup for commits, worktrees and uncommitted changes, and a separate evidence backup for referenced artifacts. Retain the last good export. A partial export fails the integrity check.
 
-Run `npm run task:benchmark` for deterministic restore, list, export and concurrent checkpoint measurements. The benchmark uses synthetic task records and local worker processes without LLM calls. The CI suite runs the interruption and concurrent-write fixtures on both platforms.
+Run `npm run task:benchmark` for synthetic registry and concurrent checkpoint measurements. The full workload also measures catalog discovery, claim latency, lock contention and crash recovery. The regression suite runs interruption and concurrent-write fixtures on both platforms. [Benchmark commands and measured limits](scalability.md)

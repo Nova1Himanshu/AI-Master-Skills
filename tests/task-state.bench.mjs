@@ -8,7 +8,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { startMetrics } from './support/task-benchmark-metrics.mjs';
 import { git, heldCheckpoint, worker } from './support/task-state-fixture.mjs';
 
-const [target = '.', selected = 'all'] = process.argv.slice(2);
+const [target = '.', selected = 'quick'] = process.argv.slice(2);
 const root = path.resolve(target);
 const head = process.env.AMS_BENCH_COMMIT ?? git(root, 'rev-parse', 'HEAD');
 const load = (name) => import(pathToFileURL(path.join(root, 'scripts', name)));
@@ -313,13 +313,14 @@ async function conflictingClaims() {
 }
 
 try {
-  assert.ok(['all', 'catalog', 'registry', 'claims', 'contention'].includes(selected), 'Unknown benchmark case');
+  assert.ok(['quick', 'all', 'catalog', 'registry', 'claims', 'contention'].includes(selected), 'Unknown benchmark case');
   const cores = os.availableParallelism();
   emit({ case: 'environment', head, node: process.version, sqlite: process.versions.sqlite, git: git(scratch, '--version'),
     platform: process.platform, release: os.release(), arch: process.arch, cores, memoryBytes: os.totalmem() });
   if (['all', 'catalog'].includes(selected)) catalogBenchmark();
   if (selected !== 'catalog') prepareSource();
-  if (['all', 'registry'].includes(selected)) registryBenchmark();
+  if (['quick', 'all', 'registry'].includes(selected)) registryBenchmark();
+  if (selected === 'quick') await contention(Math.min(4, cores), 'checkpoints');
   const reservations = ['all', 'claims', 'contention'].includes(selected) ? reservationFixtures() : [];
   if (['all', 'claims'].includes(selected)) claimBenchmark(reservations);
   if (['all', 'contention'].includes(selected)) {
