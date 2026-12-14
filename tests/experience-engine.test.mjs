@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readIndex } from '../scripts/discover.mjs';
 import {
@@ -683,6 +683,38 @@ test('agent-native reflection cross-checks against observed evidence, rejects co
     techniqueSummary: 'Cover boundary, malformed-input, and end-to-end cases in automated tests before finalizing.',
     techniqueInstructions: 'Cover boundary, malformed-input, and end-to-end cases in automated tests.',
   }, { ...baseObserved, outcome: 'success', verificationStatus: 'tests_passed' }, index, { repoRoot: root }).status, 'rejected_redundant');
+});
+
+test('experience CLI reports rejected transfer separately from invalid inputs', (t) => {
+  const project = stage(t);
+  const cli = (command, ...args) => {
+    const result = spawnSync(process.execPath, [path.join(root, 'scripts', 'experience.mjs'),
+      command, '--project', project, ...args], { encoding: 'utf8' });
+    assert.ifError(result.error);
+    return result;
+  };
+
+  const status = cli('status');
+  assert.equal(status.status, 0, status.stderr);
+  assert.equal(JSON.parse(status.stdout).optedIn, false);
+
+  const rejection = cli('verify-transfer', '--candidate', 'missing');
+  assert.equal(rejection.status, 1, rejection.stderr);
+  assert.equal(JSON.parse(rejection.stdout).status, 'rejected_unauthorized_scope');
+  assert.equal(rejection.stderr, '');
+
+  assert.equal(cli('enable').status, 0);
+  const missing = cli('verify-transfer', '--candidate', 'missing');
+  assert.equal(missing.status, 1, missing.stderr);
+  assert.equal(JSON.parse(missing.stdout).status, 'not_found');
+
+  const invalid = path.join(project, 'evaluation.json');
+  fs.writeFileSync(invalid, '{ PRIVATE_FIXTURE');
+  const malformed = cli('verify-transfer', '--eval-file', invalid);
+  assert.equal(malformed.status, 1);
+  assert.equal(malformed.stdout, '');
+  assert.match(malformed.stderr, /^experience: Invalid JSON\./);
+  assert.doesNotMatch(malformed.stderr, /PRIVATE_FIXTURE|\n\s+at /);
 });
 
 test('experience CLI supports opt-in init, status, inspect, disable, enable, delete, and fail-safe hook execution', async (t) => {

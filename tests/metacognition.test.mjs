@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   analyzeTaskSpecification,
@@ -264,9 +265,10 @@ test('metacognition interventions are default-off even with Experience Engine op
 });
 
 test('verifyCandidateTransfer enforces project scope, marks caller-authored files artifact_checked_pending_review, and withholds demonstrablyUseful', (t) => {
-  const storeDir = stage(t);
+  const projectDir = stage(t);
+  const storeDir = path.join(projectDir, '.experience-store');
   const outOfScopeDir = stage(t);
-  const projectId = 'source-proj';
+  const projectId = path.basename(projectDir);
   const projectHash = hashIdentifier(projectId);
   setConsent(storeDir, { projectId, actorId: 'eval', optedIn: true });
   const evidenceDir = path.join(storeDir, 'projects', projectHash, 'evidence');
@@ -400,14 +402,20 @@ test('verifyCandidateTransfer enforces project scope, marks caller-authored file
   assert.equal(rSelf.status, 'rejected_self_reported');
 
   // 6. Caller-authored JSON files without independent harness provenance -> artifact_checked_pending_review, verified: false, demonstrablyUseful: []
-  const rChecked = verifyCandidateTransfer(storeDir, cand.id, {
+  const evaluationFile = path.join(projectDir, 'evaluation.json');
+  fs.writeFileSync(evaluationFile, JSON.stringify({
     projectId,
     evidenceType: 'observed',
     heldOutTaskId: 'held-out-3',
     heldOutProjectHash: 'cccccccccccc',
     baseline: { taskId: 'held-out-3', evidencePath: baseArt.file, evidenceSha256: baseArt.sha256, correctnessScore: 0.67, blindSpotsCaught: 0 },
     treatment: { taskId: 'held-out-3', evidencePath: treatArt.file, evidenceSha256: treatArt.sha256, correctnessScore: 1.0, blindSpotsCaught: 2 },
-  });
+  }));
+  const inspection = spawnSync(process.execPath, [path.join(root, 'scripts', 'experience.mjs'),
+    'verify-transfer', '--project', projectDir, '--candidate', cand.id, '--eval-file', evaluationFile], { encoding: 'utf8' });
+  assert.ifError(inspection.error);
+  assert.equal(inspection.status, 0, inspection.stderr);
+  const rChecked = JSON.parse(inspection.stdout);
   assert.equal(rChecked.verified, false);
   assert.equal(rChecked.artifactChecked, true);
   assert.equal(rChecked.status, 'artifact_checked_pending_review');

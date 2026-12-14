@@ -21,6 +21,24 @@ function success(result) {
   return result.stdout.trim();
 }
 
+test('catalog discovery reports missing, malformed and unsupported index envelopes', (t) => {
+  const { root } = fixture(t);
+  const index = path.join(root, 'SKILL_INDEX.json');
+  for (const [body, problem] of [
+    [null, 'is missing'],
+    ['{ PRIVATE_FIXTURE', 'contains invalid JSON'],
+    ['null', 'requires schema version 2'],
+    ['{"version":1,"skills":[]}', 'requires schema version 2'],
+  ]) {
+    if (body !== null) fs.writeFileSync(index, body);
+    const result = cli(root, 'discover', 'planning');
+    assert.equal(result.status, 1, result.stderr);
+    assert.ok(result.stderr.includes('SKILL_INDEX.json ' + problem), result.stderr);
+    assert.ok(result.stderr.includes('npm run index:generate'), result.stderr);
+    assert.doesNotMatch(result.stderr, /PRIVATE_FIXTURE/);
+  }
+});
+
 const git = (cwd, ...args) => success(run(cwd, 'git', ['-c', 'core.autocrlf=false', ...args]));
 const cli = (cwd, ...args) => run(cwd, process.execPath, ['scripts/skills.mjs', ...args]);
 const skill = (name, body) => `---\nname: ${name}\ndescription: |\n  Describe ${name}.\n---\n\n${body}\n`;

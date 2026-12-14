@@ -4,11 +4,20 @@ import { catalogKinds, compare, requireThat, resourceTypes } from './registry.mj
 
 const tokens = (value) => value.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 
+export const catalogVersion = 2;
+
 export function readIndex(root) {
   const filename = path.join(root, 'SKILL_INDEX.json');
-  requireThat(fs.existsSync(filename), 'Generate SKILL_INDEX.json with npm run index:generate first');
-  const index = JSON.parse(fs.readFileSync(filename, 'utf8'));
-  requireThat(index.version === 2 && Array.isArray(index.skills), 'Run npm run index:generate to update the catalog');
+  let index;
+  try {
+    index = JSON.parse(fs.readFileSync(filename, 'utf8'));
+  } catch (error) {
+    if (error.code === 'ENOENT') throw new Error('SKILL_INDEX.json is missing. Run npm run index:generate.');
+    if (error instanceof SyntaxError) throw new Error('SKILL_INDEX.json contains invalid JSON. Run npm run index:generate.');
+    throw error;
+  }
+  requireThat(index?.version === catalogVersion && Array.isArray(index.skills),
+    `SKILL_INDEX.json requires schema version ${catalogVersion} with a skills array. Run npm run index:generate.`);
   return index.skills;
 }
 

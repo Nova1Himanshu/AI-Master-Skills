@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { discover, readIndex } from './discover.mjs';
+import { catalogVersion, discover, readIndex } from './discover.mjs';
 import { importSkill } from './import.mjs';
 import { githubRepository, inventory, loadRegistry, requireThat } from './registry.mjs';
 
@@ -54,7 +54,7 @@ function index(root, skills, check) {
       : `${source}/${sourceKind ?? 'tree'}/${commit}/${linkPath(sourcePath)}`;
     rows.push(`| [${name}](<${linkPath(skillPath)}>) | ${kind} | ${activation} | ${tableCell(description)} | [${commit.slice(0, 12)}](<${pinned}>) | ${tableCell(licenses.join(', '))} | ${tableCell(validation)} |`);
   }
-  writeIndexFile(path.join(root, 'SKILL_INDEX.json'), JSON.stringify({ version: 2, skills }, null, 2) + '\n', check);
+  writeIndexFile(path.join(root, 'SKILL_INDEX.json'), JSON.stringify({ version: catalogVersion, skills }, null, 2) + '\n', check);
   writeIndexFile(readme, text.slice(0, text.indexOf(start) + start.length) + '\n' + rows.join('\n') + '\n'
     + text.slice(text.indexOf(end)), check);
   console.log(`Indexes ${check ? 'verified' : 'generated'} for ${skills.length} skill(s).`);

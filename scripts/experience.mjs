@@ -198,10 +198,24 @@ export function runExperienceCli(argv = process.argv.slice(2)) {
     return { action: 'verify-transfer', ...result };
   }
 
-  throw new Error(`Unknown command '${cmd}'. Expected one of: init, enable, disable, status, inspect, delete, verify-transfer.`);
+  throw Object.assign(new Error(`Unknown command '${cmd}'. Expected one of: init, enable, disable, status, inspect, delete, verify-transfer.`),
+    { code: 'EXPERIENCE_USAGE' });
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
-  const result = runExperienceCli();
-  process.stdout.write(JSON.stringify(result, null, 2) + '\n');
+  try {
+    const result = runExperienceCli();
+    process.stdout.write(JSON.stringify(result, null, 2) + '\n');
+    if (result.action === 'verify-transfer' && !result.verified
+      && !(result.artifactChecked && result.status === 'artifact_checked_pending_review')) process.exitCode = 1;
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      console.error('experience: Invalid JSON. Check the evaluation file or project experience configuration.');
+    } else if (error.code === 'EXPERIENCE_USAGE' || error.code?.startsWith('ERR_PARSE_ARGS_')) {
+      console.error('experience: ' + error.message);
+    } else {
+      throw error;
+    }
+    process.exitCode = 1;
+  }
 }
