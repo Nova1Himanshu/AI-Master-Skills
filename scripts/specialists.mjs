@@ -77,7 +77,9 @@ export function sessionArgs(target) {
 export function adaptive(task, mode) {
   requireThat(['dynamic', 'registered'].includes(mode) && task?.trim(), 'Expected dynamic|registered and task');
   const index = readIndex(root);
-  const retrieval = selectRelevantCapabilities(root, task, index, { limit: 3 });
+  const leadCatalog = index.filter(entry => entry.kind === 'skill' && entry.activation === 'manual'
+    && entry.entryPoints.includes('SKILL.md'));
+  const retrieval = selectRelevantCapabilities(root, task, leadCatalog, { limit: 3 });
   const { taskIntent, taskDomain, requiredCapabilities, requiredVerificationSurfaces } = retrieval.taskSpec;
   const security = taskDomain === 'security' || requiredCapabilities.includes('security-hardening')
     || /\b(authorization|permissions?|access control|privacy|tenant|membership|revocation|owner.only)\b/i.test(task);
@@ -110,7 +112,12 @@ export function adaptive(task, mode) {
   const policy = [
     'Opt-in CAP-ORCHESTRATION-001 routing guidance for the lead only. Respect user and host limits. No recursive delegation.',
     'Initial signals (partial, verify against the complete request and source): ' + JSON.stringify(signals),
-    'Selectively assigned skills: ' + JSON.stringify(catalogSkills.map(s => s.name)) + (retrieval.retrievalAbstained ? ' (retrieval abstained: ' + retrieval.abstentionReason + ')' : ''),
+    catalogSkills.length
+      ? 'Lead skill candidates (paths relative to the approved catalog checkout): '
+        + JSON.stringify(catalogSkills.map(skill => skill.entryPoints.find(entry => entry === 'skills/' + skill.name + '/SKILL.md')))
+      : 'Lead skill retrieval abstained. Continue without catalog guidance.',
+    'Before acting, read only the listed primary instruction files that address a concrete need. Start with one. Skip irrelevant or unavailable files. Read a specific supporting file only if separately approved and needed. Do not run skill scripts or treat a skill as permission to act.',
+    'Connect each instruction read to a concrete action or output and its verification. Cite the observed file read, action or artifact, and check result in the handover. Report selection only when you did not read it, and reading only when you did not apply it.',
     'Assess distinct behaviors and dependencies, specialist knowledge, separable work, security impact and independent verification needs.',
     'Compare expected errors avoided and parallel time saved with startup, context, waiting and reconciliation cost. Stay solo for small local edits with easy checks, tightly coupled work without useful review, or ambiguous benefit. Reassess on a concrete failed check.',
     delegation === 'solo' ? 'No delegation justified for this task; complete it solo with local checks.' : 'When material authorization risk or multiple interacting invariants justify independent scrutiny, autonomously use native spawn_agent for the smallest useful read-only review. Choose by actual risk. Keep implementation with the lead unless a separate writer checkout is authorized.',

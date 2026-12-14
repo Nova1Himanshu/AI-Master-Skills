@@ -143,6 +143,22 @@ test('selective assignment returns only relevant reviewed skills', () => {
   }
 });
 
+test('solo lead policy supplies manual instruction paths and excludes reference candidates', () => {
+  const task = 'Write simplified English for a user-facing procedure, using short unambiguous sentences and clear language. Produce a sign for volunteers setting up a public arts workshop.';
+  for (const mode of ['dynamic', 'registered']) {
+    const { catalogSkills, delegation, policy } = adaptive(task, mode);
+    assert.equal(delegation, 'solo');
+    assert.equal(catalogSkills[0]?.name, 'simplified-english');
+    assert.match(policy, /skills\/simplified-english\/SKILL\.md/);
+    assert.match(policy, /observed file read, action or artifact, and check result/);
+    assert.ok(!catalogSkills.some(skill => skill.name === 'summarize-status'));
+    assert.doesNotMatch(policy, /summarize-status/);
+  }
+  const abstained = adaptive('Inspect qzxvblorph', 'dynamic');
+  assert.deepEqual(abstained.catalogSkills, []);
+  assert.match(abstained.policy, /Continue without catalog guidance/);
+});
+
 test('compact persistent handover records round-trip', () => {
   const record = handover({
     id: 'assign-001',
