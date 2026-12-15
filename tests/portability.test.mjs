@@ -34,6 +34,8 @@ test('selective discovery opens only the chosen entry, preserving dependency ord
 
 test('all profiles preview, install, update and roll back passive packs without changing unmanaged files', (t) => {
   const target = stage(t);
+  for (const profile of profiles) assert.equal(preview(plan(profile), target).conflict, false);
+  assert.deepEqual(fs.readdirSync(target), []);
   const adjacent = path.join(target, 'unmanaged-adjacent.txt');
   fs.writeFileSync(adjacent, 'preserve adjacent user file');
   for (const profile of profiles) {
