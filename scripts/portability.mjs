@@ -172,9 +172,100 @@ export function rollback(target, profile, id, expectedHash) {
   });
 }
 
+export function verifyPack(target, profile, id, expectedHash) {
+  requireId(id);
+  resolveProfile(profile);
+  if (expectedHash !== undefined) requireThat(/^[a-f0-9]{64}$/.test(expectedHash), 'Expected a SHA-256 pack hash');
+  const packs = managedPath(target, profile, false);
+  const destination = safeDirectory(path.join(packs, id));
+  const installed = JSON.parse(regularFile(destination, 'INSTALL.json'));
+  requireThat(installed.sha256 === digest(JSON.stringify(installed.manifest)), 'Installed manifest hash is invalid');
+  requireThat(installed.manifest.id === id && installed.manifest.profile === profile, 'Installed pack identity does not match');
+  if (expectedHash !== undefined) requireThat(installed.sha256 === expectedHash, 'Installed pack hash differs');
+  const expected = new Set(['INSTALL.json']);
+  for (const file of installed.manifest.files) {
+    const segments = relativePath(file.path).split('/');
+    for (let i = 1; i < segments.length; i++) expected.add(`${segments.slice(0, i).join('/')}/`);
+    expected.add(file.path);
+  }
+  requireThat(JSON.stringify(inventoryPack(destination)) === JSON.stringify([...expected].sort(compare)),
+    'Pack has added or missing files or directories');
+  for (const item of installed.manifest.files) {
+    requireThat(digest(regularFile(destination, item.path)) === item.sha256, `Pack resource changed: ${item.path}`);
+  }
+  return { status: 'verified', profile, id, sha256: installed.sha256, destination };
+}
+
+export function updatePack(plan, target, previousHash, expectedHash) {
+  requireThat(typeof previousHash === 'string' && /^[a-f0-9]{64}$/.test(previousHash),
+    'Update requires the exact installed SHA-256');
+  requireThat(expectedHash === plan.sha256 && digest(JSON.stringify(plan.manifest)) === plan.sha256,
+    'Update requires the exact candidate preview SHA-256');
+  requireThat(!plan.manifest.blocked.length, 'Plan includes resources unsupported for passive installation');
+  requireThat(previousHash !== plan.sha256, 'Candidate pack is identical to the installed hash');
+  const { profile, id } = plan.manifest;
+  requireId(id);
+  resolveProfile(profile);
+  const written = [...plan.payload.values()].map(({ meta }) => meta).sort(byPath);
+  requireThat(JSON.stringify(written) === JSON.stringify(plan.manifest.files), 'Update payload differs from preview');
+  for (const { bytes, meta } of plan.payload.values()) {
+    requireThat(relativePath(meta.path).startsWith('resources/') && digest(bytes) === meta.sha256,
+      'Update payload changed after preview');
+  }
+  const packs = managedPath(target, profile, true);
+  return locked(packs, id, () => {
+    const destination = path.join(packs, id);
+    requireThat(exists(destination), `No installed pack to update: ${id}`);
+    const current = JSON.parse(regularFile(destination, 'INSTALL.json'));
+    requireThat(current.sha256 === digest(JSON.stringify(current.manifest)), 'Current pack manifest hash is invalid');
+    requireThat(current.sha256 === previousHash, 'Update requires the exact installed SHA-256');
+    verifyPack(target, profile, id, current.sha256);
+
+    const stage = fs.mkdtempSync(path.join(packs, '.update-stage-'));
+    let archive;
+    let archived;
+    try {
+      for (const { bytes, meta } of plan.payload.values()) {
+        const file = path.join(stage, meta.path);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, bytes, { flag: 'wx', mode: 0o644 });
+      }
+      fs.writeFileSync(path.join(stage, 'INSTALL.json'),
+        JSON.stringify({ manifest: plan.manifest, sha256: plan.sha256 }, null, 2) + '\n',
+        { flag: 'wx', mode: 0o644 });
+      archive = fs.mkdtempSync(path.join(packs, '.rollback-update-'));
+      archived = path.join(archive, id);
+      fs.renameSync(destination, archived);
+      try {
+        fs.renameSync(stage, destination);
+      } catch (error) {
+        fs.renameSync(archived, destination);
+        throw error;
+      }
+      return { status: 'updated', profile, id, sha256: plan.sha256, previousSha256: current.sha256, destination, archived };
+    } finally {
+      if (exists(stage)) fs.rmSync(stage, { recursive: true, force: true });
+      if (archive && exists(archive) && !exists(archived)) fs.rmSync(archive, { recursive: true, force: true });
+    }
+  });
+}
+
 function main() {
+  const rawArgs = process.argv.slice(2);
+  if (!rawArgs.length || rawArgs[0] === '--help' || rawArgs[0] === '-h') {
+    console.log(`Usage:
+  npm run setup -- profiles
+  npm run setup -- discover --profile <profile> [terms...] [--kind <kind>] [--limit <1-20>]
+  npm run setup -- install --profile <profile> --id <pack-id> --target <workspace> [entry...]
+  npm run setup -- install --profile <profile> --id <pack-id> --target <workspace> [entry...] --apply <PREVIEW_SHA256>
+  npm run setup -- verify --profile <profile> --id <pack-id> --target <workspace> [--apply <INSTALLED_SHA256>]
+  npm run setup -- update --profile <profile> --id <pack-id> --target <workspace> [entry...]
+  npm run setup -- update --profile <profile> --id <pack-id> --target <workspace> [entry...] --apply <CANDIDATE_SHA256> --previous <INSTALLED_SHA256>
+  npm run setup -- rollback --profile <profile> --id <pack-id> --target <workspace> --apply <INSTALLED_SHA256>`);
+    return;
+  }
   const { values, positionals } = parseArgs({ allowPositionals: true, options: {
-    profile: { type: 'string' }, id: { type: 'string' }, target: { type: 'string' }, apply: { type: 'string' }, kind: { type: 'string' }, type: { type: 'string' }, limit: { type: 'string' },
+    profile: { type: 'string' }, id: { type: 'string' }, target: { type: 'string' }, apply: { type: 'string' }, previous: { type: 'string' }, kind: { type: 'string' }, type: { type: 'string' }, limit: { type: 'string' },
   } });
   const [command, ...args] = positionals;
   let result;
@@ -186,10 +277,18 @@ function main() {
     requireThat(values.target, 'Supply a target directory explicitly');
     const plan = createPlan(library, readIndex(library), { ...values, selections: args });
     result = values.apply ? install(plan, values.target, values.apply) : preview(plan, values.target);
+  } else if (command === 'verify') {
+    requireThat(values.target && values.profile && values.id, 'Specify target, profile and pack id');
+    result = verifyPack(values.target, values.profile, values.id, values.apply);
+  } else if (command === 'update') {
+    requireThat(values.target && values.profile && values.id, 'Specify target, profile and pack id');
+    const plan = createPlan(library, readIndex(library), { ...values, selections: args });
+    result = preview(plan, values.target);
+    if (values.apply) result = updatePack(plan, values.target, values.previous, values.apply);
   } else if (command === 'rollback') {
     requireThat(values.target && values.apply && !args.length, 'Specify target and original install hash');
     result = rollback(values.target, values.profile, values.id, values.apply);
-  } else throw new Error('Expected profiles, discover, install or rollback');
+  } else throw new Error('Expected profiles, discover, install, verify, update or rollback');
   console.log(JSON.stringify(result, null, 2));
 }
 

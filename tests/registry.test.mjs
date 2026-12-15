@@ -84,6 +84,8 @@ function fixture(t) {
   fs.cpSync(path.join(project, 'scripts'), path.join(root, 'scripts'), { recursive: true });
   mkdir(path.join(root, 'skills'));
   fs.writeFileSync(path.join(root, 'README.md'), '# Test\n<!-- skill-index:start -->\n<!-- skill-index:end -->\n');
+  mkdir(path.join(root, 'docs'));
+  fs.writeFileSync(path.join(root, 'docs', 'catalog.md'), '# Catalog\n<!-- skill-index:start -->\n<!-- skill-index:end -->\n');
   return { temporary, root };
 }
 
@@ -327,7 +329,7 @@ test('supports non-native catalog entries and syncs only native skills', (t) => 
   assert.deepEqual(tools.map(({ name }) => name), ['demo-tool']);
   const tool = JSON.parse(success(cli(root, 'inspect', 'demo-tool')));
   assert.ok(tool.resourceTypes.includes('script') && tool.resourceTypes.includes('dependency'));
-  assert.match(fs.readFileSync(path.join(root, 'README.md'), 'utf8'), /\/blob\/[^/]+\/tool\.md/);
+  assert.match(fs.readFileSync(path.join(root, 'docs', 'catalog.md'), 'utf8'), /\/blob\/[^/]+\/tool\.md/);
   const legacy = JSON.parse(success(cli(root, 'inspect', 'native-skill')));
   assert.equal(legacy.path, 'skills/native-skill/SKILL.md');
   assert.equal(legacy.verification.status, 'unverified');

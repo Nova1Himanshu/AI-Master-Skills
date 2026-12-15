@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createPlan, preview, install, rollback } from '../scripts/portability.mjs';
+import { createPlan, preview, install, rollback, verifyPack, updatePack } from '../scripts/portability.mjs';
 import { readIndex, discover } from '../scripts/discover.mjs';
 import { digest } from '../scripts/registry.mjs';
 import { cluster } from '../scripts/phase005-cluster.mjs';
@@ -32,21 +32,53 @@ test('selective discovery opens only the chosen entry, preserving dependency ord
   assert.throws(() => createPlan(root, index, { profile: 'unknown', id: 'fixture', selections: ['portable-agent-contract'] }), /Unsupported profile/);
 });
 
-test('all profiles preview without writes and explicitly install and roll back passive references', (t) => {
+test('all profiles preview, install, update and roll back passive packs without changing unmanaged files', (t) => {
   const target = stage(t);
-  for (const profile of profiles) assert.equal(preview(plan(profile), target).conflict, false);
-  assert.deepEqual(fs.readdirSync(target), []);
+  const adjacent = path.join(target, 'unmanaged-adjacent.txt');
+  fs.writeFileSync(adjacent, 'preserve adjacent user file');
   for (const profile of profiles) {
-    const candidate = plan(profile);
-    assert.throws(() => install(candidate, target, 'bad'), /exact preview/);
-    const installed = install(candidate, target, candidate.sha256);
-    assert.equal(preview(candidate, target).conflict, true);
-    assert.throws(() => install(candidate, target, candidate.sha256), /conflicts/);
+    const initial = createPlan(root, index, { profile, id: 'fixture', selections: ['portable-agent-contract'] });
+    const candidate = createPlan(root, index, { profile, id: 'fixture', selections: ['portable-evaluation-evidence'] });
+    assert.equal(preview(initial, target).conflict, false);
+    assert.equal(initial.manifest.delivery, 'passive');
+    const profileRoot = path.join(target, '.agent-portability', profile);
+    fs.mkdirSync(profileRoot, { recursive: true });
+    const adjacentPackFile = path.join(profileRoot, 'unmanaged-notes.txt');
+    fs.writeFileSync(adjacentPackFile, 'preserve adjacent managed-directory file');
+    assert.throws(() => install(initial, target, 'bad'), /exact preview/);
+    const installed = install(initial, target, initial.sha256);
+    assert.equal(verifyPack(target, profile, 'fixture', initial.sha256).status, 'verified');
+    assert.throws(() => verifyPack(target, profile, 'fixture', '0'.repeat(64)), /differs/);
+    assert.throws(() => install(initial, target, initial.sha256), /conflicts/);
+    assert.throws(() => updatePack(candidate, target, '0'.repeat(64), candidate.sha256), /exact installed/);
+    const updated = updatePack(candidate, target, initial.sha256, candidate.sha256);
+    assert.equal(updated.status, 'updated');
+    assert.equal(updated.previousSha256, initial.sha256);
+    assert.equal(verifyPack(target, profile, 'fixture', candidate.sha256).status, 'verified');
     const result = rollback(target, profile, 'fixture', candidate.sha256);
     assert.equal(fs.existsSync(installed.destination), false);
     assert.equal(fs.existsSync(path.join(result.archived, 'INSTALL.json')), true);
+    assert.equal(fs.readFileSync(adjacentPackFile, 'utf8'), 'preserve adjacent managed-directory file');
+    assert.equal(fs.readFileSync(adjacent, 'utf8'), 'preserve adjacent user file');
   }
-  assert.deepEqual(fs.readdirSync(target), ['.agent-portability']);
+});
+
+test('failed update removes temporary directories and keeps the original installation', (t) => {
+  const target = stage(t);
+  const initial = plan();
+  const candidate = createPlan(root, index, { profile: 'local-llm', id: 'fixture', selections: ['portable-evaluation-evidence'] });
+  install(initial, target, initial.sha256);
+  const originalWrite = fs.writeFileSync;
+  t.mock.method(fs, 'writeFileSync', (...args) => {
+    if (String(args[0]).includes('.update-stage-') && path.basename(args[0]) === 'INSTALL.json') {
+      throw new Error('injected stage failure');
+    }
+    return originalWrite(...args);
+  });
+  assert.throws(() => updatePack(candidate, target, initial.sha256, candidate.sha256), /injected stage failure/);
+  assert.equal(verifyPack(target, 'local-llm', 'fixture', initial.sha256).status, 'verified');
+  const profileRoot = path.join(target, '.agent-portability', 'local-llm');
+  assert.deepEqual(fs.readdirSync(profileRoot), ['fixture']);
 });
 
 test('rollback preserves altered packs and reports existing locks', (t) => {

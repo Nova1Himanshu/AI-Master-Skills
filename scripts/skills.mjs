@@ -39,10 +39,11 @@ function writeIndexFile(filename, generated, check) {
 }
 
 function index(root, skills, check) {
-  const readme = path.join(root, 'README.md');
-  const text = fs.readFileSync(readme, 'utf8').replace(/\r\n/g, '\n');
+  const catalogFile = path.join(root, 'docs', 'catalog.md');
+  requireThat(fs.existsSync(catalogFile), 'docs/catalog.md requires a catalog generation target');
+  const text = fs.readFileSync(catalogFile, 'utf8').replace(/\r\n/g, '\n');
   requireThat(text.split(start).length === 2 && text.split(end).length === 2 && text.indexOf(start) < text.indexOf(end),
-    'README.md requires one ordered pair of skill-index markers');
+    'docs/catalog.md requires one ordered pair of skill-index markers');
   const rows = [
     '| Entry | Kind | Activation | Use it for | Upstream pin | Licenses | Validation |',
     '| --- | --- | --- | --- | --- | --- | --- |',
@@ -52,10 +53,10 @@ function index(root, skills, check) {
     const source = githubRepository(repository);
     const pinned = sourcePath === '.' ? `${source}/commit/${commit}`
       : `${source}/${sourceKind ?? 'tree'}/${commit}/${linkPath(sourcePath)}`;
-    rows.push(`| [${name}](<${linkPath(skillPath)}>) | ${kind} | ${activation} | ${tableCell(description)} | [${commit.slice(0, 12)}](<${pinned}>) | ${tableCell(licenses.join(', '))} | ${tableCell(validation)} |`);
+    rows.push(`| [${name}](<../${linkPath(skillPath)}>) | ${kind} | ${activation} | ${tableCell(description)} | [${commit.slice(0, 12)}](<${pinned}>) | ${tableCell(licenses.join(', '))} | ${tableCell(validation)} |`);
   }
   writeIndexFile(path.join(root, 'SKILL_INDEX.json'), JSON.stringify({ version: catalogVersion, skills }, null, 2) + '\n', check);
-  writeIndexFile(readme, text.slice(0, text.indexOf(start) + start.length) + '\n' + rows.join('\n') + '\n'
+  writeIndexFile(catalogFile, text.slice(0, text.indexOf(start) + start.length) + '\n' + rows.join('\n') + '\n'
     + text.slice(text.indexOf(end)), check);
   console.log(`Indexes ${check ? 'verified' : 'generated'} for ${skills.length} skill(s).`);
 }

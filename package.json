@@ -12,6 +12,8 @@
     "skill:inspect": "node scripts/skills.mjs inspect",
     "skill:sync": "node scripts/skills.mjs sync",
     "portability": "node scripts/portability.mjs",
+    "setup": "node scripts/portability.mjs",
+    "docs:check": "node scripts/check-links.mjs",
     "recovery:cluster": "node scripts/phase005-cluster.mjs",
     "capability": "node capabilities/cap-3d-001/cli.mjs",
     "experience": "node scripts/experience.mjs",

@@ -2,7 +2,7 @@
 
 Phase 005 starts from the 277-entry catalog at `1bf472ba4558aa83d62e39b708821c5bfdb69f03`. It adds three reference entries while retaining all earlier catalog entries and infrastructure. Original resources follow the repository-owner license convention used by existing original capabilities. The Phase 003 and 004 audit records and Phase 005 cluster and benchmark outputs stay in Git-ignored local storage.
 
-## Discover, install and roll back
+## Discover, install, verify, update and roll back
 
 The [capability interface](../portability/capability-interface.schema.json) separates eight portable capability kinds from [host profiles](../portability/profiles.json). The interface describes purpose, static resource identities, dependencies, effects and verification. The pack format captures exact selected bytes, required resource paths, licenses and upstream mappings from the existing V2 catalog. Catalog-level dependency descriptions remain manual requirements. The installer does not install runtimes or services.
 
@@ -13,10 +13,13 @@ npm run portability -- profiles
 npm run portability -- discover --profile local-llm --kind knowledge exact approval
 npm run portability -- install --profile local-llm --id review-pack --target scratch portable-agent-contract
 npm run portability -- install --profile local-llm --id review-pack --target scratch portable-agent-contract --apply PREVIEW_SHA256
+npm run portability -- verify --profile local-llm --id review-pack --target scratch --apply INSTALLED_SHA256
+npm run portability -- update --profile local-llm --id review-pack --target scratch portable-evaluation-evidence
+npm run portability -- update --profile local-llm --id review-pack --target scratch portable-evaluation-evidence --apply CANDIDATE_SHA256 --previous INSTALLED_SHA256
 npm run portability -- rollback --profile local-llm --id review-pack --target scratch --apply PREVIEW_SHA256
 ```
 
-Select a specific file with `entry-name:path/to/resource.md`. The preview shows the dependency closure, blocked resources, provenance, digest and conflicts. Apply stages the complete pack before publishing it and refuses an existing pack with the same ID. Rollback checks for changed, missing or added files and archives the entire pack under `.rollback-*` in the profile directory. Keep the destination under your control during installation. The process lock coordinates concurrent commands from this installer.
+Select a specific file with `entry-name:path/to/resource.md`. The preview shows the dependency closure, blocked resources, provenance, digest and conflicts. Apply stages the complete pack before publishing it and refuses an existing pack with the same ID. Verification checks the manifest, exact payload and installed hash. Update requires the exact installed hash and the candidate preview hash, stages the replacement, and preserves the prior version in a rollback archive. Rollback checks for changed, missing or added files and archives the entire pack under `.rollback-*` in the profile directory. Keep the destination under your control during installation. The process lock coordinates concurrent commands from this installer.
 
 The pack lives at `TARGET/.agent-portability/PROFILE/PACK`. Load the selected Markdown files by explicit reference in an agent or use their contents in a local prompt harness. Markdown skill entry points are named `skill-instructions.md` in the pack. Scripts, arbitrary artifacts and configuration are blocked. Hosting settings, credentials, hook registration, MCP provisioning, auto-discovery and memory transfer stay outside the pack. Instructions may describe commands. Read and authorize any operation separately before executing it.
 
@@ -28,7 +31,7 @@ The pack lives at `TARGET/.agent-portability/PROFILE/PACK`. Load the selected Ma
 | Gemini CLI | Project skills under `.gemini/skills`. Native activation prompts for consent and grants access to skill files. [Gemini CLI documentation](https://geminicli.com/docs/cli/skills/) | Explicit reference |
 | Local LLM | Operator-supplied prompt context and optional harness features. [Ollama Chat API](https://docs.ollama.com/api/chat) | Explicit prompt context |
 
-All five passive install paths are exercised with scratch targets. The live language model uses only the local LLM profile. Native activation, host hook parity and live adapters were outside these tests.
+All six configured passive profile paths are exercised with scratch targets. The live language model uses only the local LLM profile. Native activation, host hook parity and live adapters were outside these tests.
 
 ## Shortlist review and disposition
 
