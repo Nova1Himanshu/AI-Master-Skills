@@ -16,6 +16,8 @@ npm run experience -- init --project /path/to/your-project --actor your-id --wit
 
 Add `.experience-store/` to your project's `.gitignore` so local experience logs remain private.
 
+See [reviewed learning](experience-learning-lifecycle.md) for scoped discovery, evidence review, versioning and withdrawal.
+
 ## Managing Local Learning Data
 
 ```bash
@@ -44,7 +46,7 @@ To bypass hooks temporarily for a single command or environment without editing 
 - **Strict consent & complete deletion**: Consent requires `optedIn === true` matching the project's `projectHash`. Deletion removes project experiences, candidates, sessions, and project-owned entries in `collective/approved-lessons.json` and `rejected/lessons.jsonl`, while preserving unrelated hooks and user-authored `AGENTS.md` content.
 - **Privacy & storage bounds**: Secrets, API tokens, private keys, emails, local home paths, and unsafe object keys (`__proto__`, `constructor`, `prototype`) are redacted or rejected before persistence; local `experiences.jsonl` (`5 MiB`) and `candidates.jsonl` (`1 MiB`) are size-bounded.
 - **Verification tiers & execution safety**: Outcomes distinguish `completed_unverified`, `self_checked`, and `independently_verified`. Execution of untrusted generated candidate scripts is **disabled by default** (`reviewed: false`); `verifyCandidateInIsolation` only runs statically screened tests (`child_process`, network, `vm`, `worker_threads`, and dynamic `eval`/`Function` blocked) when `reviewed: true` is explicitly passed.
-- **Human approval & integrity hash**: Generated candidates are stored locally with `requiresHumanApproval: true` and `autoPromoted: false`. Promotion to `collective/approved-lessons.json` defaults `confirmedHumanReview` to `false` and requires explicit `confirmedHumanReview: true`, a non-automated human `reviewerId`, and an unkeyed integrity hash (`verificationSeal`, not authentication) binding `id`, `action`, `targetSkill`, `title`, `summary`, `instructions`, `testSha256`, and `evidenceSha256`. Shared catalog promotion remains gated by explicit human review through the protected GitHub workflow.
+- **Operational promotion disabled**: Candidate generation and local regression checks remain available. A caller name, confirmation flag or integrity hash cannot establish reviewer authority. Earlier collective approvals remain archival and are excluded from hook retrieval. The reviewed learning guide describes the separate simulation and authorization requirements.
 - **Local-only by default**: Local LLM analysis (`analyzeWithLocalModel`) and Benchmark Arena synchronization (`ARENA_URL` / `MAINTAINER_TOKEN`) are both **disabled by default**.
 
 ## Pilot Evidence Provenance

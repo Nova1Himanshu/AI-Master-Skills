@@ -1,0 +1,14 @@
+{
+  "sessionId": "mxm4tau5",
+  "taskId": "task-1-discovery",
+  "mode": "recommended",
+  "tokenEstimate": 402,
+  "execTimeMs": 127,
+  "correctness": "pass",
+  "humanInterventions": 0,
+  "resultCount": 3,
+  "method": "metadata-first via scripts/discover.mjs (existing skill:discover), AND semantics, limit=5",
+  "indexSizeBytes": 0,
+  "skillsScanned": 284,
+  "estimateNote": "context-size heuristic (chars/4), not actual model token count"
+}

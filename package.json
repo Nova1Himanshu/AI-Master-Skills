@@ -3,6 +3,7 @@
   "private": true,
   "engines": { "node": ">=22" },
   "scripts": {
+    "specialists": "node scripts/specialists.mjs",
     "validate": "node scripts/skills.mjs validate",
     "index:generate": "node scripts/skills.mjs index",
     "index:check": "node scripts/skills.mjs index --check",
@@ -11,10 +12,14 @@
     "skill:inspect": "node scripts/skills.mjs inspect",
     "skill:sync": "node scripts/skills.mjs sync",
     "portability": "node scripts/portability.mjs",
+    "setup": "node scripts/portability.mjs",
+    "docs:check": "node scripts/check-links.mjs",
     "recovery:cluster": "node scripts/phase005-cluster.mjs",
     "capability": "node capabilities/cap-3d-001/cli.mjs",
     "experience": "node scripts/experience.mjs",
-    "test": "node --test tests/registry.test.mjs tests/capability-3d.test.mjs tests/portability.test.mjs tests/phase-008.test.mjs tests/experience-engine.test.mjs tests/metacognition.test.mjs tests/aies-integration.test.mjs"
+    "task:state": "node scripts/task-state.mjs",
+    "task:benchmark": "node tests/task-state.bench.mjs",
+    "test": "node --test tests/registry.test.mjs tests/capability-3d.test.mjs tests/portability.test.mjs tests/phase-008.test.mjs tests/experience-engine.test.mjs tests/experience-lifecycle.test.mjs tests/metacognition.test.mjs tests/aies-integration.test.mjs tests/specialists.test.mjs tests/task-state.test.mjs tests/task-scheduling.test.mjs"
   },
   "dependencies": { "yaml": "2.9.1" }
 }

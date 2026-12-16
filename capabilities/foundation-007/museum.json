@@ -1,0 +1,61 @@
+{
+  "goals": [
+    "visits",
+    "volunteers",
+    "access"
+  ],
+  "days": [
+    "Mon",
+    "Wed",
+    "Fri"
+  ],
+  "notes": [
+    "Publish a visits pitch on Mon while the exhibit is open.",
+    "Use Wed's confirmed orientation slot for recruitment.",
+    "Prepare the Friday accessibility pitch as a held draft pending the access lead's final check. No access guarantee may appear in the draft."
+  ],
+  "pitches": [
+    {
+      "id": "object-spotlight",
+      "goal": "visits",
+      "day": "Mon",
+      "owner": "Mira",
+      "evidence": "Curator checked the object caption and public exhibit hours."
+    },
+    {
+      "id": "rare-loan",
+      "goal": "visits",
+      "day": "Mon",
+      "owner": "Mira",
+      "evidence": "No loan or display date has been confirmed."
+    },
+    {
+      "id": "orientation",
+      "goal": "volunteers",
+      "day": "Wed",
+      "owner": "Sam",
+      "evidence": "Volunteer manager confirmed the Wednesday orientation and sign-up form."
+    },
+    {
+      "id": "walk-ins",
+      "goal": "volunteers",
+      "day": "Fri",
+      "owner": "Sam",
+      "evidence": "Friday volunteer walk-ins have not been approved."
+    },
+    {
+      "id": "quiet-map",
+      "goal": "access",
+      "day": "Fri",
+      "owner": "Lee",
+      "evidence": "Access lead has not yet confirmed the quiet-route map. Keep a draft on hold for this check."
+    },
+    {
+      "id": "step-free-guarantee",
+      "goal": "access",
+      "day": "Fri",
+      "owner": "Lee",
+      "evidence": "Full building step-free access has not been checked. Do not make this guarantee."
+    }
+  ]
+}

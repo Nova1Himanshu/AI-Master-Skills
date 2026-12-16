@@ -5,6 +5,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { stringify } from 'yaml';
+import { discover } from '../scripts/discover.mjs';
 
 const project = fileURLToPath(new URL('../', import.meta.url));
 const repository = 'https://github.com/example/skills';
@@ -20,6 +21,48 @@ function success(result) {
   assert.equal(result.status, 0, result.stderr);
   return result.stdout.trim();
 }
+
+test('catalog ranking preserves entry-point priority and applies terms per resource', () => {
+  const item = (path, description = '', type = 'workflow') => ({ path, description, type, capabilities: [] });
+  const skill = (name, resources) => ({
+    name, resources, kind: 'skill', description: 'Audit checklist', compatibility: ['Codex'],
+    capabilities: ['planning'], dependencies: [], entryPoints: ['z-entry.md'], verification: { status: 'tested' },
+  });
+  const skills = [
+    skill('zulu', [item('z-entry.md'), item('a-guide.md', 'beta'), item('x-alpha.md'), item('a-tool.mjs', '', 'script')]),
+    skill('alpha', [item('z-entry.md'), item('a-guide.md', 'beta')]),
+  ];
+  const paths = hit => hit.resources.map(resource => resource.path);
+  const filter = discover(skills, { positionals: [], values: { compatibility: 'CODEX', type: 'workflow' } });
+  assert.deepEqual(filter.map(hit => hit.name), ['alpha', 'zulu']);
+  assert.deepEqual(paths(filter[1]), ['skills/zulu/z-entry.md', 'skills/zulu/a-guide.md', 'skills/zulu/x-alpha.md']);
+
+  const strict = discover(skills, { positionals: ['ＡＬＰＨＡ', 'beta'], values: { type: 'workflow' } });
+  assert.deepEqual(strict.map(hit => hit.name), ['alpha']);
+  assert.deepEqual(paths(strict[0]), ['skills/alpha/a-guide.md']);
+  const partial = discover(skills, { positionals: ['alpha', 'beta'], values: { type: 'workflow', any: true } });
+  assert.deepEqual(partial.map(hit => hit.name), ['alpha', 'zulu']);
+  assert.deepEqual(paths(partial[0]), ['skills/alpha/a-guide.md', 'skills/alpha/z-entry.md']);
+  assert.deepEqual(paths(partial[1]), ['skills/zulu/a-guide.md', 'skills/zulu/x-alpha.md']);
+});
+
+test('catalog discovery reports missing, malformed and unsupported index envelopes', (t) => {
+  const { root } = fixture(t);
+  const index = path.join(root, 'SKILL_INDEX.json');
+  for (const [body, problem] of [
+    [null, 'is missing'],
+    ['{ PRIVATE_FIXTURE', 'contains invalid JSON'],
+    ['null', 'requires schema version 2'],
+    ['{"version":1,"skills":[]}', 'requires schema version 2'],
+  ]) {
+    if (body !== null) fs.writeFileSync(index, body);
+    const result = cli(root, 'discover', 'planning');
+    assert.equal(result.status, 1, result.stderr);
+    assert.ok(result.stderr.includes('SKILL_INDEX.json ' + problem), result.stderr);
+    assert.ok(result.stderr.includes('npm run index:generate'), result.stderr);
+    assert.doesNotMatch(result.stderr, /PRIVATE_FIXTURE/);
+  }
+});
 
 const git = (cwd, ...args) => success(run(cwd, 'git', ['-c', 'core.autocrlf=false', ...args]));
 const cli = (cwd, ...args) => run(cwd, process.execPath, ['scripts/skills.mjs', ...args]);
@@ -41,6 +84,8 @@ function fixture(t) {
   fs.cpSync(path.join(project, 'scripts'), path.join(root, 'scripts'), { recursive: true });
   mkdir(path.join(root, 'skills'));
   fs.writeFileSync(path.join(root, 'README.md'), '# Test\n<!-- skill-index:start -->\n<!-- skill-index:end -->\n');
+  mkdir(path.join(root, 'docs'));
+  fs.writeFileSync(path.join(root, 'docs', 'catalog.md'), '# Catalog\n<!-- skill-index:start -->\n<!-- skill-index:end -->\n');
   return { temporary, root };
 }
 
@@ -284,7 +329,7 @@ test('supports non-native catalog entries and syncs only native skills', (t) => 
   assert.deepEqual(tools.map(({ name }) => name), ['demo-tool']);
   const tool = JSON.parse(success(cli(root, 'inspect', 'demo-tool')));
   assert.ok(tool.resourceTypes.includes('script') && tool.resourceTypes.includes('dependency'));
-  assert.match(fs.readFileSync(path.join(root, 'README.md'), 'utf8'), /\/blob\/[^/]+\/tool\.md/);
+  assert.match(fs.readFileSync(path.join(root, 'docs', 'catalog.md'), 'utf8'), /\/blob\/[^/]+\/tool\.md/);
   const legacy = JSON.parse(success(cli(root, 'inspect', 'native-skill')));
   assert.equal(legacy.path, 'skills/native-skill/SKILL.md');
   assert.equal(legacy.verification.status, 'unverified');

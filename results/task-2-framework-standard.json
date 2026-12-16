@@ -1,0 +1,25 @@
+{
+  "sessionId": "mxm4sxrs",
+  "taskId": "task-2-framework",
+  "mode": "standard",
+  "tokenEstimate": 7691,
+  "execTimeMs": 8,
+  "correctness": "pass",
+  "humanInterventions": 0,
+  "method": "full AIES.md + router + all frameworks",
+  "filesLoaded": [
+    "AIES.md",
+    "AIES-ROUTER.md",
+    "framework-1-thinking-partner.md",
+    "framework-2-ruthless-critic.md",
+    "framework-3-reverse-engineer.md",
+    "framework-4-expert-simulator.md",
+    "framework-5-decision-architect.md",
+    "framework-6-opportunity-hunter.md",
+    "framework-7-learning-accelerator.md",
+    "framework-8-system-builder.md",
+    "framework-9-knowledge-extractor.md"
+  ],
+  "bytesLoaded": 30835,
+  "estimateNote": "context-size heuristic (chars/4), not actual model token count"
+}

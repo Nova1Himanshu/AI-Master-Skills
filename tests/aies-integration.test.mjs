@@ -90,11 +90,11 @@ test('START-HERE.md preserves onboarding content (no AIES reference)', (t) => {
   assert.ok(!body.includes('AIES v2.0 master instruction'), 'START-HERE.md must not reference AIES master instruction');
 });
 
-test('README.md preserves skill index and portability (no AIES reference)', (t) => {
+test('README.md documents quick start, supported agents and passive portability (no AIES reference)', (t) => {
   const body = read('README.md');
-  assert.match(body, /New users: start here/);
-  assert.match(body, /skill index/i);
-  assert.match(body, /Agent portability/);
+  assert.match(body, /Quick start/);
+  assert.match(body, /Supported agents/);
+  assert.match(body, /passive portability/i);
   assert.ok(!body.includes('AIES v2.0 master instruction'), 'README.md must not reference AIES master instruction');
 });
 

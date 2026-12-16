@@ -6,12 +6,15 @@ import {
   deleteProjectExperiences,
   getConsent,
   hashIdentifier,
+  manageLearning,
   loadLocalCandidates,
   loadProjectExperiences,
   revokeConsent,
   setConsent,
   verifyCandidateTransfer,
 } from '../portability/experience-engine.mjs';
+
+import { readLessons } from '../portability/experience-lifecycle.mjs';
 
 const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const OBSERVER_PATH = path.join(REPO_ROOT, 'scripts', 'antigravity-hook-observer.mjs').replace(/\\/g, '/');
@@ -54,6 +57,9 @@ export function runExperienceCli(argv = process.argv.slice(2)) {
       'remove-hooks': { type: 'boolean', default: false },
       'remove-reflection': { type: 'boolean', default: false },
       'observer-path': { type: 'string', default: OBSERVER_PATH },
+      input: { type: 'string' },
+      scope: { type: 'string' },
+      query: { type: 'string' },
       candidate: { type: 'string', default: '' },
       'eval-file': { type: 'string', default: '' },
     },
@@ -65,6 +71,23 @@ export function runExperienceCli(argv = process.argv.slice(2)) {
   const projectHash = hashIdentifier(projectId);
   const storeDir = path.join(projectDir, '.experience-store');
   const hooksFile = path.join(projectDir, '.agents', 'hooks.json');
+
+  if (['learning-update', 'learning-find', 'learning-show', 'learning-history'].includes(cmd)) {
+    if (cmd === 'learning-update' && (!values.input || !argv.some(arg => arg === '--actor' || arg.startsWith('--actor=')))) {
+      throw Object.assign(new Error('learning-update requires --input and --actor'), { code: 'EXPERIENCE_USAGE' });
+    }
+    let request;
+    if (cmd === 'learning-update') {
+      const file = path.resolve(values.input);
+      if (!fs.lstatSync(file).isFile() || fs.statSync(file).size > 8192) {
+        throw Object.assign(new Error('Expected a regular learning update JSON file of at most 8 KiB'), { code: 'EXPERIENCE_USAGE' });
+      }
+      request = JSON.parse(fs.readFileSync(file, 'utf8'));
+    }
+    const learning = manageLearning(storeDir, { projectId, action: cmd.slice(9), request, actorId: values.actor,
+      repoRoot: projectDir, scope: values.scope, query: values.query, id: values.candidate });
+    return { action: cmd, learning };
+  }
 
   if (cmd === 'init') {
     fs.mkdirSync(path.dirname(hooksFile), { recursive: true });
@@ -124,9 +147,9 @@ export function runExperienceCli(argv = process.argv.slice(2)) {
     const consent = getConsent(storeDir);
     const experiences = loadProjectExperiences(storeDir, projectHash);
     const candidates = loadLocalCandidates(storeDir, projectHash);
-    const approvedFile = path.join(storeDir, 'collective', 'approved-lessons.json');
+    const lessons = readLessons(storeDir);
     const rejectedFile = path.join(storeDir, 'rejected', 'lessons.jsonl');
-    const approvedCount = fs.existsSync(approvedFile) ? JSON.parse(fs.readFileSync(approvedFile, 'utf8')).length : 0;
+    const archivedApprovalCount = lessons.filter(lesson => lesson.lifecycle === undefined || lesson.state === 'approved').length;
     const rejectedCount = fs.existsSync(rejectedFile) ? fs.readFileSync(rejectedFile, 'utf8').trim().split('\n').filter(Boolean).length : 0;
     const hooks = readJsonSafe(hooksFile, {});
     const hooksEnabled = Boolean(hooks['experience-observer'] && hooks['experience-observer'].enabled !== false);
@@ -139,7 +162,9 @@ export function runExperienceCli(argv = process.argv.slice(2)) {
       hooksEnabled,
       experienceCount: experiences.length,
       candidateCount: candidates.length,
-      approvedCount,
+      approvedCount: 0,
+      operationalPromotion: 'disabled',
+      archivedApprovalCount,
       rejectedCount,
     };
   }
@@ -198,10 +223,24 @@ export function runExperienceCli(argv = process.argv.slice(2)) {
     return { action: 'verify-transfer', ...result };
   }
 
-  throw new Error(`Unknown command '${cmd}'. Expected one of: init, enable, disable, status, inspect, delete, verify-transfer.`);
+  throw Object.assign(new Error(`Unknown command '${cmd}'. Expected one of: init, enable, disable, status, inspect, delete, verify-transfer, learning-update, learning-find, learning-show, learning-history.`),
+    { code: 'EXPERIENCE_USAGE' });
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
-  const result = runExperienceCli();
-  process.stdout.write(JSON.stringify(result, null, 2) + '\n');
+  try {
+    const result = runExperienceCli();
+    process.stdout.write(JSON.stringify(result, null, 2) + '\n');
+    if (result.action === 'verify-transfer' && !result.verified
+      && !(result.artifactChecked && result.status === 'artifact_checked_pending_review')) process.exitCode = 1;
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      console.error('experience: Invalid JSON. Check the evaluation file or project experience configuration.');
+    } else if (error.code?.startsWith('EXPERIENCE_') || error.code?.startsWith('ERR_PARSE_ARGS_') || error.code === 'ENOENT') {
+      console.error('experience: ' + error.message);
+    } else {
+      throw error;
+    }
+    process.exitCode = 1;
+  }
 }

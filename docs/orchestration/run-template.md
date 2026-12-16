@@ -1,6 +1,6 @@
-# Orchestration run ledger
+# Orchestration run brief
 
-The coordinator copies this template into a permitted project folder outside the Git checkout or a Git-excluded location. Keep the filled ledger out of commits. Record evidence references and omit credentials, tokens, and other secrets.
+For new runs, keep authoritative assignment, checkpoint, verification and integration state in the [project task registry](task-state.md). Use this template for the run brief or for reading historical ledgers. Keep filled briefs private and omit credentials and tokens.
 
 ## Run
 
