@@ -50,6 +50,7 @@ npm run setup -- verify --profile codex --id engineering-core --target <workspac
 npm run setup -- update --profile codex --id engineering-core --target <workspace> <updated-selections>
 npm run setup -- update --profile codex --id engineering-core --target <workspace> <updated-selections> --apply <CANDIDATE_SHA256> --previous <INSTALLED_SHA256>
 npm run setup -- rollback --profile codex --id engineering-core --target <workspace> --apply <INSTALLED_SHA256>
+npm run setup -- recover --profile codex --id engineering-core --target <workspace>
 ```
 
 For an update, use the candidate SHA-256 from its preview with `--apply` and the exact currently installed SHA-256 from verification with `--previous`. Roll back using the SHA-256 of the current installed version. An update keeps the prior pack in a rollback archive.

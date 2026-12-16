@@ -42,6 +42,23 @@ The installer refuses to overwrite an existing pack. Preview the pack, read the 
 - Pass the SHA-256 unchanged; do not substitute a commit, branch or digest from another target.
 - If a resource or file was changed locally, restore or inspect it before rollback.
 
+## Recover an interrupted passive update
+
+Updates keep a checksum-bound recovery receipt and separate staging/archive directories. Run recovery explicitly after a process interruption:
+
+```powers
+npm run setup -- recover --profile <profile> --id <pack-id> --target <workspace>
+```
+
+Recovery is idempotent:
+
+- If the old pack is still active, partial staging is removed.
+- If the old pack was archived, recovery restores it when the candidate was not finalized.
+- If the candidate and its SHA-256 were fully published, recovery confirms and retains that successful update.
+- If receipt data is missing, tampered or ambiguous, recovery stops and does not guess.
+
+Recovery never changes unmanaged files beside the pack. It requires the exact profile and pack ID and keeps the old pack available in the archive until rollback or later cleanup.
+
 ## Passive pack contains an unexpected resource
 
 Stop before installation. Inspect `UPSTREAM.md`, licenses and `catalog-activation.json`. The passive pack may block executable resources by design. It is not a host integration installer.

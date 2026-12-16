@@ -152,6 +152,7 @@ function inventoryPack(root, prefix = '') {
 export function rollback(target, profile, id, expectedHash) {
   requireId(id);
   resolveProfile(profile);
+  recoverUpdate(target, profile, id);
   const packs = managedPath(target, profile, false);
   return locked(packs, id, () => {
     const destination = safeDirectory(path.join(packs, id));
@@ -196,6 +197,169 @@ export function verifyPack(target, profile, id, expectedHash) {
   return { status: 'verified', profile, id, sha256: installed.sha256, destination };
 }
 
+function updateReceiptName(id) {
+  return `.update-${id}.json`;
+}
+
+function updateStageName(id, candidateHash) {
+  return `.update-stage-${id}-${candidateHash.slice(0, 16)}`;
+}
+
+function updateArchiveName(id, candidateHash) {
+  return `.rollback-update-${id}-${candidateHash.slice(0, 16)}`;
+}
+
+function writeUpdateReceipt(packs, id, record) {
+  const receipt = { ...record, sha256: digest(JSON.stringify(record)) };
+  fs.writeFileSync(path.join(packs, updateReceiptName(id)),
+    JSON.stringify(receipt, null, 2) + '\n', { flag: 'wx', mode: 0o644 });
+  return receipt;
+}
+
+function readUpdateReceipt(packs, id) {
+  const name = updateReceiptName(id);
+  if (!exists(path.join(packs, name))) return null;
+  const receipt = JSON.parse(regularFile(packs, name));
+  requireThat(receipt && receipt.version === 1, 'Ambiguous update receipt');
+  requireThat(receipt.profile && receipt.id === id, 'Tampered update receipt identity');
+  requireThat(typeof receipt.previousSha256 === 'string' && /^[a-f0-9]{64}$/.test(receipt.previousSha256),
+    'Tampered update receipt previous hash');
+  requireThat(typeof receipt.candidateSha256 === 'string' && /^[a-f0-9]{64}$/.test(receipt.candidateSha256),
+    'Tampered update receipt candidate hash');
+  requireThat(typeof receipt.stage === 'string' && receipt.stage === updateStageName(id, receipt.candidateSha256),
+    'Tampered update receipt stage path');
+  requireThat(typeof receipt.archive === 'string' && receipt.archive === updateArchiveName(id, receipt.candidateSha256),
+    'Tampered update receipt archive path');
+  requireThat(['prepared', 'archived', 'committed'].includes(receipt.phase),
+    'Ambiguous update receipt phase');
+  const { sha256, ...record } = receipt;
+  requireThat(typeof sha256 === 'string' && sha256 === digest(JSON.stringify(record)),
+    'Tampered update receipt checksum');
+  return receipt;
+}
+
+function removeUpdateReceipt(packs, id) {
+  const receipt = path.join(packs, updateReceiptName(id));
+  if (exists(receipt)) fs.unlinkSync(receipt);
+}
+
+function packDirectory(packs, name) {
+  const result = path.join(packs, name);
+  requireThat(relativePath(name).startsWith('.') &&
+    path.dirname(result) === packs && !name.includes('/') && !name.includes('\\'),
+    'Unsafe update recovery path');
+  return result;
+}
+
+function staleStagingState(packs, id) {
+  if (!exists(packs)) return null;
+  const prefix = `.update-stage-${id}-`;
+  const matches = fs.readdirSync(packs).filter((name) => name.startsWith(prefix));
+  return matches.length ? matches : null;
+}
+
+function recoverPendingUpdate(packs, id, profile, target) {
+  const receipt = readUpdateReceipt(packs, id);
+    if (!receipt) {
+      const stale = staleStagingState(packs, id);
+      if (stale) {
+        const destination = path.join(packs, id);
+        const hasArchive = fs.readdirSync(packs).some((name) =>
+          name.startsWith(`.rollback-update-${id}-`));
+        requireThat(exists(destination) && !hasArchive,
+          `Ambiguous update state: unowned staging directory ${stale.join(', ')}`);
+        for (const name of stale) fs.rmSync(path.join(packs, name), { recursive: true, force: true });
+        const installed = JSON.parse(regularFile(destination, 'INSTALL.json'));
+        return { status: 'recovered-unchanged', profile, id, sha256: installed.sha256 };
+      }
+      return { status: 'no-recovery-needed', profile, id };
+    }
+
+    const stage = packDirectory(packs, receipt.stage);
+    const archive = packDirectory(packs, receipt.archive);
+    const destination = path.join(packs, id);
+    const oldPack = path.join(archive, id);
+
+    const stageExists = exists(stage);
+    const archiveExists = exists(archive);
+    const destinationExists = exists(destination);
+    const oldPackExists = exists(oldPack);
+
+    if (receipt.phase === 'prepared') {
+      if (destinationExists && (!archiveExists || !oldPackExists)) {
+        if (stageExists) fs.rmSync(stage, { recursive: true, force: true });
+        if (archiveExists) fs.rmSync(archive, { recursive: true, force: true });
+        removeUpdateReceipt(packs, id);
+        return { status: 'recovered-unchanged', profile, id, sha256: receipt.previousSha256 };
+      }
+      if (!destinationExists && stageExists && archiveExists && oldPackExists) {
+        fs.renameSync(oldPack, destination);
+        fs.rmSync(stage, { recursive: true, force: true });
+        fs.rmSync(archive, { recursive: true, force: true });
+        removeUpdateReceipt(packs, id);
+        return { status: 'recovered-restored', profile, id, sha256: receipt.previousSha256 };
+      }
+      requireThat(destinationExists && !archiveExists && !oldPackExists,
+        'Ambiguous update state: prepared transaction has conflicting paths');
+    }
+
+    if (receipt.phase === 'archived') {
+      if (!destinationExists && stageExists && archiveExists && oldPackExists) {
+        fs.renameSync(oldPack, destination);
+        fs.rmSync(stage, { recursive: true, force: true });
+        fs.rmSync(archive, { recursive: true, force: true });
+        removeUpdateReceipt(packs, id);
+        return { status: 'recovered-restored', profile, id, sha256: receipt.previousSha256 };
+      }
+      if (destinationExists && archiveExists && oldPackExists && !stageExists) {
+        let candidateValid = false;
+        try {
+          verifyPack(target, profile, id, receipt.candidateSha256);
+          candidateValid = true;
+        } catch {
+          candidateValid = false;
+        }
+        if (candidateValid) {
+          removeUpdateReceipt(packs, id);
+          return { status: 'recovered-committed', profile, id, sha256: receipt.candidateSha256, archived: oldPack };
+        }
+        fs.rmSync(destination, { recursive: true, force: true });
+        fs.renameSync(oldPack, destination);
+        fs.rmSync(stage, { recursive: true, force: true });
+        fs.rmSync(archive, { recursive: true, force: true });
+        removeUpdateReceipt(packs, id);
+        return { status: 'recovered-restored', profile, id, sha256: receipt.previousSha256 };
+      }
+      requireThat(false,
+        'Ambiguous update state: archived transaction has conflicting paths');
+    }
+
+    if (receipt.phase === 'committed') {
+      if (destinationExists && archiveExists && oldPackExists && !stageExists) {
+        let candidateValid = false;
+        try {
+          verifyPack(target, profile, id, receipt.candidateSha256);
+          candidateValid = true;
+        } catch {
+          candidateValid = false;
+        }
+        requireThat(candidateValid, 'Tampered committed update state');
+        removeUpdateReceipt(packs, id);
+        return { status: 'recovered-committed', profile, id, sha256: receipt.candidateSha256, archived: oldPack };
+      }
+      requireThat(false, 'Ambiguous update state: committed transaction has conflicting paths');
+    }
+
+    throw new Error('Ambiguous update state');
+}
+
+export function recoverUpdate(target, profile, id) {
+  requireId(id);
+  resolveProfile(profile);
+  const packs = managedPath(target, profile, false);
+  return locked(packs, id, () => recoverPendingUpdate(packs, id, profile, target));
+}
+
 export function updatePack(plan, target, previousHash, expectedHash) {
   requireThat(typeof previousHash === 'string' && /^[a-f0-9]{64}$/.test(previousHash),
     'Update requires the exact installed SHA-256');
@@ -214,6 +378,12 @@ export function updatePack(plan, target, previousHash, expectedHash) {
   }
   const packs = managedPath(target, profile, true);
   return locked(packs, id, () => {
+    const preexisting = recoverPendingUpdate(packs, id, profile, target);
+    if (preexisting.status !== 'no-recovery-needed') {
+      requireThat(preexisting.status === 'recovered-unchanged' &&
+        preexisting.sha256 === previousHash,
+        `Update recovery conflict: ${preexisting.status}`);
+    }
     const destination = path.join(packs, id);
     requireThat(exists(destination), `No installed pack to update: ${id}`);
     const current = JSON.parse(regularFile(destination, 'INSTALL.json'));
@@ -221,9 +391,13 @@ export function updatePack(plan, target, previousHash, expectedHash) {
     requireThat(current.sha256 === previousHash, 'Update requires the exact installed SHA-256');
     verifyPack(target, profile, id, current.sha256);
 
-    const stage = fs.mkdtempSync(path.join(packs, '.update-stage-'));
-    let archive;
-    let archived;
+    const stageName = updateStageName(id, plan.sha256);
+    const archiveName = updateArchiveName(id, plan.sha256);
+    const stage = packDirectory(packs, stageName);
+    const archive = packDirectory(packs, archiveName);
+    const archived = path.join(archive, id);
+    requireThat(!exists(stage) && !exists(archive), 'Ambiguous update staging state');
+    fs.mkdirSync(stage);
     try {
       for (const { bytes, meta } of plan.payload.values()) {
         const file = path.join(stage, meta.path);
@@ -233,19 +407,39 @@ export function updatePack(plan, target, previousHash, expectedHash) {
       fs.writeFileSync(path.join(stage, 'INSTALL.json'),
         JSON.stringify({ manifest: plan.manifest, sha256: plan.sha256 }, null, 2) + '\n',
         { flag: 'wx', mode: 0o644 });
-      archive = fs.mkdtempSync(path.join(packs, '.rollback-update-'));
-      archived = path.join(archive, id);
-      fs.renameSync(destination, archived);
       try {
+        writeUpdateReceipt(packs, id, {
+          version: 1, profile, id, previousSha256: previousHash,
+          candidateSha256: plan.sha256, stage: stageName, archive: archiveName, phase: 'prepared',
+        });
+        fs.mkdirSync(archive);
+        fs.renameSync(destination, archived);
+        removeUpdateReceipt(packs, id);
+        writeUpdateReceipt(packs, id, {
+          version: 1, profile, id, previousSha256: previousHash,
+          candidateSha256: plan.sha256, stage: stageName, archive: archiveName, phase: 'archived',
+        });
         fs.renameSync(stage, destination);
+        verifyPack(target, profile, id, plan.sha256);
+        removeUpdateReceipt(packs, id);
+        writeUpdateReceipt(packs, id, {
+          version: 1, profile, id, previousSha256: previousHash,
+          candidateSha256: plan.sha256, stage: stageName, archive: archiveName, phase: 'committed',
+        });
+        removeUpdateReceipt(packs, id);
+        return { status: 'updated', profile, id, sha256: plan.sha256,
+          previousSha256: current.sha256, destination, archived };
       } catch (error) {
-        fs.renameSync(archived, destination);
+        try {
+          recoverPendingUpdate(packs, id, profile, target);
+        } catch (recoveryError) {
+          throw new Error(`${error.message}; Update recovery failed: ${recoveryError.message}`);
+        }
         throw error;
       }
-      return { status: 'updated', profile, id, sha256: plan.sha256, previousSha256: current.sha256, destination, archived };
     } finally {
       if (exists(stage)) fs.rmSync(stage, { recursive: true, force: true });
-      if (archive && exists(archive) && !exists(archived)) fs.rmSync(archive, { recursive: true, force: true });
+      if (exists(archive) && !exists(archived)) fs.rmSync(archive, { recursive: true, force: true });
     }
   });
 }
@@ -261,6 +455,7 @@ function main() {
   npm run setup -- verify --profile <profile> --id <pack-id> --target <workspace> [--apply <INSTALLED_SHA256>]
   npm run setup -- update --profile <profile> --id <pack-id> --target <workspace> [entry...]
   npm run setup -- update --profile <profile> --id <pack-id> --target <workspace> [entry...] --apply <CANDIDATE_SHA256> --previous <INSTALLED_SHA256>
+  npm run setup -- recover --profile <profile> --id <pack-id> --target <workspace>
   npm run setup -- rollback --profile <profile> --id <pack-id> --target <workspace> --apply <INSTALLED_SHA256>`);
     return;
   }
@@ -285,10 +480,13 @@ function main() {
     const plan = createPlan(library, readIndex(library), { ...values, selections: args });
     result = preview(plan, values.target);
     if (values.apply) result = updatePack(plan, values.target, values.previous, values.apply);
+  } else if (command === 'recover') {
+    requireThat(values.target && values.profile && values.id, 'Specify target, profile and pack id');
+    result = recoverUpdate(values.target, values.profile, values.id);
   } else if (command === 'rollback') {
     requireThat(values.target && values.apply && !args.length, 'Specify target and original install hash');
     result = rollback(values.target, values.profile, values.id, values.apply);
-  } else throw new Error('Expected profiles, discover, install, verify, update or rollback');
+  } else throw new Error('Expected profiles, discover, install, verify, update, recover or rollback');
   console.log(JSON.stringify(result, null, 2));
 }
 

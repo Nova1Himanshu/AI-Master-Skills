@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createPlan, preview, install, rollback, verifyPack, updatePack } from '../scripts/portability.mjs';
+import { createPlan, preview, install, rollback, verifyPack, updatePack, recoverUpdate } from '../scripts/portability.mjs';
 import { readIndex, discover } from '../scripts/discover.mjs';
 import { digest } from '../scripts/registry.mjs';
 import { cluster } from '../scripts/phase005-cluster.mjs';
@@ -81,6 +81,91 @@ test('failed update removes temporary directories and keeps the original install
   assert.equal(verifyPack(target, 'local-llm', 'fixture', initial.sha256).status, 'verified');
   const profileRoot = path.join(target, '.agent-portability', 'local-llm');
   assert.deepEqual(fs.readdirSync(profileRoot), ['fixture']);
+});
+
+test('archive and final rename faults restore the prior verified pack', (t) => {
+  for (const stageFault of ['archive', 'rename']) {
+    const target = stage(t);
+    const initial = plan();
+    const candidate = createPlan(root, index, { profile: 'local-llm', id: 'fixture', selections: ['portable-evaluation-evidence'] });
+    install(initial, target, initial.sha256);
+    const packs = path.join(target, '.agent-portability', 'local-llm');
+    const originalRename = fs.renameSync;
+    t.mock.method(fs, 'renameSync', (...args) => {
+      if (stageFault === 'archive' && String(args[0]).startsWith(packs) &&
+        String(args[1]).includes('.rollback-update-')) throw new Error('injected archive fault');
+      if (stageFault === 'rename' && String(args[0]).includes('.update-stage-') &&
+        String(args[1]).endsWith(path.sep + 'fixture')) throw new Error('injected final rename fault');
+      return originalRename(...args);
+    });
+    assert.throws(() => updatePack(candidate, target, initial.sha256, candidate.sha256),
+      stageFault === 'archive' ? /injected archive fault/ : /injected final rename fault/);
+    assert.equal(verifyPack(target, 'local-llm', 'fixture', initial.sha256).status, 'verified');
+    assert.deepEqual(fs.readdirSync(packs).filter((name) =>
+      name.startsWith('.update-') || name.startsWith('.rollback-update-')), []);
+  }
+});
+
+test('process-style interrupted states recover or refuse ambiguously', (t) => {
+  const writeReceipt = (packs, record) => {
+    fs.writeFileSync(path.join(packs, '.update-fixture.json'),
+      JSON.stringify({ ...record, sha256: digest(JSON.stringify(record)) }, null, 2) + '\n');
+  };
+
+  const interruptedBeforeRename = stage(t);
+  const initial = plan();
+  const candidate = createPlan(root, index, { profile: 'local-llm', id: 'fixture', selections: ['portable-evaluation-evidence'] });
+  install(initial, interruptedBeforeRename, initial.sha256);
+  const packs = path.join(interruptedBeforeRename, '.agent-portability', 'local-llm');
+  const stageName = `.update-stage-fixture-${candidate.sha256.slice(0, 16)}`;
+  const archiveName = `.rollback-update-fixture-${candidate.sha256.slice(0, 16)}`;
+  const stagePath = path.join(packs, stageName);
+  const archivePath = path.join(packs, archiveName);
+  const destination = path.join(packs, 'fixture');
+  fs.mkdirSync(stagePath);
+  fs.mkdirSync(archivePath);
+  fs.renameSync(destination, path.join(archivePath, 'fixture'));
+  writeReceipt(packs, {
+    version: 1, profile: 'local-llm', id: 'fixture',
+    previousSha256: initial.sha256, candidateSha256: candidate.sha256,
+    stage: stageName, archive: archiveName, phase: 'archived',
+  });
+  assert.equal(recoverUpdate(interruptedBeforeRename, 'local-llm', 'fixture').status, 'recovered-restored');
+  assert.equal(verifyPack(interruptedBeforeRename, 'local-llm', 'fixture', initial.sha256).status, 'verified');
+
+  const interruptedAfterRename = stage(t);
+  install(initial, interruptedAfterRename, initial.sha256);
+  const newPacks = path.join(interruptedAfterRename, '.agent-portability', 'local-llm');
+  const newStage = path.join(newPacks, stageName);
+  const newArchive = path.join(newPacks, archiveName);
+  const newDestination = path.join(newPacks, 'fixture');
+  fs.mkdirSync(newStage);
+  for (const { bytes, meta } of candidate.payload.values()) {
+    const file = path.join(newStage, meta.path);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, bytes);
+  }
+  fs.writeFileSync(path.join(newStage, 'INSTALL.json'),
+    JSON.stringify({ manifest: candidate.manifest, sha256: candidate.sha256 }, null, 2));
+  fs.mkdirSync(newArchive);
+  fs.renameSync(newDestination, path.join(newArchive, 'fixture'));
+  fs.renameSync(newStage, newDestination);
+  writeReceipt(newPacks, {
+    version: 1, profile: 'local-llm', id: 'fixture',
+    previousSha256: initial.sha256, candidateSha256: candidate.sha256,
+    stage: stageName, archive: archiveName, phase: 'archived',
+  });
+  assert.equal(recoverUpdate(interruptedAfterRename, 'local-llm', 'fixture').status, 'recovered-committed');
+  assert.equal(verifyPack(interruptedAfterRename, 'local-llm', 'fixture', candidate.sha256).status, 'verified');
+
+  const tamperedTarget = stage(t);
+  install(initial, tamperedTarget, initial.sha256);
+  const tamperedPacks = path.join(tamperedTarget, '.agent-portability', 'local-llm');
+  fs.writeFileSync(path.join(tamperedPacks, '.update-fixture.json'),
+    JSON.stringify({ version: 1, profile: 'local-llm', id: 'fixture',
+      previousSha256: '0'.repeat(64), candidateSha256: candidate.sha256,
+      stage: stageName, archive: archiveName, phase: 'archived', sha256: '0'.repeat(64) }));
+  assert.throws(() => recoverUpdate(tamperedTarget, 'local-llm', 'fixture'), /Tampered update receipt/);
 });
 
 test('rollback preserves altered packs and reports existing locks', (t) => {
