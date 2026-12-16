@@ -53,9 +53,9 @@ npm run setup -- recover --profile <profile> --id <pack-id> --target <workspace>
 Recovery is idempotent:
 
 - If the old pack is still active, partial staging is removed.
-- If the old pack was archived, recovery restores it when the candidate was not finalized.
+- If the old pack was archived, recovery checks its manifest against the previous SHA-256 in the receipt and verifies every resource before restoring it.
 - If the candidate and its SHA-256 were fully published, recovery confirms and retains that successful update.
-- If receipt data is missing, tampered or ambiguous, recovery stops and does not guess.
+- If the receipt or expected archive is missing, changed, incomplete, unsafe or ambiguous, recovery stops and preserves the current installation and recovery files for inspection.
 
 Recovery never changes unmanaged files beside the pack. It requires the exact profile and pack ID and keeps the old pack available in the archive until rollback or later cleanup.
 

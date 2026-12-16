@@ -178,8 +178,12 @@ export function verifyPack(target, profile, id, expectedHash) {
   resolveProfile(profile);
   if (expectedHash !== undefined) requireThat(/^[a-f0-9]{64}$/.test(expectedHash), 'Expected a SHA-256 pack hash');
   const packs = managedPath(target, profile, false);
-  const destination = safeDirectory(path.join(packs, id));
-  const installed = JSON.parse(regularFile(destination, 'INSTALL.json'));
+  return verifyPackDirectory(path.join(packs, id), profile, id, expectedHash);
+}
+
+function verifyPackDirectory(directory, profile, id, expectedHash, fileOptions) {
+  const destination = safeDirectory(directory);
+  const installed = JSON.parse(regularFile(destination, 'INSTALL.json', fileOptions));
   requireThat(installed.sha256 === digest(JSON.stringify(installed.manifest)), 'Installed manifest hash is invalid');
   requireThat(installed.manifest.id === id && installed.manifest.profile === profile, 'Installed pack identity does not match');
   if (expectedHash !== undefined) requireThat(installed.sha256 === expectedHash, 'Installed pack hash differs');
@@ -192,7 +196,7 @@ export function verifyPack(target, profile, id, expectedHash) {
   requireThat(JSON.stringify(inventoryPack(destination)) === JSON.stringify([...expected].sort(compare)),
     'Pack has added or missing files or directories');
   for (const item of installed.manifest.files) {
-    requireThat(digest(regularFile(destination, item.path)) === item.sha256, `Pack resource changed: ${item.path}`);
+    requireThat(digest(regularFile(destination, item.path, fileOptions)) === item.sha256, `Pack resource changed: ${item.path}`);
   }
   return { status: 'verified', profile, id, sha256: installed.sha256, destination };
 }
@@ -283,35 +287,42 @@ function recoverPendingUpdate(packs, id, profile, target) {
     const stageExists = exists(stage);
     const archiveExists = exists(archive);
     const destinationExists = exists(destination);
-    const oldPackExists = exists(oldPack);
+    const archiveEntries = archiveExists ? fs.readdirSync(safeDirectory(archive)) : [];
+    const oldPackExists = archiveEntries.length === 1 && archiveEntries[0] === id;
+    requireThat(archiveEntries.length === 0 || oldPackExists, 'Unexpected contents in update archive');
+    if (oldPackExists) {
+      verifyPackDirectory(oldPack, profile, id, receipt.previousSha256, { rejectHardLinks: true });
+    } else {
+      requireThat(receipt.phase === 'prepared' && destinationExists, 'Update archive is missing the previous pack');
+      verifyPackDirectory(destination, profile, id, receipt.previousSha256);
+    }
 
     if (receipt.phase === 'prepared') {
-      if (destinationExists && (!archiveExists || !oldPackExists)) {
+      if (!oldPackExists) {
         if (stageExists) fs.rmSync(stage, { recursive: true, force: true });
-        if (archiveExists) fs.rmSync(archive, { recursive: true, force: true });
+        if (archiveExists) fs.rmdirSync(archive);
         removeUpdateReceipt(packs, id);
         return { status: 'recovered-unchanged', profile, id, sha256: receipt.previousSha256 };
       }
-      if (!destinationExists && stageExists && archiveExists && oldPackExists) {
+      if (!destinationExists && stageExists) {
         fs.renameSync(oldPack, destination);
         fs.rmSync(stage, { recursive: true, force: true });
-        fs.rmSync(archive, { recursive: true, force: true });
+        fs.rmdirSync(archive);
         removeUpdateReceipt(packs, id);
         return { status: 'recovered-restored', profile, id, sha256: receipt.previousSha256 };
       }
-      requireThat(destinationExists && !archiveExists && !oldPackExists,
-        'Ambiguous update state: prepared transaction has conflicting paths');
+      requireThat(false, 'Ambiguous update state: prepared transaction has conflicting paths');
     }
 
     if (receipt.phase === 'archived') {
-      if (!destinationExists && stageExists && archiveExists && oldPackExists) {
+      if (!destinationExists && stageExists) {
         fs.renameSync(oldPack, destination);
         fs.rmSync(stage, { recursive: true, force: true });
-        fs.rmSync(archive, { recursive: true, force: true });
+        fs.rmdirSync(archive);
         removeUpdateReceipt(packs, id);
         return { status: 'recovered-restored', profile, id, sha256: receipt.previousSha256 };
       }
-      if (destinationExists && archiveExists && oldPackExists && !stageExists) {
+      if (destinationExists && !stageExists) {
         let candidateValid = false;
         try {
           verifyPack(target, profile, id, receipt.candidateSha256);
@@ -325,8 +336,7 @@ function recoverPendingUpdate(packs, id, profile, target) {
         }
         fs.rmSync(destination, { recursive: true, force: true });
         fs.renameSync(oldPack, destination);
-        fs.rmSync(stage, { recursive: true, force: true });
-        fs.rmSync(archive, { recursive: true, force: true });
+        fs.rmdirSync(archive);
         removeUpdateReceipt(packs, id);
         return { status: 'recovered-restored', profile, id, sha256: receipt.previousSha256 };
       }
@@ -335,7 +345,7 @@ function recoverPendingUpdate(packs, id, profile, target) {
     }
 
     if (receipt.phase === 'committed') {
-      if (destinationExists && archiveExists && oldPackExists && !stageExists) {
+      if (destinationExists && !stageExists) {
         let candidateValid = false;
         try {
           verifyPack(target, profile, id, receipt.candidateSha256);
@@ -398,6 +408,7 @@ export function updatePack(plan, target, previousHash, expectedHash) {
     const archived = path.join(archive, id);
     requireThat(!exists(stage) && !exists(archive), 'Ambiguous update staging state');
     fs.mkdirSync(stage);
+    let preserveRecoveryState = false;
     try {
       for (const { bytes, meta } of plan.payload.values()) {
         const file = path.join(stage, meta.path);
@@ -433,13 +444,13 @@ export function updatePack(plan, target, previousHash, expectedHash) {
         try {
           recoverPendingUpdate(packs, id, profile, target);
         } catch (recoveryError) {
+          preserveRecoveryState = true;
           throw new Error(`${error.message}; Update recovery failed: ${recoveryError.message}`);
         }
         throw error;
       }
     } finally {
-      if (exists(stage)) fs.rmSync(stage, { recursive: true, force: true });
-      if (exists(archive) && !exists(archived)) fs.rmSync(archive, { recursive: true, force: true });
+      if (!preserveRecoveryState && exists(stage)) fs.rmSync(stage, { recursive: true, force: true });
     }
   });
 }

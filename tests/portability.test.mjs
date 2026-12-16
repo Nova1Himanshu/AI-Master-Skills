@@ -22,6 +22,42 @@ const stage = (t) => {
 };
 const plan = (profile = 'local-llm') => createPlan(root, index, { profile, id: 'fixture', selections: ['portable-agent-contract'] });
 
+function writeReceipt(packs, record) {
+  const receipt = path.join(packs, '.update-fixture.json');
+  fs.writeFileSync(receipt, JSON.stringify({ ...record, sha256: digest(JSON.stringify(record)) }, null, 2) + '\n');
+}
+
+function snapshot(directory) {
+  return fs.readdirSync(directory, { withFileTypes: true }).map((entry) => {
+    const location = path.join(directory, entry.name);
+    if (entry.isSymbolicLink()) return [entry.name, 'link', fs.readlinkSync(location)];
+    if (entry.isDirectory()) return [entry.name, 'directory', snapshot(location)];
+    return [entry.name, 'file', fs.readFileSync(location)];
+  }).sort(([left], [right]) => left.localeCompare(right));
+}
+
+function interruptedUpdate(t, phase, activePack) {
+  const target = stage(t);
+  const initial = plan();
+  const candidate = createPlan(root, index, { profile: 'local-llm', id: 'fixture', selections: ['portable-evaluation-evidence'] });
+  install(initial, target, initial.sha256);
+  const { destination, archived } = updatePack(candidate, target, initial.sha256, candidate.sha256);
+  const packs = path.dirname(destination);
+  const archive = path.dirname(archived);
+  const stageName = `.update-stage-fixture-${candidate.sha256.slice(0, 16)}`;
+  const staging = path.join(packs, stageName);
+  if (activePack === 'staged') fs.renameSync(destination, staging);
+  if (activePack === 'modified') fs.appendFileSync(path.join(destination, candidate.manifest.files[0].path), 'local edit');
+  writeReceipt(packs, {
+    version: 1, profile: 'local-llm', id: 'fixture',
+    previousSha256: initial.sha256, candidateSha256: candidate.sha256,
+    stage: stageName, archive: path.basename(archive), phase,
+  });
+  fs.writeFileSync(path.join(target, 'unmanaged.txt'), 'workspace notes');
+  fs.writeFileSync(path.join(packs, 'unmanaged.txt'), 'profile notes');
+  return { target, initial, candidate, packs, destination, archive, archived, staging };
+}
+
 test('selective discovery opens only the chosen entry, preserving dependency order through a plan', () => {
   const found = discover(index, { positionals: ['exact', 'approval'], values: { kind: 'knowledge' } });
   assert(found.some(({ name }) => name === 'portable-agent-contract'));
@@ -88,11 +124,11 @@ test('archive and final rename faults restore the prior verified pack', (t) => {
     const target = stage(t);
     const initial = plan();
     const candidate = createPlan(root, index, { profile: 'local-llm', id: 'fixture', selections: ['portable-evaluation-evidence'] });
-    install(initial, target, initial.sha256);
-    const packs = path.join(target, '.agent-portability', 'local-llm');
+    const { destination } = install(initial, target, initial.sha256);
+    const packs = path.dirname(destination);
     const originalRename = fs.renameSync;
     t.mock.method(fs, 'renameSync', (...args) => {
-      if (stageFault === 'archive' && String(args[0]).startsWith(packs) &&
+      if (stageFault === 'archive' && args[0] === destination &&
         String(args[1]).includes('.rollback-update-')) throw new Error('injected archive fault');
       if (stageFault === 'rename' && String(args[0]).includes('.update-stage-') &&
         String(args[1]).endsWith(path.sep + 'fixture')) throw new Error('injected final rename fault');
@@ -107,11 +143,6 @@ test('archive and final rename faults restore the prior verified pack', (t) => {
 });
 
 test('process-style interrupted states recover or refuse ambiguously', (t) => {
-  const writeReceipt = (packs, record) => {
-    fs.writeFileSync(path.join(packs, '.update-fixture.json'),
-      JSON.stringify({ ...record, sha256: digest(JSON.stringify(record)) }, null, 2) + '\n');
-  };
-
   const interruptedBeforeRename = stage(t);
   const initial = plan();
   const candidate = createPlan(root, index, { profile: 'local-llm', id: 'fixture', selections: ['portable-evaluation-evidence'] });
@@ -157,6 +188,9 @@ test('process-style interrupted states recover or refuse ambiguously', (t) => {
   });
   assert.equal(recoverUpdate(interruptedAfterRename, 'local-llm', 'fixture').status, 'recovered-committed');
   assert.equal(verifyPack(interruptedAfterRename, 'local-llm', 'fixture', candidate.sha256).status, 'verified');
+  const committed = snapshot(interruptedAfterRename);
+  assert.equal(recoverUpdate(interruptedAfterRename, 'local-llm', 'fixture').status, 'no-recovery-needed');
+  assert.deepEqual(snapshot(interruptedAfterRename), committed);
 
   const tamperedTarget = stage(t);
   install(initial, tamperedTarget, initial.sha256);
@@ -166,6 +200,113 @@ test('process-style interrupted states recover or refuse ambiguously', (t) => {
       previousSha256: '0'.repeat(64), candidateSha256: candidate.sha256,
       stage: stageName, archive: archiveName, phase: 'archived', sha256: '0'.repeat(64) }));
   assert.throws(() => recoverUpdate(tamperedTarget, 'local-llm', 'fixture'), /Tampered update receipt/);
+});
+
+test('interrupted recovery verifies the archive and leaves invalid transactions intact on retry', async (t) => {
+  const cases = [
+    ['modified resource in prepared archive', 'prepared', 'staged', ({ archived, initial }) => {
+      fs.appendFileSync(path.join(archived, initial.manifest.files[0].path), 'archive edit');
+    }, /Pack resource changed/],
+    ['missing resource in archived pack', 'archived', 'staged', ({ archived, initial }) => {
+      fs.unlinkSync(path.join(archived, initial.manifest.files[0].path));
+    }, /added or missing/],
+    ['missing installation manifest', 'archived', 'modified', ({ archived }) => {
+      fs.unlinkSync(path.join(archived, 'INSTALL.json'));
+    }, /ENOENT/],
+    ['self-consistent manifest with the wrong hash', 'archived', 'modified', ({ archived }) => {
+      const manifestPath = path.join(archived, 'INSTALL.json');
+      const { manifest } = JSON.parse(fs.readFileSync(manifestPath));
+      manifest.requested.push('different-selection');
+      fs.writeFileSync(manifestPath, JSON.stringify({ manifest, sha256: digest(JSON.stringify(manifest)) }));
+    }, /pack hash differs/],
+    ['extra file inside the archived pack', 'archived', 'modified', ({ archived }) => {
+      fs.writeFileSync(path.join(archived, 'unmanaged.txt'), 'archive notes');
+    }, /added or missing/],
+    ['extra file beside the archived pack', 'archived', 'modified', ({ archive }) => {
+      fs.writeFileSync(path.join(archive, 'unmanaged.txt'), 'archive notes');
+    }, /Unexpected contents in update archive/],
+    ['linked archive directory', 'archived', 'modified', ({ archive, target }) => {
+      const other = path.join(target, 'linked-target');
+      fs.renameSync(archive, other);
+      linkDirectory(other, archive);
+    }, /real directory/],
+    ['linked resource directory', 'archived', 'modified', ({ archived, target }) => {
+      const directory = path.join(archived, 'resources');
+      const other = path.join(target, 'linked-target');
+      fs.renameSync(directory, other);
+      linkDirectory(other, directory);
+    }, /Unexpected link in pack/],
+    ['hard-linked resource', 'archived', 'modified', ({ archived, initial, target }) => {
+      const file = path.join(archived, initial.manifest.files[0].path);
+      const other = path.join(target, 'linked-file.txt');
+      fs.renameSync(file, other);
+      fs.linkSync(other, file);
+    }, /Unexpected hard link in pack/],
+    ['missing archive directory', 'archived', 'modified', ({ archive, target }) => {
+      fs.renameSync(archive, path.join(target, 'moved-archive'));
+    }, /archive is missing/],
+    ['empty archive directory with the candidate active', 'prepared', 'active', ({ archive, archived, target }) => {
+      fs.renameSync(archived, path.join(target, 'moved-pack'));
+      assert.deepEqual(fs.readdirSync(archive), []);
+    }, /pack hash differs/],
+    ['modified archive with a committed candidate', 'committed', 'active', ({ archived, initial }) => {
+      fs.appendFileSync(path.join(archived, initial.manifest.files[0].path), 'archive edit');
+    }, /Pack resource changed/],
+  ];
+  for (const [name, phase, activePack, tamper, error] of cases) {
+    await t.test(name, (t) => {
+      const fixture = interruptedUpdate(t, phase, activePack);
+      tamper(fixture);
+      const before = snapshot(fixture.target);
+      for (let attempt = 0; attempt < 2; attempt++) {
+        assert.throws(() => recoverUpdate(fixture.target, 'local-llm', 'fixture'), error);
+        assert.deepEqual(snapshot(fixture.target), before);
+      }
+    });
+  }
+});
+
+test('verified archives restore the previous pack and a second recovery is a no-op', async (t) => {
+  for (const [phase, activePack] of [['prepared', 'staged'], ['archived', 'staged'], ['archived', 'modified']]) {
+    await t.test(`${phase} with ${activePack} candidate`, (t) => {
+      const { target, initial, packs, archive, staging } = interruptedUpdate(t, phase, activePack);
+      assert.deepEqual(recoverUpdate(target, 'local-llm', 'fixture'),
+        { status: 'recovered-restored', profile: 'local-llm', id: 'fixture', sha256: initial.sha256 });
+      assert.equal(verifyPack(target, 'local-llm', 'fixture', initial.sha256).status, 'verified');
+      for (const removed of [archive, staging, path.join(packs, '.update-fixture.json')]) {
+        assert.equal(fs.existsSync(removed), false);
+      }
+      assert.equal(fs.readFileSync(path.join(target, 'unmanaged.txt'), 'utf8'), 'workspace notes');
+      assert.equal(fs.readFileSync(path.join(packs, 'unmanaged.txt'), 'utf8'), 'profile notes');
+      const restored = snapshot(target);
+      assert.equal(recoverUpdate(target, 'local-llm', 'fixture').status, 'no-recovery-needed');
+      assert.deepEqual(snapshot(target), restored);
+    });
+  }
+});
+
+test('automatic update recovery preserves the receipt, staging and archive when verification fails', (t) => {
+  const target = stage(t);
+  const initial = plan();
+  const candidate = createPlan(root, index, { profile: 'local-llm', id: 'fixture', selections: ['portable-evaluation-evidence'] });
+  const { destination } = install(initial, target, initial.sha256);
+  const packs = path.dirname(destination);
+  const archived = path.join(packs, `.rollback-update-fixture-${candidate.sha256.slice(0, 16)}`, 'fixture');
+  const rename = fs.renameSync;
+  let interrupted;
+  t.mock.method(fs, 'renameSync', (from, to) => {
+    if (path.basename(from).startsWith('.update-stage-') && to === destination) {
+      fs.appendFileSync(path.join(archived, initial.manifest.files[0].path), 'archive edit');
+      interrupted = snapshot(packs).filter(([name]) => name !== 'fixture.lock');
+      throw new Error('injected final rename fault');
+    }
+    return rename(from, to);
+  });
+  assert.throws(() => updatePack(candidate, target, initial.sha256, candidate.sha256),
+    /injected final rename fault; Update recovery failed: Pack resource changed/);
+  assert.deepEqual(snapshot(packs), interrupted);
+  assert.throws(() => recoverUpdate(target, 'local-llm', 'fixture'), /Pack resource changed/);
+  assert.deepEqual(snapshot(packs), interrupted);
 });
 
 test('rollback preserves altered packs and reports existing locks', (t) => {

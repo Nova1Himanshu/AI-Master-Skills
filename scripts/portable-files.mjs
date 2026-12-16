@@ -25,12 +25,13 @@ export function safeDirectory(directory) {
   return real;
 }
 
-export function regularFile(base, name) {
+export function regularFile(base, name, { rejectHardLinks = false } = {}) {
   const relative = relativePath(name);
   const file = path.join(base, relative);
   safeDirectory(path.dirname(file));
   const stat = fs.lstatSync(file);
   requireThat(stat.isFile() && !stat.isSymbolicLink() && stat.size <= maxBytes, `Unsafe file or size: ${name}`);
+  requireThat(!rejectHardLinks || stat.nlink === 1, `Unexpected hard link in pack: ${name}`);
   return fs.readFileSync(file);
 }
 
