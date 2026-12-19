@@ -52,19 +52,19 @@ catalog:
         complete matching checkout with reviewed permissions and provider
         access.
       requires:
-        - dependencies/package.json
-        - dependencies/pnpm-lock.yaml
-        - dependencies/pnpm-workspace.yaml
+        - dependencies/package.json.reference.txt
+        - dependencies/pnpm-lock.yaml.reference.txt
+        - dependencies/pnpm-workspace.yaml.reference.txt
     workflows/runner-full-stack-e2e.yml:
       type: workflow
       description: Original CI workflow definition for inspection. Execute only in the
         complete matching checkout with reviewed permissions and provider
         access.
       requires:
-        - dependencies/package.json
-        - dependencies/pnpm-lock.yaml
-        - dependencies/pnpm-workspace.yaml
-    dependencies/package.json:
+        - dependencies/package.json.reference.txt
+        - dependencies/pnpm-lock.yaml.reference.txt
+        - dependencies/pnpm-workspace.yaml.reference.txt
+    dependencies/package.json.reference.txt:
       type: dependency
       description: Exact pinned Paperclip dependency manifest or lockfile.
     workflows/runner-windows.yml:
@@ -73,20 +73,20 @@ catalog:
         complete matching checkout with reviewed permissions and provider
         access.
       requires:
-        - dependencies/package.json
-        - dependencies/pnpm-lock.yaml
-        - dependencies/pnpm-workspace.yaml
+        - dependencies/package.json.reference.txt
+        - dependencies/pnpm-lock.yaml.reference.txt
+        - dependencies/pnpm-workspace.yaml.reference.txt
     workflows/storybook-visual.yml:
       type: workflow
       description: Original CI workflow definition for inspection. Execute only in the
         complete matching checkout with reviewed permissions and provider
         access.
       requires:
-        - dependencies/package.json
-        - dependencies/pnpm-lock.yaml
-        - dependencies/pnpm-workspace.yaml
+        - dependencies/package.json.reference.txt
+        - dependencies/pnpm-lock.yaml.reference.txt
+        - dependencies/pnpm-workspace.yaml.reference.txt
         - workflows/storybook-deploy.yml
-    dependencies/pnpm-lock.yaml:
+    dependencies/pnpm-lock.yaml.reference.txt:
       type: dependency
       description: Exact pinned Paperclip dependency manifest or lockfile.
     workflows/storybook-deploy.yml:
@@ -95,10 +95,10 @@ catalog:
         complete matching checkout with reviewed permissions and provider
         access.
       requires:
-        - dependencies/package.json
-        - dependencies/pnpm-lock.yaml
-        - dependencies/pnpm-workspace.yaml
-    dependencies/pnpm-workspace.yaml:
+        - dependencies/package.json.reference.txt
+        - dependencies/pnpm-lock.yaml.reference.txt
+        - dependencies/pnpm-workspace.yaml.reference.txt
+    dependencies/pnpm-workspace.yaml.reference.txt:
       type: dependency
       description: Exact pinned Paperclip dependency manifest or lockfile.
   omittedResources:
@@ -137,15 +137,15 @@ fileMap:
     sourcePath: LICENSE
     mode: "100644"
     sha256: 7f8a27f0979bded50e240caa8c8c29f3088ddf87032cb83e5a9732bff91d18b4
-  dependencies/package.json:
+  dependencies/package.json.reference.txt:
     sourcePath: package.json
     mode: "100644"
     sha256: ae5477c60152b25b91961ca36ba9006f729d250bf70476a0c09d974f8ecbfdab
-  dependencies/pnpm-lock.yaml:
+  dependencies/pnpm-lock.yaml.reference.txt:
     sourcePath: pnpm-lock.yaml
     mode: "100644"
     sha256: d44e2238d0db22352b3fc884c409a47cd769b83ecec2ac5288ac1bc9ddea5eb3
-  dependencies/pnpm-workspace.yaml:
+  dependencies/pnpm-workspace.yaml.reference.txt:
     sourcePath: pnpm-workspace.yaml
     mode: "100644"
     sha256: 0037fcf2027577d662505981d4df5a6acb5a16c8830da04511c542154862012f

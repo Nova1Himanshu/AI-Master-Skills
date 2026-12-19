@@ -10109,7 +10109,7 @@
           }
         },
         {
-          "path": "references/upstream/package.json",
+          "path": "references/upstream/package.json.reference.txt",
           "type": "dependency",
           "description": "package from the pinned upstream tree.",
           "capabilities": [],
@@ -10122,8 +10122,8 @@
           }
         },
         {
-          "path": "references/upstream/pnpm-workspace.yaml",
-          "type": "configuration",
+          "path": "references/upstream/pnpm-workspace.yaml.reference.txt",
+          "type": "dependency",
           "description": "pnpm workspace from the pinned upstream tree.",
           "capabilities": [],
           "requires": [],
@@ -10175,7 +10175,6 @@
         }
       ],
       "resourceTypes": [
-        "configuration",
         "dependency",
         "documentation",
         "example",
@@ -79089,8 +79088,8 @@
           }
         },
         {
-          "path": "go.mod",
-          "type": "asset",
+          "path": "go.mod.reference.txt",
+          "type": "dependency",
           "description": "",
           "capabilities": [],
           "requires": [],
@@ -79102,8 +79101,8 @@
           }
         },
         {
-          "path": "go.sum",
-          "type": "asset",
+          "path": "go.sum.reference.txt",
+          "type": "dependency",
           "description": "",
           "capabilities": [],
           "requires": [],
@@ -79128,7 +79127,7 @@
           }
         },
         {
-          "path": "version/version.go",
+          "path": "version/version.go.reference.txt",
           "type": "asset",
           "description": "",
           "capabilities": [],
@@ -79143,6 +79142,7 @@
       ],
       "resourceTypes": [
         "asset",
+        "dependency",
         "documentation",
         "instructions",
         "license"
@@ -79167,7 +79167,7 @@
       "path": "skills/ollama-local/SKILL.md",
       "dependencies": [
         "Ollama v0.40.19 Windows release for the original smoke workflow",
-        "Caller-selected local model; source build dependencies are recorded in go.mod and go.sum"
+        "Caller-selected local model; source build dependencies are recorded in go.mod.reference.txt and go.sum.reference.txt"
       ],
       "upstream": {
         "kind": "vendored",
@@ -79182,7 +79182,7 @@
         ],
         "dependencies": [
           "Ollama v0.40.19 Windows release for the original smoke workflow",
-          "Caller-selected local model; source build dependencies are recorded in go.mod and go.sum"
+          "Caller-selected local model; source build dependencies are recorded in go.mod.reference.txt and go.sum.reference.txt"
         ],
         "changes": "Preserved the existing local guide and added pinned technical resources.",
         "validation": "Reviewed Git modes and exact bytes, Windows-portable paths, license texts, links, and notebook JSON as applicable. Hosted services, full runtimes, and browser integrations were not exercised. Earlier Windows version and model endpoints passed, mocked chat passed, and live chat timed out.",
@@ -80028,7 +80028,7 @@
           }
         },
         {
-          "path": "references/upstream/package.json",
+          "path": "references/upstream/package.json.reference.txt",
           "type": "dependency",
           "description": "package from the pinned upstream tree.",
           "capabilities": [],
@@ -80273,7 +80273,7 @@
           }
         },
         {
-          "path": "dependencies/package.json",
+          "path": "dependencies/package.json.reference.txt",
           "type": "dependency",
           "description": "Exact pinned Paperclip dependency manifest or lockfile.",
           "capabilities": [],
@@ -80286,7 +80286,7 @@
           }
         },
         {
-          "path": "dependencies/pnpm-lock.yaml",
+          "path": "dependencies/pnpm-lock.yaml.reference.txt",
           "type": "dependency",
           "description": "Exact pinned Paperclip dependency manifest or lockfile.",
           "capabilities": [],
@@ -80299,7 +80299,7 @@
           }
         },
         {
-          "path": "dependencies/pnpm-workspace.yaml",
+          "path": "dependencies/pnpm-workspace.yaml.reference.txt",
           "type": "dependency",
           "description": "Exact pinned Paperclip dependency manifest or lockfile.",
           "capabilities": [],
@@ -80449,9 +80449,9 @@
           "description": "Original CI workflow definition for inspection. Execute only in the complete matching checkout with reviewed permissions and provider access.",
           "capabilities": [],
           "requires": [
-            "dependencies/package.json",
-            "dependencies/pnpm-lock.yaml",
-            "dependencies/pnpm-workspace.yaml"
+            "dependencies/package.json.reference.txt",
+            "dependencies/pnpm-lock.yaml.reference.txt",
+            "dependencies/pnpm-workspace.yaml.reference.txt"
           ],
           "licenses": [],
           "source": {
@@ -80466,9 +80466,9 @@
           "description": "Original CI workflow definition for inspection. Execute only in the complete matching checkout with reviewed permissions and provider access.",
           "capabilities": [],
           "requires": [
-            "dependencies/package.json",
-            "dependencies/pnpm-lock.yaml",
-            "dependencies/pnpm-workspace.yaml"
+            "dependencies/package.json.reference.txt",
+            "dependencies/pnpm-lock.yaml.reference.txt",
+            "dependencies/pnpm-workspace.yaml.reference.txt"
           ],
           "licenses": [],
           "source": {
@@ -80483,9 +80483,9 @@
           "description": "Original CI workflow definition for inspection. Execute only in the complete matching checkout with reviewed permissions and provider access.",
           "capabilities": [],
           "requires": [
-            "dependencies/package.json",
-            "dependencies/pnpm-lock.yaml",
-            "dependencies/pnpm-workspace.yaml"
+            "dependencies/package.json.reference.txt",
+            "dependencies/pnpm-lock.yaml.reference.txt",
+            "dependencies/pnpm-workspace.yaml.reference.txt"
           ],
           "licenses": [],
           "source": {
@@ -80500,9 +80500,9 @@
           "description": "Original CI workflow definition for inspection. Execute only in the complete matching checkout with reviewed permissions and provider access.",
           "capabilities": [],
           "requires": [
-            "dependencies/package.json",
-            "dependencies/pnpm-lock.yaml",
-            "dependencies/pnpm-workspace.yaml"
+            "dependencies/package.json.reference.txt",
+            "dependencies/pnpm-lock.yaml.reference.txt",
+            "dependencies/pnpm-workspace.yaml.reference.txt"
           ],
           "licenses": [],
           "source": {
@@ -80517,9 +80517,9 @@
           "description": "Original CI workflow definition for inspection. Execute only in the complete matching checkout with reviewed permissions and provider access.",
           "capabilities": [],
           "requires": [
-            "dependencies/package.json",
-            "dependencies/pnpm-lock.yaml",
-            "dependencies/pnpm-workspace.yaml",
+            "dependencies/package.json.reference.txt",
+            "dependencies/pnpm-lock.yaml.reference.txt",
+            "dependencies/pnpm-workspace.yaml.reference.txt",
             "workflows/storybook-deploy.yml"
           ],
           "licenses": [],

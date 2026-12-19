@@ -41,9 +41,10 @@ catalog:
     references/upstream/cli/src/adapters/registry.ts:
       type: example
       description: registry.ts from the pinned upstream tree.
-    references/upstream/pnpm-workspace.yaml:
+    references/upstream/pnpm-workspace.yaml.reference.txt:
+      type: dependency
       description: pnpm workspace from the pinned upstream tree.
-    references/upstream/package.json:
+    references/upstream/package.json.reference.txt:
       type: dependency
       description: package from the pinned upstream tree.
     references/upstream-native-skill.md.txt:
@@ -67,11 +68,11 @@ fileMap:
     sourcePath: cli/src/adapters/registry.ts
     mode: "100644"
     sha256: c247596c0bd33e103076996b4c1b0855fced853178eb911d39483cfcfc3e817e
-  references/upstream/package.json:
+  references/upstream/package.json.reference.txt:
     sourcePath: package.json
     mode: "100644"
     sha256: ae5477c60152b25b91961ca36ba9006f729d250bf70476a0c09d974f8ecbfdab
-  references/upstream/pnpm-workspace.yaml:
+  references/upstream/pnpm-workspace.yaml.reference.txt:
     sourcePath: pnpm-workspace.yaml
     mode: "100644"
     sha256: 0037fcf2027577d662505981d4df5a6acb5a16c8830da04511c542154862012f

@@ -39,7 +39,7 @@ catalog:
       description: README from the pinned upstream tree.
     references/upstream/packages/paperclip-runner/docs/runner-protocol-live-evals.md:
       description: runner protocol live evals from the pinned upstream tree.
-    references/upstream/package.json:
+    references/upstream/package.json.reference.txt:
       type: dependency
       description: package from the pinned upstream tree.
     references/upstream-native-skill.md.txt:
@@ -125,7 +125,7 @@ fileMap:
     sourcePath: doc/evals.md
     mode: "100644"
     sha256: 0ccf3822275c106878e94b1c7792e6b7a88e1a2480f5c1119a960882d57a4ebe
-  references/upstream/package.json:
+  references/upstream/package.json.reference.txt:
     sourcePath: package.json
     mode: "100644"
     sha256: ae5477c60152b25b91961ca36ba9006f729d250bf70476a0c09d974f8ecbfdab
