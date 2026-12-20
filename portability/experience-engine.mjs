@@ -1093,18 +1093,63 @@ function extractBigrams(tokens) {
  * as well as catalog descriptions, using both unigram and bigram overlap to avoid
  * false duplicate rejection from superficial vocabulary overlap in large docs.
  */
+const MECHANISM_IGNORED = new Set([
+  'PRAGMA', 'CREATE', 'TABLE', 'BEGIN', 'COMMIT', 'ROLLBACK', 'IMMEDIATE', 'INTO', 'WITH',
+  'FROM', 'WHERE', 'SELECT', 'INSERT', 'UPDATE', 'DELETE', 'CHECK', 'NOT', 'NULL', 'AND',
+  'OR', 'STRICT', 'PRIMARY', 'KEY', 'DEFAULT', 'FOR', 'THE', 'RUN', 'USE', 'VERIFY',
+  'SQL', 'API', 'HTTP', 'HTTPS', 'JSON', 'HTML', 'CSS', 'CLI', 'URL', 'NODE', 'WAL', 'SHM',
+]);
+
+function extractTechnicalMechanisms(text) {
+  const out = new Set();
+  const s = String(text || '');
+  // Named protocol/algorithm/command tokens (e.g., SHA-256, AES-256-GCM, Ed25519, FTS5, VACUUM)
+  for (const m of s.matchAll(/\b(?:[A-Z]{2,}[A-Z0-9]*(?:-[A-Z0-9]+)*|[A-Z][a-z]+\d+(?:-\w+)*)\b/g)) {
+    const raw = m[0];
+    if (raw.length < 3 || MECHANISM_IGNORED.has(raw)) continue;
+    out.add(raw.toLowerCase());
+  }
+  // Underscored identifiers (e.g., busy_timeout, wal_checkpoint, integrity_check, token_version)
+  for (const m of s.matchAll(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g)) {
+    out.add(m[0].toLowerCase());
+  }
+  return out;
+}
+
 export function checkInstructionOverlap(candidateSpec, index = [], repoRoot = DEFAULT_REPO_ROOT) {
-  const candText = `${candidateSpec.title || ''} ${candidateSpec.summary || ''} ${candidateSpec.instructions || ''}`;
+  const titleSummary = `${candidateSpec.title || ''} ${candidateSpec.summary || ''}`;
+  const instructionsText = `${candidateSpec.instructions || ''}`;
+  const candText = `${titleSummary} ${instructionsText}`;
   const candList = (candText.toLowerCase().match(/[a-z0-9]{2,}/g) ?? []).filter(
     (t) => !STOP_WORDS.has(t) && !GENERIC_SKILL_NOISE.has(t),
   );
   const candTokens = new Set(candList);
   const candBigrams = extractBigrams(candList);
   if (candTokens.size === 0 || !Array.isArray(index) || index.length === 0) {
-    return { duplicateDetected: false, overlappingSkill: null, overlapScore: 0, bigramOverlap: 0, reason: null };
+    return {
+      duplicateDetected: false,
+      noveltyStatus: 'novel',
+      requiresReview: false,
+      novelMechanisms: [],
+      overlappingSkill: null,
+      overlapScore: 0,
+      bigramOverlap: 0,
+      reason: null,
+    };
   }
 
-  let best = { skill: null, score: 0, bigramScore: 0 };
+  const instList = (instructionsText.toLowerCase().match(/[a-z0-9]{2,}/g) ?? []).filter(
+    (t) => !STOP_WORDS.has(t) && !GENERIC_SKILL_NOISE.has(t),
+  );
+  const instTokens = new Set(instList);
+  const instBigrams = extractBigrams(instList);
+
+  const headerMechs = extractTechnicalMechanisms(titleSummary);
+  const instMechs = extractTechnicalMechanisms(instructionsText);
+  const allCandMechs = new Set([...headerMechs, ...instMechs]);
+  const groundedCandMechs = new Set([...headerMechs].filter((m) => instMechs.has(m)));
+
+  let best = { skill: null, score: 0, bigramScore: 0, instScore: 0, instBigram: 0, bodyLower: '' };
 
   for (const skill of index) {
     let bodyText = `${skill.name} ${skill.description || ''} ${(skill.capabilities || []).join(' ')}`;
@@ -1124,7 +1169,8 @@ export function checkInstructionOverlap(candidateSpec, index = [], repoRoot = DE
       }
     }
 
-    const skillList = (bodyText.toLowerCase().match(/[a-z0-9]{2,}/g) ?? []).filter(
+    const bodyLower = bodyText.toLowerCase();
+    const skillList = (bodyLower.match(/[a-z0-9]{2,}/g) ?? []).filter(
       (t) => !STOP_WORDS.has(t) && !GENERIC_SKILL_NOISE.has(t),
     );
     const skillTokens = new Set(skillList);
@@ -1136,9 +1182,9 @@ export function checkInstructionOverlap(candidateSpec, index = [], repoRoot = DE
     }
     const containment = intersection / candTokens.size;
 
+    const skillBigrams = extractBigrams(skillList);
     let bigramOverlap = 0;
     if (candBigrams.size > 0) {
-      const skillBigrams = extractBigrams(skillList);
       let bigramHits = 0;
       for (const bg of candBigrams) {
         if (skillBigrams.has(bg)) bigramHits += 1;
@@ -1146,29 +1192,102 @@ export function checkInstructionOverlap(candidateSpec, index = [], repoRoot = DE
       bigramOverlap = bigramHits / candBigrams.size;
     }
 
+    let instScore = 0;
+    let instBigram = 0;
+    if (instTokens.size > 0) {
+      let instHits = 0;
+      for (const t of instTokens) if (skillTokens.has(t)) instHits += 1;
+      instScore = instHits / instTokens.size;
+    }
+    if (instBigrams.size > 0) {
+      let instBgHits = 0;
+      for (const bg of instBigrams) if (skillBigrams.has(bg)) instBgHits += 1;
+      instBigram = instBgHits / instBigrams.size;
+    }
+
     if (containment > best.score || (containment === best.score && bigramOverlap > best.bigramScore)) {
-      best = { skill: skill.name, score: containment, bigramScore: bigramOverlap };
+      best = { skill: skill.name, score: containment, bigramScore: bigramOverlap, instScore, instBigram, bodyLower };
     }
   }
 
-  // Require unigram containment (>= 0.50) AND either phrase/bigram overlap (>= 0.06)
-  // or strong unigram coverage (>= 0.65) to prevent false duplicate rejections from isolated words.
-  const isDuplicate = best.skill && ((best.score >= 0.50 && best.bigramScore >= 0.06) || best.score >= 0.65);
-  if (isDuplicate) {
+  const overlapScore = Number(best.score.toFixed(2));
+  const bigramOverlap = Number(best.bigramScore.toFixed(2));
+  const baseDuplicate = best.skill && (
+    (best.score >= 0.50 && best.bigramScore >= 0.06) ||
+    best.score >= 0.65 ||
+    (best.instScore >= 0.50 && best.instBigram >= 0.06)
+  );
+
+  if (!baseDuplicate) {
     return {
-      duplicateDetected: true,
+      duplicateDetected: false,
+      noveltyStatus: 'novel',
+      requiresReview: false,
+      novelMechanisms: [...groundedCandMechs].filter((m) => !best.bodyLower.includes(m)).sort(),
       overlappingSkill: best.skill,
-      overlapScore: Number(best.score.toFixed(2)),
-      bigramOverlap: Number(best.bigramScore.toFixed(2)),
-      reason: `Redundant with existing skill '${best.skill}' instructions (overlap=${Number(best.score.toFixed(2))}, bigram=${Number(best.bigramScore.toFixed(2))}).`,
+      overlapScore,
+      bigramOverlap,
+      reason: null,
     };
   }
+
+  const novelGrounded = [...groundedCandMechs].filter((m) => !best.bodyLower.includes(m)).sort();
+  const novelUngrounded = [...allCandMechs]
+    .filter((m) => !groundedCandMechs.has(m) && !best.bodyLower.includes(m))
+    .sort();
+
+  // Strong phrase overlap (>= 0.25) always indicates a genuine/paraphrased/keyword-stuffed duplicate.
+  if (best.bigramScore >= 0.25) {
+    return {
+      duplicateDetected: true,
+      noveltyStatus: 'duplicate',
+      requiresReview: false,
+      novelMechanisms: novelGrounded,
+      overlappingSkill: best.skill,
+      overlapScore,
+      bigramOverlap,
+      reason: `Redundant with existing skill '${best.skill}' instructions (overlap=${overlapScore}, bigram=${bigramOverlap}).`,
+    };
+  }
+
+  // Distinct grounded technical mechanisms absent from the matched skill (>= 2) indicate genuinely novel technique.
+  if (novelGrounded.length >= 2) {
+    return {
+      duplicateDetected: false,
+      noveltyStatus: 'novel',
+      requiresReview: false,
+      novelMechanisms: novelGrounded,
+      overlappingSkill: best.skill,
+      overlapScore,
+      bigramOverlap,
+      reason: null,
+    };
+  }
+
+  // Uncertain novelty: 1 grounded novel mechanism, OR ungrounded novel identifier with moderate overlap
+  // (excluding cases where instructions alone heavily duplicate the existing skill).
+  if (novelGrounded.length === 1 || (novelUngrounded.length >= 1 && best.instScore < 0.70 && !(best.score < 0.50 && best.instScore >= 0.50))) {
+    return {
+      duplicateDetected: false,
+      noveltyStatus: 'uncertain',
+      requiresReview: true,
+      novelMechanisms: [...novelGrounded, ...novelUngrounded],
+      overlappingSkill: best.skill,
+      overlapScore,
+      bigramOverlap,
+      reason: `Uncertain novelty vs '${best.skill}' (overlap=${overlapScore}, bigram=${bigramOverlap}, mechanisms=${[...novelGrounded, ...novelUngrounded].join(', ')}); requires review.`,
+    };
+  }
+
   return {
-    duplicateDetected: false,
+    duplicateDetected: true,
+    noveltyStatus: 'duplicate',
+    requiresReview: false,
+    novelMechanisms: novelGrounded,
     overlappingSkill: best.skill,
-    overlapScore: Number(best.score.toFixed(2)),
-    bigramOverlap: Number(best.bigramScore.toFixed(2)),
-    reason: null,
+    overlapScore,
+    bigramOverlap,
+    reason: `Redundant with existing skill '${best.skill}' instructions (overlap=${overlapScore}, bigram=${bigramOverlap}).`,
   };
 }
 
@@ -1494,6 +1613,9 @@ export function extractStructuredLearning(evidence, index = [], { repoRoot = DEF
     if (overlap.duplicateDetected) {
       learningDecision = 'no_learning';
       learningReason = overlap.reason;
+    } else if (overlap.requiresReview) {
+      learningDecision = 'needs_review';
+      learningReason = overlap.reason;
     } else {
       learningDecision = 'candidate_worthy';
       learningReason = `Extracted domain-independent ${taskDomain} (${taskSpec.taskIntent}) technique verified by ${verificationMethod}.`;
@@ -1731,6 +1853,13 @@ export function verifyAgentReflection(reflection, observed, index = [], { repoRo
     return {
       accepted: false,
       status: 'rejected_redundant',
+      reason: overlap.reason,
+    };
+  }
+  if (overlap.requiresReview) {
+    return {
+      accepted: false,
+      status: 'requires_novelty_review',
       reason: overlap.reason,
     };
   }
