@@ -1093,18 +1093,65 @@ function extractBigrams(tokens) {
  * as well as catalog descriptions, using both unigram and bigram overlap to avoid
  * false duplicate rejection from superficial vocabulary overlap in large docs.
  */
+const MECHANISM_IGNORED = new Set([
+  'PRAGMA', 'CREATE', 'TABLE', 'BEGIN', 'COMMIT', 'ROLLBACK', 'IMMEDIATE', 'INTO', 'WITH',
+  'FROM', 'WHERE', 'SELECT', 'INSERT', 'UPDATE', 'DELETE', 'CHECK', 'NOT', 'NULL', 'AND',
+  'OR', 'STRICT', 'PRIMARY', 'KEY', 'DEFAULT', 'FOR', 'THE', 'RUN', 'USE', 'VERIFY',
+  'SQL', 'API', 'HTTP', 'HTTPS', 'JSON', 'HTML', 'CSS', 'CLI', 'URL', 'NODE', 'WAL', 'SHM',
+]);
+
+function extractTechnicalMechanisms(text) {
+  const out = new Set();
+  const s = String(text || '');
+  // Named protocol/algorithm/command tokens (e.g., SHA-256, AES-256-GCM, Ed25519, FTS5, VACUUM)
+  for (const m of s.matchAll(/\b(?:[A-Z]{2,}[A-Z0-9]*(?:-[A-Z0-9]+)*|[A-Z][a-z]+\d+(?:-\w+)*)\b/g)) {
+    const raw = m[0];
+    if (raw.length < 3 || MECHANISM_IGNORED.has(raw)) continue;
+    out.add(raw.toLowerCase());
+  }
+  // Underscored identifiers (e.g., busy_timeout, wal_checkpoint, integrity_check, token_version)
+  for (const m of s.matchAll(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g)) {
+    out.add(m[0].toLowerCase());
+  }
+  return out;
+}
+
 export function checkInstructionOverlap(candidateSpec, index = [], repoRoot = DEFAULT_REPO_ROOT) {
-  const candText = `${candidateSpec.title || ''} ${candidateSpec.summary || ''} ${candidateSpec.instructions || ''}`;
+  const titleSummary = `${candidateSpec.title || ''} ${candidateSpec.summary || ''}`;
+  const instructionsText = `${candidateSpec.instructions || ''}`;
+  const candText = `${titleSummary} ${instructionsText}`;
   const candList = (candText.toLowerCase().match(/[a-z0-9]{2,}/g) ?? []).filter(
     (t) => !STOP_WORDS.has(t) && !GENERIC_SKILL_NOISE.has(t),
   );
   const candTokens = new Set(candList);
   const candBigrams = extractBigrams(candList);
   if (candTokens.size === 0 || !Array.isArray(index) || index.length === 0) {
-    return { duplicateDetected: false, overlappingSkill: null, overlapScore: 0, bigramOverlap: 0, reason: null };
+    return {
+      duplicateDetected: false,
+      noveltyStatus: 'novel',
+      requiresReview: false,
+      noveltyVerified: false,
+      authorizationDecision: 'requires_novelty_review',
+      novelMechanisms: [],
+      overlappingSkill: null,
+      overlapScore: 0,
+      bigramOverlap: 0,
+      reason: null,
+    };
   }
 
-  let best = { skill: null, score: 0, bigramScore: 0 };
+  const instList = (instructionsText.toLowerCase().match(/[a-z0-9]{2,}/g) ?? []).filter(
+    (t) => !STOP_WORDS.has(t) && !GENERIC_SKILL_NOISE.has(t),
+  );
+  const instTokens = new Set(instList);
+  const instBigrams = extractBigrams(instList);
+
+  const headerMechs = extractTechnicalMechanisms(titleSummary);
+  const instMechs = extractTechnicalMechanisms(instructionsText);
+  const allCandMechs = new Set([...headerMechs, ...instMechs]);
+  const groundedCandMechs = new Set([...headerMechs].filter((m) => instMechs.has(m)));
+
+  let best = { skill: null, score: 0, bigramScore: 0, instScore: 0, instBigram: 0, intersection: 0, bigramHits: 0, instBigramHits: 0, bodyLower: '' };
 
   for (const skill of index) {
     let bodyText = `${skill.name} ${skill.description || ''} ${(skill.capabilities || []).join(' ')}`;
@@ -1124,7 +1171,8 @@ export function checkInstructionOverlap(candidateSpec, index = [], repoRoot = DE
       }
     }
 
-    const skillList = (bodyText.toLowerCase().match(/[a-z0-9]{2,}/g) ?? []).filter(
+    const bodyLower = bodyText.toLowerCase();
+    const skillList = (bodyLower.match(/[a-z0-9]{2,}/g) ?? []).filter(
       (t) => !STOP_WORDS.has(t) && !GENERIC_SKILL_NOISE.has(t),
     );
     const skillTokens = new Set(skillList);
@@ -1136,39 +1184,167 @@ export function checkInstructionOverlap(candidateSpec, index = [], repoRoot = DE
     }
     const containment = intersection / candTokens.size;
 
+    const skillBigrams = extractBigrams(skillList);
+    let bigramHits = 0;
     let bigramOverlap = 0;
     if (candBigrams.size > 0) {
-      const skillBigrams = extractBigrams(skillList);
-      let bigramHits = 0;
       for (const bg of candBigrams) {
         if (skillBigrams.has(bg)) bigramHits += 1;
       }
       bigramOverlap = bigramHits / candBigrams.size;
     }
 
-    if (containment > best.score || (containment === best.score && bigramOverlap > best.bigramScore)) {
-      best = { skill: skill.name, score: containment, bigramScore: bigramOverlap };
+    let instScore = 0;
+    let instBigram = 0;
+    let instBigramHits = 0;
+    if (instTokens.size > 0) {
+      let instHits = 0;
+      for (const t of instTokens) if (skillTokens.has(t)) instHits += 1;
+      instScore = instHits / instTokens.size;
+    }
+    if (instBigrams.size > 0) {
+      for (const bg of instBigrams) if (skillBigrams.has(bg)) instBigramHits += 1;
+      instBigram = instBigramHits / instBigrams.size;
+    }
+
+    if (
+      containment > best.score ||
+      (containment === best.score && bigramOverlap > best.bigramScore) ||
+      (containment === best.score && bigramOverlap === best.bigramScore && bigramHits > best.bigramHits)
+    ) {
+      best = { skill: skill.name, score: containment, bigramScore: bigramOverlap, instScore, instBigram, intersection, bigramHits, instBigramHits, bodyLower };
     }
   }
 
-  // Require unigram containment (>= 0.50) AND either phrase/bigram overlap (>= 0.06)
-  // or strong unigram coverage (>= 0.65) to prevent false duplicate rejections from isolated words.
-  const isDuplicate = best.skill && ((best.score >= 0.50 && best.bigramScore >= 0.06) || best.score >= 0.65);
-  if (isDuplicate) {
+  const overlapScore = Number(best.score.toFixed(2));
+  const bigramOverlap = Number(best.bigramScore.toFixed(2));
+  const baseDuplicate = best.skill && (
+    (best.score >= 0.50 && best.bigramScore >= 0.06) ||
+    best.score >= 0.65 ||
+    (best.instScore >= 0.50 && best.instBigram >= 0.06)
+  );
+  // Padding-invariant raw overlap signal: adding unrelated identifiers dilutes containment ratios
+  // but cannot reduce absolute matched phrases/tokens against an existing skill.
+  const rawOverlapStrong = best.skill && (
+    best.bigramScore >= 0.25 ||
+    best.bigramHits >= 4 ||
+    (best.intersection >= 8 && best.bigramHits >= 3) ||
+    best.instBigramHits >= 3
+  );
+
+  if (!baseDuplicate && !rawOverlapStrong) {
     return {
-      duplicateDetected: true,
+      duplicateDetected: false,
+      noveltyStatus: 'novel',
+      requiresReview: false,
+      noveltyVerified: false,
+      authorizationDecision: 'requires_novelty_review',
+      novelMechanisms: [...groundedCandMechs].filter((m) => !best.bodyLower.includes(m)).sort(),
       overlappingSkill: best.skill,
-      overlapScore: Number(best.score.toFixed(2)),
-      bigramOverlap: Number(best.bigramScore.toFixed(2)),
-      reason: `Redundant with existing skill '${best.skill}' instructions (overlap=${Number(best.score.toFixed(2))}, bigram=${Number(best.bigramScore.toFixed(2))}).`,
+      overlapScore,
+      bigramOverlap,
+      reason: null,
     };
   }
+
+  // If raw overlap fired despite diluted ratios, never auto-qualify as novel: block strong
+  // phrase duplicates outright or route unresolved padding/partial overlap to review.
+  if (!baseDuplicate && rawOverlapStrong) {
+    const paddedNovel = [...groundedCandMechs].filter((m) => !best.bodyLower.includes(m)).sort();
+    if (best.bigramScore >= 0.25 || (best.bigramHits >= 6 && paddedNovel.length === 0)) {
+      return {
+        duplicateDetected: true,
+        noveltyStatus: 'duplicate',
+        requiresReview: false,
+        noveltyVerified: false,
+        authorizationDecision: 'reject_duplicate',
+        novelMechanisms: paddedNovel,
+        overlappingSkill: best.skill,
+        overlapScore,
+        bigramOverlap,
+        reason: `Redundant with existing skill '${best.skill}' instructions despite diluted ratio (overlap=${overlapScore}, bigram=${bigramOverlap}, bigramHits=${best.bigramHits}).`,
+      };
+    }
+    return {
+      duplicateDetected: false,
+      noveltyStatus: 'uncertain',
+      requiresReview: true,
+      noveltyVerified: false,
+      authorizationDecision: 'requires_novelty_review',
+      novelMechanisms: paddedNovel,
+      overlappingSkill: best.skill,
+      overlapScore,
+      bigramOverlap,
+      reason: `Unresolved overlap with '${best.skill}' despite low ratio (overlap=${overlapScore}, bigram=${bigramOverlap}, hits=${best.intersection}, bigramHits=${best.bigramHits}); requires review.`,
+    };
+  }
+
+  const novelGrounded = [...groundedCandMechs].filter((m) => !best.bodyLower.includes(m)).sort();
+  const novelUngrounded = [...allCandMechs]
+    .filter((m) => !groundedCandMechs.has(m) && !best.bodyLower.includes(m))
+    .sort();
+
+  // Strong phrase overlap (>= 0.25) always indicates a genuine/paraphrased/keyword-stuffed duplicate.
+  if (best.bigramScore >= 0.25) {
+    return {
+      duplicateDetected: true,
+      noveltyStatus: 'duplicate',
+      requiresReview: false,
+      noveltyVerified: false,
+      authorizationDecision: 'reject_duplicate',
+      novelMechanisms: novelGrounded,
+      overlappingSkill: best.skill,
+      overlapScore,
+      bigramOverlap,
+      reason: `Redundant with existing skill '${best.skill}' instructions (overlap=${overlapScore}, bigram=${bigramOverlap}).`,
+    };
+  }
+
+  // Distinct grounded technical mechanisms absent from the matched skill (>= 2) prevent automatic duplicate
+  // rejection, but still require review rather than auto-qualifying as new learning.
+  if (novelGrounded.length >= 2) {
+    return {
+      duplicateDetected: false,
+      noveltyStatus: 'uncertain',
+      requiresReview: true,
+      noveltyVerified: false,
+      authorizationDecision: 'requires_novelty_review',
+      novelMechanisms: novelGrounded,
+      overlappingSkill: best.skill,
+      overlapScore,
+      bigramOverlap,
+      reason: `Potential novel mechanisms vs '${best.skill}' (overlap=${overlapScore}, bigram=${bigramOverlap}, mechanisms=${novelGrounded.join(', ')}); requires review.`,
+    };
+  }
+
+  // Uncertain novelty: 1 grounded novel mechanism, OR ungrounded novel identifier with moderate overlap
+  // (excluding cases where instructions alone heavily duplicate the existing skill).
+  if (novelGrounded.length === 1 || (novelUngrounded.length >= 1 && best.instScore < 0.70 && !(best.score < 0.50 && best.instScore >= 0.50))) {
+    return {
+      duplicateDetected: false,
+      noveltyStatus: 'uncertain',
+      requiresReview: true,
+      noveltyVerified: false,
+      authorizationDecision: 'requires_novelty_review',
+      novelMechanisms: [...novelGrounded, ...novelUngrounded],
+      overlappingSkill: best.skill,
+      overlapScore,
+      bigramOverlap,
+      reason: `Uncertain novelty vs '${best.skill}' (overlap=${overlapScore}, bigram=${bigramOverlap}, mechanisms=${[...novelGrounded, ...novelUngrounded].join(', ')}); requires review.`,
+    };
+  }
+
   return {
-    duplicateDetected: false,
+    duplicateDetected: true,
+    noveltyStatus: 'duplicate',
+    requiresReview: false,
+    noveltyVerified: false,
+    authorizationDecision: 'reject_duplicate',
+    novelMechanisms: novelGrounded,
     overlappingSkill: best.skill,
-    overlapScore: Number(best.score.toFixed(2)),
-    bigramOverlap: Number(best.bigramScore.toFixed(2)),
-    reason: null,
+    overlapScore,
+    bigramOverlap,
+    reason: `Redundant with existing skill '${best.skill}' instructions (overlap=${overlapScore}, bigram=${bigramOverlap}).`,
   };
 }
 
@@ -1447,37 +1623,19 @@ export function extractStructuredLearning(evidence, index = [], { repoRoot = DEF
     learningDecision = 'no_learning';
     learningReason = 'Read-only inspection task with no new reusable technique or failures.';
   } else if (outcome === 'failure' && (toolFailures.length > 0 || testsFailed || hasStopError)) {
-    learningDecision = 'candidate_worthy';
-    learningReason = 'Observed concrete execution or verification failure requiring diagnostic guidance.';
+    learningDecision = 'needs_review';
+    learningReason = 'Observed concrete execution or verification failure; routed to review without automatic candidate authorization.';
     const failSource = toolFailures[0]?.tool || (testsFailed ? 'test-suite' : 'session-execution');
     causalHypotheses.push(`Failure in ${failSource} blocked ${taskDomain} completion (${capsLabel}).`);
     recommendations.push(`Add pre-execution checks for ${failSource} before finalizing ${taskDomain} work.`);
-    candidateSpec = {
-      title: `Diagnose ${failSource} failure in ${taskDomain} (${capsLabel})`,
-      summary: redactSensitiveText(`Address ${failSource} failure during ${taskSpec.taskObjective} (${testResults.failed}/${testResults.total} tests failed, ${toolFailures.length} tool errors).`, 240),
-      instructions: `Isolate the failing ${capsLabel} case and inspect ${failSource} error output before proceeding.`,
-      confidence: 0.6,
-    };
   } else if (signalKind === 'inefficient_workflow') {
-    learningDecision = 'candidate_worthy';
-    learningReason = 'Observed repeated retries or failures before reaching resolution.';
+    learningDecision = 'needs_review';
+    learningReason = 'Observed repeated retries or failures before reaching resolution; routed to review without automatic candidate authorization.';
     causalHypotheses.push(`Multiple retries (${corrections.retryCount}) occurred before stabilizing ${capsLabel}.`);
-    candidateSpec = {
-      title: `Reduce retry loops in ${taskDomain} (${capsLabel})`,
-      summary: redactSensitiveText(`Validate ${capsLabel} assumptions early during ${taskSpec.taskObjective} to avoid ${corrections.retryCount} retry cycles.`, 240),
-      instructions: `Run targeted ${capsLabel} checks before broad edits.`,
-      confidence: 0.55,
-    };
   } else if (testsAllPassed && filesModified.length > 0 && corrections.recoveredFromFailure) {
-    learningDecision = 'candidate_worthy';
-    learningReason = 'Recovered from initial failure to verified passing tests.';
+    learningDecision = 'needs_review';
+    learningReason = 'Recovered from initial failure to verified passing tests; routed to review without automatic candidate authorization.';
     causalHypotheses.push(`Targeted fix after initial failure resolved ${capsLabel} defect.`);
-    candidateSpec = {
-      title: `Recovery pattern for ${taskDomain} (${capsLabel})`,
-      summary: redactSensitiveText(`Resolved initial failure in ${taskSpec.taskObjective} and verified ${testResults.passed}/${testResults.total} passing tests.`, 240),
-      instructions: `Reproduce the failing ${capsLabel} edge case first, apply the minimal fix, and re-run verification.`,
-      confidence: 0.75,
-    };
   } else if (outcome === 'success' && (verificationStatus === 'tests_passed' || verificationStatus === 'calculation_verified' || (verificationStatus === 'completed_unverified' && taskSpec.requiredCapabilities.length > 0)) && toolCount >= 1 && taskSpec.requiredCapabilities.length > 0) {
     const methodLabel = verificationMethod === 'quantitative_check'
       ? 'verified quantitative calculation'
@@ -1495,11 +1653,12 @@ export function extractStructuredLearning(evidence, index = [], { repoRoot = DEF
       learningDecision = 'no_learning';
       learningReason = overlap.reason;
     } else {
-      learningDecision = 'candidate_worthy';
-      learningReason = `Extracted domain-independent ${taskDomain} (${taskSpec.taskIntent}) technique verified by ${verificationMethod}.`;
-      causalHypotheses.push(`Structured ${capsLabel} approach co-occurred with ${methodLabel}.`);
-      recommendations.push(`Reuse ${taskDomain} (${capsLabel}) verification pattern for similar ${taskSpec.taskIntent} tasks.`);
-      candidateSpec = proposed;
+      // Fail-closed authorization: heuristic overlap checks cannot verify novelty,
+      // so both 'uncertain' and apparently 'novel' proposals are routed to review.
+      learningDecision = 'needs_review';
+      learningReason = overlap.reason || `Unverified novelty (heuristic=${overlap.noveltyStatus}) vs '${overlap.overlappingSkill || 'catalog'}' (overlap=${overlap.overlapScore}, bigram=${overlap.bigramOverlap}); requires review before candidate qualification.`;
+      causalHypotheses.push(`Structured ${capsLabel} approach co-occurred with ${methodLabel}; novelty unverified.`);
+      recommendations.push(`Review ${taskDomain} (${capsLabel}) proposal against existing catalog before qualifying as a candidate.`);
     }
   } else if (verificationStatus === 'unverified' && toolUsageRole === 'primary_deliverable') {
     learningDecision = 'no_learning';
@@ -1724,25 +1883,34 @@ export function verifyAgentReflection(reflection, observed, index = [], { repoRo
     };
   }
 
-  // 7. Reject redundant/duplicate learning against existing SKILL.md instructions
+  // 7. Separate heuristic overlap detection from authorization (fail closed).
+  // Reject clear duplicates outright; route both uncertain and apparently novel
+  // proposals to human/independent novelty review while preserving research capture.
   const proposed = { title, summary, instructions, confidence: 0.6 };
   const overlap = checkInstructionOverlap(proposed, index, repoRoot);
   if (overlap.duplicateDetected) {
     return {
       accepted: false,
       status: 'rejected_redundant',
+      learningDecision: 'no_learning',
+      noveltyStatus: overlap.noveltyStatus,
+      noveltyVerified: false,
+      discoveries: (reflection.discoveries || []).map((d) => redactSensitiveText(d, 160)),
+      limitations: (reflection.limitations || []).map((l) => redactSensitiveText(l, 160)),
+      candidateSpec: null,
       reason: overlap.reason,
     };
   }
-
   return {
-    accepted: true,
-    status: 'accepted_cross_checked',
-    treatedAs: 'unverified_interpretation',
-    learningDecision: 'candidate_worthy',
+    accepted: false,
+    status: 'requires_novelty_review',
+    learningDecision: 'needs_review',
+    noveltyStatus: overlap.noveltyStatus,
+    noveltyVerified: false,
     discoveries: (reflection.discoveries || []).map((d) => redactSensitiveText(d, 160)),
     limitations: (reflection.limitations || []).map((l) => redactSensitiveText(l, 160)),
-    candidateSpec: proposed,
+    candidateSpec: null,
+    reason: overlap.reason || `Unverified novelty (heuristic=${overlap.noveltyStatus}) vs '${overlap.overlappingSkill || 'catalog'}' (overlap=${overlap.overlapScore}, bigram=${overlap.bigramOverlap}); requires review before candidate qualification.`,
   };
 }
 
@@ -1756,7 +1924,31 @@ export function loadLocalCandidates(storeDir, projectHash) {
  * Persist a learning candidate locally with privacy validation, provenance,
  * deduplication, and explicit human-approval gating (even when Arena sync is off).
  */
-export function recordLocalCandidate(storeDir, candidate, { projectHash, experienceId, confidence = 0.6, learningReason = '' }) {
+// Module-private registry of trusted novelty-authorization tokens.
+// External callers, reflection JSON, heuristic scores, and boolean flags cannot mint membership.
+const TRUSTED_NOVELTY_AUTHORIZATIONS = new WeakSet();
+
+export function recordLocalCandidate(storeDir, candidate, {
+  projectHash,
+  experienceId,
+  confidence = 0.6,
+  learningReason = '',
+  noveltyAuthorization = null,
+} = {}) {
+  if (
+    !noveltyAuthorization ||
+    typeof noveltyAuthorization !== 'object' ||
+    !TRUSTED_NOVELTY_AUTHORIZATIONS.has(noveltyAuthorization)
+  ) {
+    return {
+      recorded: false,
+      duplicate: false,
+      authorized: false,
+      status: 'rejected_missing_novelty_authorization',
+      candidate: null,
+      reason: 'Persisting a local learning candidate requires trusted novelty authorization.',
+    };
+  }
   requireThat(typeof projectHash === 'string' && /^[a-f0-9]{12}$/.test(projectHash), 'Invalid projectHash');
   assertSafeText(candidate.title, 'candidate.title');
   assertSafeText(candidate.summary, 'candidate.summary');

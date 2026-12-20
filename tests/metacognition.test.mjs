@@ -279,7 +279,31 @@ test('verifyCandidateTransfer enforces project scope, marks caller-authored file
     summary: 'Cross-check API query params and rendered CSS layout before completion.',
     instructions: 'Verify exact backend query params and run visual rendering checks.',
   });
-  recordLocalCandidate(storeDir, cand, { projectHash, experienceId: 'exp-source-1', confidence: 0.9, learningReason: 'Caught 3 defects' });
+  // Production persistence boundary rejects unauthenticated writes; seed synthetic fixture directly for transfer test
+  const unauthPersist = recordLocalCandidate(storeDir, cand, {
+    projectHash,
+    experienceId: 'exp-source-1',
+    confidence: 0.9,
+    learningReason: 'Caught 3 defects',
+    noveltyAuthorization: { verified: true, noveltyVerified: true },
+  });
+  assert.equal(unauthPersist.recorded, false);
+  assert.equal(unauthPersist.authorized, false);
+  assert.equal(unauthPersist.status, 'rejected_missing_novelty_authorization');
+  const fixtureCandFile = path.join(storeDir, 'projects', projectHash, 'candidates.jsonl');
+  fs.mkdirSync(path.dirname(fixtureCandFile), { recursive: true });
+  fs.writeFileSync(fixtureCandFile, JSON.stringify({
+    ...cand,
+    projectHash,
+    experienceId: 'exp-source-1',
+    confidence: 0.9,
+    learningReason: 'Caught 3 defects',
+    requiresHumanApproval: true,
+    autoPromoted: false,
+    arenaSynced: false,
+    progressionHistory: [{ status: cand.status || 'pending_verification', reason: 'Synthetic transfer fixture', timestamp: new Date().toISOString() }],
+    createdAt: new Date().toISOString(),
+  }) + '\n', 'utf8');
 
   const baseArt = writeArtifact(evidenceDir, 'baseline.json', {
     taskId: 'held-out-3',
@@ -492,4 +516,21 @@ test('OpenCode investigation fixes: irrelevant discovery, failed-task gaps, gap 
     instructions: 'Run VACUUM INTO a temp file, verify SHA-256 with crypto.timingSafeEqual, and restore inside BEGIN IMMEDIATE.',
   }, index, root);
   assert.equal(novelBackup.duplicateDetected, false);
+
+  // Additional negative control: encrypted VACUUM INTO + SHA-256 manifest backup remains non-duplicate
+  const novelEncryptedBackup = checkInstructionOverlap({
+    title: 'SQLite VACUUM INTO snapshot backup with SHA-256 manifest and AES-GCM encryption',
+    summary: 'Export point-in-time SQLite backups via VACUUM INTO, compute SHA-256 digest manifests, and encrypt archives with AES-256-GCM.',
+    instructions: 'Execute VACUUM INTO a temp archive, write a SHA-256 checksum manifest, encrypt with AES-256-GCM, and verify digest before restore.',
+  }, index, root);
+  assert.equal(novelEncryptedBackup.duplicateDetected, false);
+
+  // Positive control: genuine duplicate restating node-sqlite-web-app WAL-safe restore guidance is caught
+  const duplicateRestore = checkInstructionOverlap({
+    title: 'Node.js SQLite WAL-safe backup restore and session invalidation',
+    summary: 'Use PRAGMA wal_checkpoint(TRUNCATE), PRAGMA integrity_check, atomic rename swap, and rotate HMAC secret on restore.',
+    instructions: 'Remove stale -wal/-shm sidecars, swap staged file atomically via rename, and rotate the HMAC signing secret on every restore.',
+  }, index, root);
+  assert.equal(duplicateRestore.duplicateDetected, true);
+  assert.equal(duplicateRestore.overlappingSkill, 'node-sqlite-web-app');
 });

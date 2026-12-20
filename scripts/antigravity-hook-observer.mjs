@@ -643,10 +643,13 @@ export async function handleAntigravityHook({
           }, index, { repoRoot: REPO_ROOT })
         : { accepted: false, status: parsedReflection.invalid || 'none' };
 
-      const finalLearningDecision = reflectionCheck.accepted
+      const reflectionOverridesDecision = reflectionCheck.accepted ||
+        reflectionCheck.status === 'requires_novelty_review' ||
+        reflectionCheck.status === 'rejected_redundant';
+      const finalLearningDecision = reflectionOverridesDecision
         ? reflectionCheck.learningDecision
         : learning.learningDecision;
-      const finalCandidateSpec = reflectionCheck.accepted
+      const finalCandidateSpec = reflectionOverridesDecision
         ? reflectionCheck.candidateSpec
         : learning.candidateSpec;
 

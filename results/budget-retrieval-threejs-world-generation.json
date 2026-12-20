@@ -1,0 +1,46 @@
+{
+  "generatedAt": "2026-12-20T10:42:28.149Z",
+  "query": "threejs-world-generation",
+  "budgetTokens": 4000,
+  "budgetBytes": 16000,
+  "limit": 5,
+  "filters": {},
+  "candidatesExamined": 1,
+  "metrics": {
+    "filesystemBytesRead": 8807,
+    "catalogProcessingBytes": 3997526,
+    "modelFacingOutputBytes": 8807,
+    "estimatedModelContextTokens": 2202,
+    "retrievalLatencyMs": 7648.45
+  },
+  "selected": [
+    {
+      "name": "threejs-world-generation",
+      "kind": "skill",
+      "activation": "reference",
+      "entryPoint": "skills/threejs-world-generation/SKILL.md",
+      "bytes": 8807,
+      "tokens": 2202,
+      "requiredDeps": [
+        "SKILL.md"
+      ],
+      "description": "Build deterministic, editable, free-viewpoint Three.js worlds from text or structured briefs. Use for cinematic 3D terrain, semantic regions, procedural biomes, explicit landmarks, environmental scattering, camera fly-throughs, world diagnostics, or requests for a real 3D environment rather than generated 2D footage. Integrates OpenMontage's threejs_world tool with HyperFrames; do not use for a single isolated 3D object or a flat parallax scene."
+    }
+  ],
+  "skipped": [],
+  "loadedResources": [
+    {
+      "skill": "threejs-world-generation",
+      "path": "SKILL.md",
+      "fullPath": "C:\\Users\\78588\\.local\\share\\opencode\\worktree\\2c8d35\\lucky-falcon\\skills\\threejs-world-generation\\SKILL.md",
+      "bytes": 8807,
+      "tokens": 2202
+    }
+  ],
+  "totalBytes": 8807,
+  "totalTokens": 2202,
+  "withinBudget": true,
+  "abstained": false,
+  "abstainReason": null,
+  "estimateNote": "context-size heuristic (chars/4), not actual model token count"
+}

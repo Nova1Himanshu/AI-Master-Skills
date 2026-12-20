@@ -1,0 +1,57 @@
+{
+  "generatedAt": "2026-12-20T10:41:19.367Z",
+  "query": "threejs game",
+  "budgetTokens": 4000,
+  "budgetBytes": 16000,
+  "limit": 5,
+  "filters": {},
+  "candidatesExamined": 2,
+  "metrics": {
+    "filesystemBytesRead": 23412,
+    "catalogProcessingBytes": 3997526,
+    "modelFacingOutputBytes": 11922,
+    "estimatedModelContextTokens": 2981,
+    "retrievalLatencyMs": 7753.24
+  },
+  "selected": [
+    {
+      "name": "threejs-scene-setup",
+      "kind": "skill",
+      "activation": "manual",
+      "entryPoint": "skills/threejs-scene-setup/SKILL.md",
+      "bytes": 11922,
+      "tokens": 2981,
+      "requiredDeps": [
+        "SKILL.md"
+      ],
+      "description": "Sets up and debugs a plain three.js r187 game or 3D scene: import maps, Scene, PerspectiveCamera and WebGLRenderer, setAnimationLoop with Timer, resize, OrbitControls and WebGPURenderer. Use on \"Failed to resolve module specifier three\", a black canvas or nothing animating. Not for GLB loading (`threejs-gltf-loading`), materials (`threejs-materials-lighting`) or React Three Fiber."
+    }
+  ],
+  "skipped": [
+    {
+      "name": "pixijs-rendering",
+      "entryPoint": "skills/pixijs-rendering/SKILL.md",
+      "bytes": 11490,
+      "tokens": 2873,
+      "reason": "required-dependency closure exceeds token budget",
+      "requiredDeps": [
+        "SKILL.md"
+      ]
+    }
+  ],
+  "loadedResources": [
+    {
+      "skill": "threejs-scene-setup",
+      "path": "SKILL.md",
+      "fullPath": "C:\\Users\\78588\\.local\\share\\opencode\\worktree\\2c8d35\\lucky-falcon\\skills\\threejs-scene-setup\\SKILL.md",
+      "bytes": 11922,
+      "tokens": 2981
+    }
+  ],
+  "totalBytes": 11922,
+  "totalTokens": 2981,
+  "withinBudget": true,
+  "abstained": false,
+  "abstainReason": null,
+  "estimateNote": "context-size heuristic (chars/4), not actual model token count"
+}

@@ -1,0 +1,96 @@
+{
+  "generatedAt": "2026-12-20T10:41:10.868Z",
+  "query": "build",
+  "budgetTokens": 4000,
+  "budgetBytes": 16000,
+  "limit": 5,
+  "filters": {},
+  "candidatesExamined": 5,
+  "metrics": {
+    "filesystemBytesRead": 42580,
+    "catalogProcessingBytes": 3997526,
+    "modelFacingOutputBytes": 11213,
+    "estimatedModelContextTokens": 2804,
+    "retrievalLatencyMs": 7949.52
+  },
+  "selected": [
+    {
+      "name": "unity-build-pipeline",
+      "kind": "skill",
+      "activation": "manual",
+      "entryPoint": "skills/unity-build-pipeline/SKILL.md",
+      "bytes": 8840,
+      "tokens": 2210,
+      "requiredDeps": [
+        "SKILL.md"
+      ],
+      "description": "Builds and ships Unity 6.3 LTS players: Build Profiles, IL2CPP vs Mono, managed stripping with link.xml, scripted BuildPlayer, Addressables and CI or headless builds. Use when automating a Unity build or MissingMethodException appears only in the player. Not for a build that is too big (`unity-build-size`) or store uploads (`steam-publish`, `itch-publish`)."
+    },
+    {
+      "name": "character-rigging",
+      "kind": "skill",
+      "activation": "manual",
+      "entryPoint": "skills/character-rigging/SKILL.md",
+      "bytes": 2373,
+      "tokens": 594,
+      "requiredDeps": [
+        "SKILL.md"
+      ],
+      "description": "Build data-driven 2D character rigs for local animation: parts, pivots, layers, constraints, views, and reusable rig packages."
+    }
+  ],
+  "skipped": [
+    {
+      "name": "unity-build-size",
+      "entryPoint": "skills/unity-build-size/SKILL.md",
+      "bytes": 12923,
+      "tokens": 3231,
+      "reason": "required-dependency closure exceeds token budget",
+      "requiredDeps": [
+        "SKILL.md"
+      ]
+    },
+    {
+      "name": "create-external-bot-integration",
+      "entryPoint": "skills/create-external-bot-integration/SKILL.md",
+      "bytes": 9637,
+      "tokens": 2410,
+      "reason": "required-dependency closure exceeds token budget",
+      "requiredDeps": [
+        "SKILL.md"
+      ]
+    },
+    {
+      "name": "threejs-world-generation",
+      "entryPoint": "skills/threejs-world-generation/SKILL.md",
+      "bytes": 8807,
+      "tokens": 2202,
+      "reason": "required-dependency closure exceeds token budget",
+      "requiredDeps": [
+        "SKILL.md"
+      ]
+    }
+  ],
+  "loadedResources": [
+    {
+      "skill": "unity-build-pipeline",
+      "path": "SKILL.md",
+      "fullPath": "C:\\Users\\78588\\.local\\share\\opencode\\worktree\\2c8d35\\lucky-falcon\\skills\\unity-build-pipeline\\SKILL.md",
+      "bytes": 8840,
+      "tokens": 2210
+    },
+    {
+      "skill": "character-rigging",
+      "path": "SKILL.md",
+      "fullPath": "C:\\Users\\78588\\.local\\share\\opencode\\worktree\\2c8d35\\lucky-falcon\\skills\\character-rigging\\SKILL.md",
+      "bytes": 2373,
+      "tokens": 594
+    }
+  ],
+  "totalBytes": 11213,
+  "totalTokens": 2804,
+  "withinBudget": true,
+  "abstained": false,
+  "abstainReason": null,
+  "estimateNote": "context-size heuristic (chars/4), not actual model token count"
+}

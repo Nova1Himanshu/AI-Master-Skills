@@ -1,0 +1,66 @@
+{
+  "generatedAt": "2026-12-20T11:53:27.320Z",
+  "query": "using-git-worktrees",
+  "budgetTokens": 1827,
+  "budgetBytes": 7308,
+  "limit": 5,
+  "filters": {},
+  "candidatesExamined": 4,
+  "metrics": {
+    "filesystemBytesRead": 0,
+    "catalogProcessingBytes": 3997526,
+    "modelFacingOutputBytes": 0,
+    "estimatedModelContextTokens": 0,
+    "retrievalLatencyMs": 6974.3
+  },
+  "selected": [],
+  "skipped": [
+    {
+      "name": "using-git-worktrees",
+      "entryPoint": "skills/using-git-worktrees/SKILL.md",
+      "bytes": 7311,
+      "tokens": 1828,
+      "reason": "required-dependency closure exceeds token budget",
+      "requiredDeps": [
+        "SKILL.md"
+      ]
+    },
+    {
+      "name": "executing-plans",
+      "entryPoint": "skills/executing-plans/SKILL.md",
+      "bytes": 18948,
+      "tokens": 4737,
+      "reason": "required-dependency closure exceeds token budget",
+      "requiredDeps": [
+        "SKILL.md"
+      ]
+    },
+    {
+      "name": "subagent-driven-development",
+      "entryPoint": "skills/subagent-driven-development/SKILL.md",
+      "bytes": 22834,
+      "tokens": 5709,
+      "reason": "required-dependency closure exceeds token budget",
+      "requiredDeps": [
+        "SKILL.md"
+      ]
+    },
+    {
+      "name": "writing-plans",
+      "entryPoint": "skills/writing-plans/SKILL.md",
+      "bytes": 10810,
+      "tokens": 2703,
+      "reason": "required-dependency closure exceeds token budget",
+      "requiredDeps": [
+        "SKILL.md"
+      ]
+    }
+  ],
+  "loadedResources": [],
+  "totalBytes": 0,
+  "totalTokens": 0,
+  "withinBudget": true,
+  "abstained": true,
+  "abstainReason": "no candidate required-dependency closure fits the budget; best match \"using-git-worktrees\" requires 1828 est tokens / 7311 bytes, budget is 1827 est tokens / 7308 bytes",
+  "estimateNote": "context-size heuristic (chars/4), not actual model token count"
+}

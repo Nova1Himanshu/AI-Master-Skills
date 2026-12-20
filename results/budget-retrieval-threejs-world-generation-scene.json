@@ -1,0 +1,36 @@
+{
+  "generatedAt": "2026-12-20T10:30:31.186Z",
+  "query": "threejs world generation scene",
+  "budgetTokens": 5,
+  "budgetBytes": 20,
+  "limit": 5,
+  "filters": {},
+  "candidatesExamined": 1,
+  "metrics": {
+    "filesystemBytesRead": 8807,
+    "catalogProcessingBytes": 3997526,
+    "modelFacingOutputBytes": 0,
+    "estimatedModelContextTokens": 0,
+    "retrievalLatencyMs": 13283.78
+  },
+  "selected": [],
+  "skipped": [
+    {
+      "name": "threejs-world-generation",
+      "entryPoint": "skills/threejs-world-generation/SKILL.md",
+      "bytes": 8807,
+      "tokens": 2202,
+      "reason": "required-dependency closure exceeds token budget",
+      "requiredDeps": [
+        "SKILL.md"
+      ]
+    }
+  ],
+  "loadedResources": [],
+  "totalBytes": 0,
+  "totalTokens": 0,
+  "withinBudget": true,
+  "abstained": true,
+  "abstainReason": "no candidate required-dependency closure fits the budget; best match \"threejs-world-generation\" requires 2202 est tokens / 8807 bytes, budget is 5 est tokens / 20 bytes",
+  "estimateNote": "context-size heuristic (chars/4), not actual model token count"
+}

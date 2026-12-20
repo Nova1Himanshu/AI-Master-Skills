@@ -1,0 +1,57 @@
+{
+  "generatedAt": "2026-12-20T10:40:34.545Z",
+  "query": "pygame",
+  "budgetTokens": 4000,
+  "budgetBytes": 16000,
+  "limit": 5,
+  "filters": {},
+  "candidatesExamined": 2,
+  "metrics": {
+    "filesystemBytesRead": 35333,
+    "catalogProcessingBytes": 3997526,
+    "modelFacingOutputBytes": 8492,
+    "estimatedModelContextTokens": 2123,
+    "retrievalLatencyMs": 8246.26
+  },
+  "selected": [
+    {
+      "name": "pygame-core",
+      "kind": "skill",
+      "activation": "reference",
+      "entryPoint": "skills/pygame-core/SKILL.md",
+      "bytes": 8492,
+      "tokens": 2123,
+      "requiredDeps": [
+        "SKILL.md"
+      ],
+      "description": "Builds and debugs 2D games in Python with pygame-ce (imported as pygame): the event-update-draw loop, delta time, Surfaces and Rects, Sprite groups and headless tests. Use when code imports pygame, or a window says not responding, speed differs per PC or pygame and pygame-ce conflict. Not for engine-neutral input or saves (`input-systems`, `save-systems`) or jump feel (`platformer`)."
+    }
+  ],
+  "skipped": [
+    {
+      "name": "gamedev-router",
+      "entryPoint": "skills/gamedev-router/SKILL.md",
+      "bytes": 26841,
+      "tokens": 6711,
+      "reason": "required-dependency closure exceeds token budget",
+      "requiredDeps": [
+        "SKILL.md"
+      ]
+    }
+  ],
+  "loadedResources": [
+    {
+      "skill": "pygame-core",
+      "path": "SKILL.md",
+      "fullPath": "C:\\Users\\78588\\.local\\share\\opencode\\worktree\\2c8d35\\lucky-falcon\\skills\\pygame-core\\SKILL.md",
+      "bytes": 8492,
+      "tokens": 2123
+    }
+  ],
+  "totalBytes": 8492,
+  "totalTokens": 2123,
+  "withinBudget": true,
+  "abstained": false,
+  "abstainReason": null,
+  "estimateNote": "context-size heuristic (chars/4), not actual model token count"
+}

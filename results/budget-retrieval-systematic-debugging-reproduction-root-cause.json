@@ -1,0 +1,46 @@
+{
+  "generatedAt": "2026-12-20T10:29:34.580Z",
+  "query": "systematic debugging reproduction root cause",
+  "budgetTokens": 4000,
+  "budgetBytes": 16000,
+  "limit": 5,
+  "filters": {},
+  "candidatesExamined": 1,
+  "metrics": {
+    "filesystemBytesRead": 10120,
+    "catalogProcessingBytes": 3997526,
+    "modelFacingOutputBytes": 10120,
+    "estimatedModelContextTokens": 2530,
+    "retrievalLatencyMs": 15629.05
+  },
+  "selected": [
+    {
+      "name": "systematic-debugging",
+      "kind": "skill",
+      "activation": "manual",
+      "entryPoint": "skills/systematic-debugging/SKILL.md",
+      "bytes": 10120,
+      "tokens": 2530,
+      "requiredDeps": [
+        "SKILL.md"
+      ],
+      "description": "Use when encountering any bug, test failure, or unexpected behavior, before proposing fixes"
+    }
+  ],
+  "skipped": [],
+  "loadedResources": [
+    {
+      "skill": "systematic-debugging",
+      "path": "SKILL.md",
+      "fullPath": "C:\\Users\\78588\\.local\\share\\opencode\\worktree\\2c8d35\\lucky-falcon\\skills\\systematic-debugging\\SKILL.md",
+      "bytes": 10120,
+      "tokens": 2530
+    }
+  ],
+  "totalBytes": 10120,
+  "totalTokens": 2530,
+  "withinBudget": true,
+  "abstained": false,
+  "abstainReason": null,
+  "estimateNote": "context-size heuristic (chars/4), not actual model token count"
+}

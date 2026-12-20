@@ -1,0 +1,40 @@
+{
+  "generatedAt": "2026-12-20T10:31:12.379Z",
+  "query": "pr gardening readiness check",
+  "budgetTokens": 10,
+  "budgetBytes": 40,
+  "limit": 5,
+  "filters": {},
+  "candidatesExamined": 1,
+  "metrics": {
+    "filesystemBytesRead": 41247,
+    "catalogProcessingBytes": 3997526,
+    "modelFacingOutputBytes": 0,
+    "estimatedModelContextTokens": 0,
+    "retrievalLatencyMs": 19452.81
+  },
+  "selected": [],
+  "skipped": [
+    {
+      "name": "pr-gardening",
+      "entryPoint": "skills/pr-gardening/SKILL.md",
+      "bytes": 41247,
+      "tokens": 10313,
+      "reason": "required-dependency closure exceeds token budget",
+      "requiredDeps": [
+        "SKILL.md",
+        "scripts/render-report.mjs",
+        "scripts/lib.mjs",
+        "scripts/find-candidates.mjs",
+        "scripts/check-readiness.mjs"
+      ]
+    }
+  ],
+  "loadedResources": [],
+  "totalBytes": 0,
+  "totalTokens": 0,
+  "withinBudget": true,
+  "abstained": true,
+  "abstainReason": "no candidate required-dependency closure fits the budget; best match \"pr-gardening\" requires 10312 est tokens / 41247 bytes, budget is 10 est tokens / 40 bytes",
+  "estimateNote": "context-size heuristic (chars/4), not actual model token count"
+}

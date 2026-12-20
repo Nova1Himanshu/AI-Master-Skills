@@ -298,12 +298,10 @@ test('hook observer understands successful CSV task from transcript, persists lo
   assert.deepEqual(records[0].catalogUsage.applied, []);
   assert.deepEqual(records[0].catalogUsage.demonstrablyUseful, []);
 
-  // Candidate is persisted locally even without Arena URL/token, and deduplicated on repeat
+  // Unverified novelty is routed to review rather than auto-qualified as a local candidate
+  assert.ok(records[0].observation.includes('learning=needs_review'));
   const candidates = loadLocalCandidates(storeDir, projectHash);
-  assert.equal(candidates.length, 1);
-  assert.equal(candidates[0].requiresHumanApproval, true);
-  assert.equal(candidates[0].autoPromoted, false);
-  assert.equal(candidates[0].arenaSynced, false);
+  assert.equal(candidates.length, 0);
 });
 
 test('hook observer handles failed tasks, mixed outcomes, irrelevant observations, and malicious input', async (t) => {
@@ -368,7 +366,7 @@ test('hook observer handles failed tasks, mixed outcomes, irrelevant observation
 
   assert.equal(recRec.outcome, 'success');
   assert.equal(recRec.verificationStatus, 'tests_passed');
-  assert.ok(recRec.observation.includes('learning=candidate_worthy'));
+  assert.ok(recRec.observation.includes('learning=needs_review'));
 
   assert.equal(trivialRec.outcome, 'success');
   assert.ok(trivialRec.observation.includes('learning=no_learning'));
@@ -377,9 +375,9 @@ test('hook observer handles failed tasks, mixed outcomes, irrelevant observation
   assert.ok(!malRec.taskSummary.includes('user@example.com'));
   assert.ok(!malRec.taskSummary.includes('C:\\Users\\alice'));
 
-  // Only fail-1 and rec-1 should have produced local candidates (2 total, not 5)
+  // Fail-closed persistence authorization: none of the 5 sessions may auto-persist a local candidate
   const candidates = loadLocalCandidates(storeDir, projectHash);
-  assert.equal(candidates.length, 2);
+  assert.equal(candidates.length, 0);
 });
 
 test('intelligent task classification, hybrid retrieval evaluation, instruction-level deduplication, and causal guards', async (t) => {
@@ -477,10 +475,9 @@ test('intelligent task classification, hybrid retrieval evaluation, instruction-
   assert.equal(records[0].metrics.retrievalTokens, 0);
   assert.ok(records[0].observation.includes('causal_verified=false'));
 
+  assert.ok(records[0].observation.includes('learning=needs_review'));
   const cands = loadLocalCandidates(storeDir, projectHash);
-  assert.equal(cands.length, 1);
-  assert.ok(cands[0].title.includes('data-analysis (implement)'));
-  assert.ok(!cands[0].title.includes('testing-verification'));
+  assert.equal(cands.length, 0);
 
   // 5. Verify prompt-injection text in user input cannot bypass redaction or inject unsafe keys
   const injRes = extractStructuredLearning({
@@ -638,10 +635,12 @@ test('agent-native reflection cross-checks against observed evidence, rejects co
 
   const recs = loadProjectExperiences(storeDir, projectHash);
   assert.equal(recs.length, 1);
-  assert.ok(recs[0].observation.includes('reflection=accepted_cross_checked'));
+  assert.ok(recs[0].observation.includes('reflection=requires_novelty_review'));
+  assert.ok(recs[0].observation.includes('learning=needs_review'));
+  assert.ok(recs[0].discoveries.includes('Case-only key differences caused false missing-item reports before normalization'));
+  assert.ok(recs[0].limitations.includes('Assumes single-warehouse SKU uniqueness after case folding'));
   const cands = loadLocalCandidates(storeDir, projectHash);
-  assert.equal(cands.length, 1);
-  assert.equal(cands[0].title, 'Normalize reconciliation keys before duplicate aggregation');
+  assert.equal(cands.length, 0); // Unverified novelty must not auto-qualify as a candidate
 
   // 2. Non-programming task with explicit no_learning reflection preserved + discoveries/limitations saved without promotion
   const nonProgReflection = {
@@ -665,7 +664,7 @@ test('agent-native reflection cross-checks against observed evidence, rejects co
   assert.equal(nonProgRec.verificationTier, 'completed_unverified');
   assert.ok(nonProgRec.discoveries.includes('Small manufacturers prefer phone follow-ups over cold email'));
   assert.ok(nonProgRec.limitations.includes('Synthetic sample without field interviews'));
-  assert.equal(loadLocalCandidates(storeDir, projectHash).length, 1); // No candidate promoted for no_learning!
+  assert.equal(loadLocalCandidates(storeDir, projectHash).length, 0); // No candidate promoted for no_learning or unverified novelty!
 
   // 3. Rejections: contradiction, unobserved skill, generic advice, redundant, and unsafe
   const baseObserved = {
@@ -827,4 +826,224 @@ test('security regressions: trusted transcript roots, consent project binding, c
   const fullDel = deleteProjectExperiences(storeDir, { projectId, actorId: 'human-1' });
   assert.equal(fullDel.approvedRemoved, 1);
   assert.equal(fullDel.rejectedRemoved, 1);
+});
+
+test('hook observer does not fall back to candidate_worthy when reflection novelty is unresolved or redundant', async (t) => {
+  const storeDir = stage(t);
+  const transcriptDir = stage(t);
+  const projectId = 'hook-override-guard';
+  const projectHash = hashIdentifier(projectId);
+  setConsent(storeDir, { projectId, actorId: 'dev', optedIn: true });
+
+  const reflection = {
+    domain: 'software',
+    intent: 'implementation',
+    outcome: 'success',
+    learningDecision: 'candidate_worthy',
+    techniqueTitle: 'Custom persistence workflow notes',
+    techniqueSummary: 'Flush WAL logs before replacing database files, inspect integrity on staged copies, drop stale sidecars, rename atomically, and rotate signing keys.'.split(/\s+/).map((w, i) => `${w} UnrelTok${i + 1}`).join(' '),
+    techniqueInstructions: 'Truncate the WAL first, verify database integrity and foreign keys on a staged copy, delete old sidecar files, atomically swap via rename, and rotate HMAC secrets.'.split(/\s+/).map((w, i) => `${w} UnrelTok${i + 1}`).join(' '),
+    discoveries: ['Interleaved paraphrase probe on recovered failure session'],
+    limitations: ['Synthetic test only'],
+  };
+  const transcriptPath = path.join(transcriptDir, 'recovered-interleaved.jsonl');
+  fs.writeFileSync(transcriptPath, [
+    JSON.stringify({ step_index: 0, type: 'USER_INPUT', content: 'Fix SQLite restore tests and keep sessions invalidated.' }),
+    JSON.stringify({ step_index: 1, type: 'GENERIC', content: 'Command exited with code 1.\nℹ tests 2\nℹ pass 1\nℹ fail 1' }),
+    JSON.stringify({ step_index: 2, type: 'GENERIC', content: 'Command exited with code 0.\nℹ tests 2\nℹ pass 2\nℹ fail 0' }),
+    JSON.stringify({ step_index: 3, type: 'PLANNER_RESPONSE', input_tokens: 800, output_tokens: 180, content: `Fixed.\n<!-- experience-reflection: ${JSON.stringify(reflection)} -->` }),
+  ].join('\n') + '\n', 'utf8');
+
+  await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'SessionStart', conversationId: 'guard-1', lastUserInput: 'Fix SQLite restore tests and keep sessions invalidated.' } });
+  await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'PostToolUse', conversationId: 'guard-1', stepIdx: 1, toolCall: { id: 'g1', name: 'write_file', args: { Path: 'src/restore.mjs' } } } });
+  await handleAntigravityHook({ storeDir, projectId, trustedTranscriptDirs: [transcriptDir], payload: { hookEventName: 'Stop', conversationId: 'guard-1', terminationReason: 'NO_TOOL_CALL', transcriptPath } });
+
+  const recs = loadProjectExperiences(storeDir, projectHash);
+  assert.equal(recs.length, 1);
+  assert.ok(recs[0].observation.includes('reflection=requires_novelty_review'));
+  assert.ok(recs[0].observation.includes('learning=needs_review'));
+  assert.ok(recs[0].discoveries.includes('Interleaved paraphrase probe on recovered failure session'));
+  assert.equal(loadLocalCandidates(storeDir, projectHash).length, 0);
+});
+
+test('persistence boundary rejects forged authorization and all 6 fallback paths preserve research records with zero candidates', async (t) => {
+  const storeDir = stage(t);
+  const transcriptDir = stage(t);
+  const projectId = 'persistence-auth-6-paths';
+  const projectHash = hashIdentifier(projectId);
+  setConsent(storeDir, { projectId, actorId: 'dev', optedIn: true });
+
+  // A. Direct recordLocalCandidate calls with missing or forged authorization must fail closed
+  const { recordLocalCandidate } = await import('../portability/experience-engine.mjs');
+  const directCand = generateCandidate({ key: 'direct::auth', action: 'new-skill', targetSkill: null }, index, {
+    title: 'Direct forged authorization probe',
+    summary: 'Attempts to persist a candidate directly with forged caller flags.',
+    instructions: 'Should never be persisted without trusted novelty authorization.',
+  });
+  for (const bogusAuth of [null, undefined, true, 'approved', { verified: true, noveltyVerified: true, learningDecision: 'candidate_worthy' }]) {
+    const res = recordLocalCandidate(storeDir, directCand, {
+      projectHash,
+      experienceId: 'exp-forged',
+      confidence: 0.99,
+      learningReason: 'forged',
+      noveltyAuthorization: bogusAuth,
+    });
+    assert.equal(res.recorded, false);
+    assert.equal(res.authorized, false);
+    assert.equal(res.status, 'rejected_missing_novelty_authorization');
+  }
+  assert.equal(loadLocalCandidates(storeDir, projectHash).length, 0);
+
+  // B. All 6 fallback paths (failure, retry, recovery) x (no reflection, malformed reflection)
+  const malformedComment = '<!-- experience-reflection: {not-valid-json -->';
+  const cases = [
+    {
+      id: 'fb-fail-none',
+      lines: [
+        JSON.stringify({ step_index: 0, type: 'USER_INPUT', content: 'Fix failing parser test suite.' }),
+        JSON.stringify({ step_index: 1, type: 'GENERIC', content: 'Command exited with code 1.\nℹ tests 3\nℹ pass 1\nℹ fail 2' }),
+        JSON.stringify({ step_index: 2, type: 'PLANNER_RESPONSE', input_tokens: 400, output_tokens: 100, content: 'Failed to fix parser.' }),
+      ],
+      tools: [{ name: 'run_command', args: { CommandLine: 'npm test' }, error: 'exit status 1' }],
+      stopReason: 'ERROR',
+      stopError: 'Test suite failed',
+    },
+    {
+      id: 'fb-fail-malformed',
+      lines: [
+        JSON.stringify({ step_index: 0, type: 'USER_INPUT', content: 'Fix failing auth test suite.' }),
+        JSON.stringify({ step_index: 1, type: 'GENERIC', content: 'Command exited with code 1.\nℹ tests 3\nℹ pass 0\nℹ fail 3' }),
+        JSON.stringify({ step_index: 2, type: 'PLANNER_RESPONSE', input_tokens: 420, output_tokens: 110, content: `Failed.\n${malformedComment}` }),
+      ],
+      tools: [{ name: 'run_command', args: { CommandLine: 'npm test' }, error: 'exit status 1' }],
+      stopReason: 'ERROR',
+      stopError: 'Test suite failed',
+    },
+    {
+      id: 'fb-retry-none',
+      lines: [
+        JSON.stringify({ step_index: 0, type: 'USER_INPUT', content: 'Stabilize flaky query retry script.' }),
+        JSON.stringify({ step_index: 1, type: 'GENERIC', content: 'Command exited with code 1.\nℹ tests 2\nℹ pass 1\nℹ fail 1' }),
+        JSON.stringify({ step_index: 2, type: 'GENERIC', content: 'Command exited with code 1.\nℹ tests 2\nℹ pass 1\nℹ fail 1' }),
+        JSON.stringify({ step_index: 3, type: 'PLANNER_RESPONSE', input_tokens: 500, output_tokens: 120, content: 'Still retrying.' }),
+      ],
+      tools: [
+        { name: 'run_command', args: { CommandLine: 'npm test' }, error: 'exit status 1' },
+        { name: 'run_command', args: { CommandLine: 'npm test' }, error: 'exit status 1' },
+        { name: 'edit_file', args: { Path: 'src/query.mjs' } },
+      ],
+      stopReason: 'NO_TOOL_CALL',
+    },
+    {
+      id: 'fb-retry-malformed',
+      lines: [
+        JSON.stringify({ step_index: 0, type: 'USER_INPUT', content: 'Stabilize flaky cache retry script.' }),
+        JSON.stringify({ step_index: 1, type: 'GENERIC', content: 'Command exited with code 1.\nℹ tests 2\nℹ pass 1\nℹ fail 1' }),
+        JSON.stringify({ step_index: 2, type: 'GENERIC', content: 'Command exited with code 1.\nℹ tests 2\nℹ pass 1\nℹ fail 1' }),
+        JSON.stringify({ step_index: 3, type: 'PLANNER_RESPONSE', input_tokens: 510, output_tokens: 130, content: `Done.\n${malformedComment}` }),
+      ],
+      tools: [
+        { name: 'run_command', args: { CommandLine: 'npm test' }, error: 'exit status 1' },
+        { name: 'run_command', args: { CommandLine: 'npm test' }, error: 'exit status 1' },
+        { name: 'edit_file', args: { Path: 'src/cache.mjs' } },
+      ],
+      stopReason: 'NO_TOOL_CALL',
+    },
+    {
+      id: 'fb-recovery-none',
+      lines: [
+        JSON.stringify({ step_index: 0, type: 'USER_INPUT', content: 'Recover broken SQLite migration tests.' }),
+        JSON.stringify({ step_index: 1, type: 'GENERIC', content: 'Command exited with code 1.\nℹ tests 2\nℹ pass 1\nℹ fail 1' }),
+        JSON.stringify({ step_index: 2, type: 'GENERIC', content: 'Command exited with code 0.\nℹ tests 2\nℹ pass 2\nℹ fail 0' }),
+        JSON.stringify({ step_index: 3, type: 'PLANNER_RESPONSE', input_tokens: 600, output_tokens: 150, content: 'Recovered.' }),
+      ],
+      tools: [{ name: 'edit_file', args: { Path: 'src/migrate.mjs' } }],
+      stopReason: 'NO_TOOL_CALL',
+    },
+    {
+      id: 'fb-recovery-malformed',
+      lines: [
+        JSON.stringify({ step_index: 0, type: 'USER_INPUT', content: 'Recover broken SQLite index tests.' }),
+        JSON.stringify({ step_index: 1, type: 'GENERIC', content: 'Command exited with code 1.\nℹ tests 2\nℹ pass 1\nℹ fail 1' }),
+        JSON.stringify({ step_index: 2, type: 'GENERIC', content: 'Command exited with code 0.\nℹ tests 2\nℹ pass 2\nℹ fail 0' }),
+        JSON.stringify({ step_index: 3, type: 'PLANNER_RESPONSE', input_tokens: 610, output_tokens: 160, content: `Recovered.\n${malformedComment}` }),
+      ],
+      tools: [{ name: 'edit_file', args: { Path: 'src/index.mjs' } }],
+      stopReason: 'NO_TOOL_CALL',
+    },
+  ];
+
+  for (const c of cases) {
+    const tp = path.join(transcriptDir, `${c.id}.jsonl`);
+    fs.writeFileSync(tp, c.lines.join('\n') + '\n', 'utf8');
+    const userObj = JSON.parse(c.lines[0]).content;
+    await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'SessionStart', conversationId: c.id, lastUserInput: userObj } });
+    for (let i = 0; i < c.tools.length; i += 1) {
+      await handleAntigravityHook({
+        storeDir,
+        projectId,
+        payload: {
+          hookEventName: 'PostToolUse',
+          conversationId: c.id,
+          stepIdx: i + 1,
+          toolCall: { id: `${c.id}-${i}`, name: c.tools[i].name, args: c.tools[i].args },
+          ...(c.tools[i].error ? { error: c.tools[i].error } : {}),
+        },
+      });
+    }
+    await handleAntigravityHook({
+      storeDir,
+      projectId,
+      trustedTranscriptDirs: [transcriptDir],
+      payload: {
+        hookEventName: 'Stop',
+        conversationId: c.id,
+        terminationReason: c.stopReason,
+        ...(c.stopError ? { error: c.stopError } : {}),
+        transcriptPath: tp,
+      },
+    });
+  }
+
+  const recs = loadProjectExperiences(storeDir, projectHash);
+  assert.equal(recs.length, 6);
+  for (const r of recs) {
+    assert.ok(r.evidenceSha256, 'evidenceSha256 must be preserved');
+    assert.ok(r.metrics.inputTokens > 0 && r.metrics.outputTokens > 0, 'metrics must be preserved');
+    assert.ok(!r.observation.includes('learning=candidate_worthy'), `unexpected candidate_worthy: ${r.observation}`);
+    assert.ok(
+      r.observation.includes('learning=needs_review') || r.observation.includes('learning=no_learning'),
+      `expected needs_review or no_learning, got ${r.observation}`,
+    );
+  }
+  assert.equal(loadLocalCandidates(storeDir, projectHash).length, 0);
+
+  // C. Redundant reflection rejection preserves redacted discoveries, limitations, evidence hash, and metrics
+  const dupReflection = {
+    outcome: 'success',
+    learningDecision: 'candidate_worthy',
+    techniqueTitle: 'Node.js SQLite WAL-safe backup restore and session invalidation',
+    techniqueSummary: 'Use PRAGMA wal_checkpoint(TRUNCATE), PRAGMA integrity_check, atomic rename swap, and rotate HMAC secret on restore.',
+    techniqueInstructions: 'Remove stale -wal/-shm sidecars, swap staged file atomically via rename, and rotate the HMAC signing secret on every restore.',
+    discoveries: ['Observed WAL restore checkpoint behavior under reader hold'],
+    limitations: ['Synthetic backup fixture only'],
+  };
+  const dupTp = path.join(transcriptDir, 'redundant-capture.jsonl');
+  fs.writeFileSync(dupTp, [
+    JSON.stringify({ step_index: 0, type: 'USER_INPUT', content: 'Implement SQLite WAL restore checklist.' }),
+    JSON.stringify({ step_index: 1, type: 'GENERIC', content: 'Command exited with code 0.\nℹ tests 2\nℹ pass 2\nℹ fail 0' }),
+    JSON.stringify({ step_index: 2, type: 'PLANNER_RESPONSE', input_tokens: 700, output_tokens: 140, content: `Done.\n<!-- experience-reflection: ${JSON.stringify(dupReflection)} -->` }),
+  ].join('\n') + '\n', 'utf8');
+  await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'SessionStart', conversationId: 'dup-cap', lastUserInput: 'Implement SQLite WAL restore checklist.' } });
+  await handleAntigravityHook({ storeDir, projectId, trustedTranscriptDirs: [transcriptDir], payload: { hookEventName: 'Stop', conversationId: 'dup-cap', terminationReason: 'NO_TOOL_CALL', transcriptPath: dupTp } });
+  const allRecs = loadProjectExperiences(storeDir, projectHash);
+  assert.equal(allRecs.length, 7);
+  assert.equal(loadLocalCandidates(storeDir, projectHash).length, 0);
+  const dupRec = allRecs[6];
+  assert.ok(dupRec.evidenceSha256);
+  assert.equal(dupRec.metrics.inputTokens, 700);
+  assert.equal(dupRec.metrics.outputTokens, 140);
+  assert.ok(dupRec.observation.includes('reflection=rejected_redundant'), `expected rejected_redundant, got ${dupRec.observation}`);
+  assert.ok(dupRec.discoveries.includes('Observed WAL restore checkpoint behavior under reader hold'));
+  assert.ok(dupRec.limitations.includes('Synthetic backup fixture only'));
 });
