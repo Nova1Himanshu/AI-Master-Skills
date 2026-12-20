@@ -279,7 +279,31 @@ test('verifyCandidateTransfer enforces project scope, marks caller-authored file
     summary: 'Cross-check API query params and rendered CSS layout before completion.',
     instructions: 'Verify exact backend query params and run visual rendering checks.',
   });
-  recordLocalCandidate(storeDir, cand, { projectHash, experienceId: 'exp-source-1', confidence: 0.9, learningReason: 'Caught 3 defects' });
+  // Production persistence boundary rejects unauthenticated writes; seed synthetic fixture directly for transfer test
+  const unauthPersist = recordLocalCandidate(storeDir, cand, {
+    projectHash,
+    experienceId: 'exp-source-1',
+    confidence: 0.9,
+    learningReason: 'Caught 3 defects',
+    noveltyAuthorization: { verified: true, noveltyVerified: true },
+  });
+  assert.equal(unauthPersist.recorded, false);
+  assert.equal(unauthPersist.authorized, false);
+  assert.equal(unauthPersist.status, 'rejected_missing_novelty_authorization');
+  const fixtureCandFile = path.join(storeDir, 'projects', projectHash, 'candidates.jsonl');
+  fs.mkdirSync(path.dirname(fixtureCandFile), { recursive: true });
+  fs.writeFileSync(fixtureCandFile, JSON.stringify({
+    ...cand,
+    projectHash,
+    experienceId: 'exp-source-1',
+    confidence: 0.9,
+    learningReason: 'Caught 3 defects',
+    requiresHumanApproval: true,
+    autoPromoted: false,
+    arenaSynced: false,
+    progressionHistory: [{ status: cand.status || 'pending_verification', reason: 'Synthetic transfer fixture', timestamp: new Date().toISOString() }],
+    createdAt: new Date().toISOString(),
+  }) + '\n', 'utf8');
 
   const baseArt = writeArtifact(evidenceDir, 'baseline.json', {
     taskId: 'held-out-3',

@@ -1623,37 +1623,19 @@ export function extractStructuredLearning(evidence, index = [], { repoRoot = DEF
     learningDecision = 'no_learning';
     learningReason = 'Read-only inspection task with no new reusable technique or failures.';
   } else if (outcome === 'failure' && (toolFailures.length > 0 || testsFailed || hasStopError)) {
-    learningDecision = 'candidate_worthy';
-    learningReason = 'Observed concrete execution or verification failure requiring diagnostic guidance.';
+    learningDecision = 'needs_review';
+    learningReason = 'Observed concrete execution or verification failure; routed to review without automatic candidate authorization.';
     const failSource = toolFailures[0]?.tool || (testsFailed ? 'test-suite' : 'session-execution');
     causalHypotheses.push(`Failure in ${failSource} blocked ${taskDomain} completion (${capsLabel}).`);
     recommendations.push(`Add pre-execution checks for ${failSource} before finalizing ${taskDomain} work.`);
-    candidateSpec = {
-      title: `Diagnose ${failSource} failure in ${taskDomain} (${capsLabel})`,
-      summary: redactSensitiveText(`Address ${failSource} failure during ${taskSpec.taskObjective} (${testResults.failed}/${testResults.total} tests failed, ${toolFailures.length} tool errors).`, 240),
-      instructions: `Isolate the failing ${capsLabel} case and inspect ${failSource} error output before proceeding.`,
-      confidence: 0.6,
-    };
   } else if (signalKind === 'inefficient_workflow') {
-    learningDecision = 'candidate_worthy';
-    learningReason = 'Observed repeated retries or failures before reaching resolution.';
+    learningDecision = 'needs_review';
+    learningReason = 'Observed repeated retries or failures before reaching resolution; routed to review without automatic candidate authorization.';
     causalHypotheses.push(`Multiple retries (${corrections.retryCount}) occurred before stabilizing ${capsLabel}.`);
-    candidateSpec = {
-      title: `Reduce retry loops in ${taskDomain} (${capsLabel})`,
-      summary: redactSensitiveText(`Validate ${capsLabel} assumptions early during ${taskSpec.taskObjective} to avoid ${corrections.retryCount} retry cycles.`, 240),
-      instructions: `Run targeted ${capsLabel} checks before broad edits.`,
-      confidence: 0.55,
-    };
   } else if (testsAllPassed && filesModified.length > 0 && corrections.recoveredFromFailure) {
-    learningDecision = 'candidate_worthy';
-    learningReason = 'Recovered from initial failure to verified passing tests.';
+    learningDecision = 'needs_review';
+    learningReason = 'Recovered from initial failure to verified passing tests; routed to review without automatic candidate authorization.';
     causalHypotheses.push(`Targeted fix after initial failure resolved ${capsLabel} defect.`);
-    candidateSpec = {
-      title: `Recovery pattern for ${taskDomain} (${capsLabel})`,
-      summary: redactSensitiveText(`Resolved initial failure in ${taskSpec.taskObjective} and verified ${testResults.passed}/${testResults.total} passing tests.`, 240),
-      instructions: `Reproduce the failing ${capsLabel} edge case first, apply the minimal fix, and re-run verification.`,
-      confidence: 0.75,
-    };
   } else if (outcome === 'success' && (verificationStatus === 'tests_passed' || verificationStatus === 'calculation_verified' || (verificationStatus === 'completed_unverified' && taskSpec.requiredCapabilities.length > 0)) && toolCount >= 1 && taskSpec.requiredCapabilities.length > 0) {
     const methodLabel = verificationMethod === 'quantitative_check'
       ? 'verified quantitative calculation'
@@ -1913,6 +1895,9 @@ export function verifyAgentReflection(reflection, observed, index = [], { repoRo
       learningDecision: 'no_learning',
       noveltyStatus: overlap.noveltyStatus,
       noveltyVerified: false,
+      discoveries: (reflection.discoveries || []).map((d) => redactSensitiveText(d, 160)),
+      limitations: (reflection.limitations || []).map((l) => redactSensitiveText(l, 160)),
+      candidateSpec: null,
       reason: overlap.reason,
     };
   }
@@ -1939,7 +1924,31 @@ export function loadLocalCandidates(storeDir, projectHash) {
  * Persist a learning candidate locally with privacy validation, provenance,
  * deduplication, and explicit human-approval gating (even when Arena sync is off).
  */
-export function recordLocalCandidate(storeDir, candidate, { projectHash, experienceId, confidence = 0.6, learningReason = '' }) {
+// Module-private registry of trusted novelty-authorization tokens.
+// External callers, reflection JSON, heuristic scores, and boolean flags cannot mint membership.
+const TRUSTED_NOVELTY_AUTHORIZATIONS = new WeakSet();
+
+export function recordLocalCandidate(storeDir, candidate, {
+  projectHash,
+  experienceId,
+  confidence = 0.6,
+  learningReason = '',
+  noveltyAuthorization = null,
+} = {}) {
+  if (
+    !noveltyAuthorization ||
+    typeof noveltyAuthorization !== 'object' ||
+    !TRUSTED_NOVELTY_AUTHORIZATIONS.has(noveltyAuthorization)
+  ) {
+    return {
+      recorded: false,
+      duplicate: false,
+      authorized: false,
+      status: 'rejected_missing_novelty_authorization',
+      candidate: null,
+      reason: 'Persisting a local learning candidate requires trusted novelty authorization.',
+    };
+  }
   requireThat(typeof projectHash === 'string' && /^[a-f0-9]{12}$/.test(projectHash), 'Invalid projectHash');
   assertSafeText(candidate.title, 'candidate.title');
   assertSafeText(candidate.summary, 'candidate.summary');
