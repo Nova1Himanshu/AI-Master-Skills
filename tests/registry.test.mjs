@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { stringify } from 'yaml';
-import { discover } from '../scripts/discover.mjs';
+import { discover, readIndex } from '../scripts/discover.mjs';
 
 const project = fileURLToPath(new URL('../', import.meta.url));
 const repository = 'https://github.com/example/skills';
@@ -21,6 +23,75 @@ function success(result) {
   assert.equal(result.status, 0, result.stderr);
   return result.stdout.trim();
 }
+
+test('reviewed upstream references retain provenance while using inert local basenames', () => {
+  const index = readIndex(project);
+  const references = [
+    ['paperclip-runtime-reference', 'reference', ['dependencies/package.json', 'dependencies/pnpm-lock.yaml', 'dependencies/pnpm-workspace.yaml']],
+    ['create-agent-adapter', 'reference', ['references/upstream/package.json', 'references/upstream/pnpm-workspace.yaml']],
+    ['paperclip-evals', 'reference', ['references/upstream/package.json']],
+    ['ollama-local', 'manual', ['go.mod', 'go.sum', 'version/version.go']],
+  ];
+  const recordedHash = (file) => createHash('sha256')
+    .update(fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n')).digest('hex');
+  for (const [name, activation, previousPaths] of references) {
+    const entry = index.find((skill) => skill.name === name);
+    const folder = path.join(project, 'skills', name);
+    assert.equal(entry.activation, activation);
+    assert.equal(entry.upstream.commit, activation === 'manual'
+      ? '07798c63ed74a0ec8bfec0d825b01df8350f9bdc' : '6678554a5acc0ff9a0c4b412acbab1c5586afec5');
+    assert.ok(entry.upstream.licenses.includes('MIT'));
+    assert.ok(entry.upstream.licenseFiles.length);
+    for (const license of entry.upstream.licenseFiles) {
+      assert.ok(fs.statSync(path.join(folder, license)).isFile());
+    }
+    for (const previous of previousPaths) {
+      const local = `${previous}.reference.txt`;
+      assert.equal(fs.existsSync(path.join(folder, previous)), false);
+      const resource = entry.resources.find(({ path }) => path === local);
+      assert.equal(resource.type, previous.endsWith('.go') ? 'asset' : 'dependency');
+      assert.equal(resource.source.sourcePath, previous.replace(/^(dependencies|references\/upstream)\//, ''));
+      assert.equal(resource.source.mode, '100644');
+      assert.equal(recordedHash(path.join(folder, local)), resource.source.sha256);
+      assert.ok(!entry.entryPoints.includes(previous));
+      assert.ok(entry.resources.every(({ requires }) => !requires.includes(previous)));
+    }
+    if (name === 'paperclip-runtime-reference') {
+      const workflows = entry.resources.filter(({ source }) => source?.sourcePath.startsWith('.github/workflows/'));
+      assert.equal(workflows.length, 5);
+      for (const workflow of workflows) {
+        assert.equal(workflow.path, `workflows/${path.basename(workflow.source.sourcePath)}`);
+        assert.equal(recordedHash(path.join(folder, workflow.path)), workflow.source.sha256);
+      }
+    }
+  }
+});
+
+test('native Ollama sync copies the renamed references and preserves an older installed copy', (t) => {
+  const target = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ollama-reference-sync-'));
+  t.after(() => fs.rmSync(target, { recursive: true, force: true }));
+  const sync = () => run(project, process.execPath,
+    ['scripts/skills.mjs', 'sync', 'ollama-local', '--target', target, '--apply']);
+  assert.match(success(sync()), /Installed:/);
+  assert.match(success(sync()), /Already synchronized:/);
+  const installed = path.join(target, 'ollama-local');
+  const references = ['go.mod', 'go.sum', 'version/version.go'];
+  const bytes = references.map((old) => {
+    const renamed = `${old}.reference.txt`;
+    const original = fs.readFileSync(path.join(project, 'skills/ollama-local', renamed));
+    assert.deepEqual(fs.readFileSync(path.join(installed, renamed)), original);
+    assert.equal(fs.existsSync(path.join(installed, old)), false);
+    fs.renameSync(path.join(installed, renamed), path.join(installed, old));
+    return original;
+  });
+  const existing = sync();
+  assert.notEqual(existing.status, 0);
+  assert.match(existing.stderr, /Existing skill differs/);
+  for (const [position, old] of references.entries()) {
+    assert.deepEqual(fs.readFileSync(path.join(installed, old)), bytes[position]);
+    assert.equal(fs.existsSync(path.join(installed, `${old}.reference.txt`)), false);
+  }
+});
 
 test('catalog ranking preserves entry-point priority and applies terms per resource', () => {
   const item = (path, description = '', type = 'workflow') => ({ path, description, type, capabilities: [] });

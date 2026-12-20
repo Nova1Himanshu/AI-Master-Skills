@@ -22,6 +22,28 @@ const stage = (t) => {
 };
 const plan = (profile = 'local-llm') => createPlan(root, index, { profile, id: 'fixture', selections: ['portable-agent-contract'] });
 
+test('all reviewed reference files are excluded from passive payloads', (t) => {
+  const target = stage(t);
+  const selections = [
+    'paperclip-runtime-reference:dependencies/package.json.reference.txt',
+    'paperclip-runtime-reference:dependencies/pnpm-lock.yaml.reference.txt',
+    'paperclip-runtime-reference:dependencies/pnpm-workspace.yaml.reference.txt',
+    'create-agent-adapter:references/upstream/package.json.reference.txt',
+    'create-agent-adapter:references/upstream/pnpm-workspace.yaml.reference.txt',
+    'paperclip-evals:references/upstream/package.json.reference.txt',
+    'ollama-local:go.mod.reference.txt',
+    'ollama-local:go.sum.reference.txt',
+    'ollama-local:version/version.go.reference.txt',
+  ];
+  const candidate = createPlan(root, index, { profile: 'local-llm', id: 'reference-only', selections });
+  assert.deepEqual(candidate.manifest.blocked, selections.map((selection) =>
+    `${selection.replace(':', '/')} (${selection.endsWith('.go.reference.txt') ? 'asset' : 'dependency'})`).sort());
+  assert.ok(candidate.manifest.files.length > 0);
+  assert.ok(candidate.manifest.files.every(({ type }) => type === 'license'));
+  assert.throws(() => install(candidate, target, candidate.sha256), /unsupported for passive installation/);
+  assert.deepEqual(fs.readdirSync(target), []);
+});
+
 function writeReceipt(packs, record) {
   const receipt = path.join(packs, '.update-fixture.json');
   fs.writeFileSync(receipt, JSON.stringify({ ...record, sha256: digest(JSON.stringify(record)) }, null, 2) + '\n');

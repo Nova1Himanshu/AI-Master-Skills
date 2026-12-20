@@ -10,7 +10,7 @@ licenseFiles:
 dependencies:
   - Ollama v0.40.19 Windows release for the original smoke workflow
   - Caller-selected local model; source build dependencies are recorded in
-    go.mod and go.sum
+    go.mod.reference.txt and go.sum.reference.txt
 changes: Preserved the existing local guide and added pinned technical resources.
 validation: Reviewed Git modes and exact bytes, Windows-portable paths, license
   texts, links, and notebook JSON as applicable. Hosted services, full runtimes,
@@ -28,6 +28,12 @@ catalog:
     - Codex
   verification: static
   resources:
+    version/version.go.reference.txt:
+      type: asset
+    go.sum.reference.txt:
+      type: dependency
+    go.mod.reference.txt:
+      type: dependency
     docs/api/anthropic-compatibility.mdx:
       type: documentation
       description: anthropic compatibility
@@ -434,15 +440,15 @@ fileMap:
     sourcePath: docs/windows.mdx
     mode: "100644"
     sha256: 2dd781e589836e79dfdc2f92b77f9789fd35ea2786abcf291b6c9e16154a46a2
-  go.mod:
+  go.mod.reference.txt:
     sourcePath: go.mod
     mode: "100644"
     sha256: 5ff444280fed4d3ae8ba8009736647967a58d4937b08b45e0b3e6dc9fb6fcea8
-  go.sum:
+  go.sum.reference.txt:
     sourcePath: go.sum
     mode: "100644"
     sha256: 777e3ae6f27db2625421a59d369ed4f173882268123f52eca9144faa6b6fa765
-  version/version.go:
+  version/version.go.reference.txt:
     sourcePath: version/version.go
     mode: "100644"
     sha256: ba257b479c143215239bf47a05d937ac93ae432b00dc9ade4d7d0d0a8467d440
