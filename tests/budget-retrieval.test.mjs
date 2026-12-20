@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -9,9 +10,9 @@ import { readClosureResources } from '../scripts/budget-retrieval.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 
-function runScript(script, args) {
+function runScript(script, args, cwd = root) {
   const result = spawnSync(process.execPath, [path.join(root, script), ...args], {
-    cwd: root, encoding: 'utf8', windowsHide: true,
+    cwd, encoding: 'utf8', windowsHide: true,
   });
   if (result.error) throw result.error;
   return result;
@@ -184,31 +185,53 @@ test('budget-retrieval excludes a skill when a required resource cannot be read'
     'read error must name the unreadable required resource');
 });
 
-test('budget-retrieval boundary: exact-fit closure is admitted within budget', () => {
-  // using-git-worktrees SKILL.md = 7311 bytes = 1828 tokens, no required deps.
-  // It is the smallest candidate for this query, so at budgetTokens=1828
-  // (budgetBytes=7312 >= 7311) it is admitted and withinBudget is true.
-  const budgetTokens = 1828;
+function createBudgetFixture(t, extraBytes) {
+  const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'retrieval-budget-'));
+  t.after(() => fs.rmSync(fixtureRoot, { recursive: true, force: true }));
+  const name = 'using-git-worktrees';
+  const skillDir = path.join(fixtureRoot, 'skills', name);
+  fs.mkdirSync(skillDir, { recursive: true });
+  for (const filename of ['UPSTREAM.md', 'LICENSE']) {
+    fs.copyFileSync(path.join(root, 'skills', name, filename), path.join(skillDir, filename));
+  }
+  const index = JSON.parse(fs.readFileSync(path.join(root, 'SKILL_INDEX.json'), 'utf8'));
+  index.skills = index.skills.filter((skill) => skill.name === name);
+  assert.equal(index.skills.length, 1);
+  fs.writeFileSync(path.join(fixtureRoot, 'SKILL_INDEX.json'), JSON.stringify(index));
+
+  // Write explicit LF bytes and a multibyte character to exercise UTF-8 sizing.
+  const budgetTokens = 32;
+  const budgetBytes = budgetTokens * 4;
+  const prefix = '---\nname: using-git-worktrees\ndescription: Budget fixture\n---\nCafé ';
+  const bytes = budgetBytes + extraBytes;
+  const content = prefix + 'x'.repeat(bytes - Buffer.byteLength(prefix, 'utf8'));
+  const entryPoint = path.join(skillDir, 'SKILL.md');
+  fs.writeFileSync(entryPoint, content, 'utf8');
+  assert.equal(fs.statSync(entryPoint).size, bytes);
+  return { fixtureRoot, name, budgetTokens, budgetBytes, bytes };
+}
+
+test('budget-retrieval boundary: exact-fit closure is admitted within budget', (t) => {
+  const { fixtureRoot, name, budgetTokens, budgetBytes } = createBudgetFixture(t, 0);
   const result = runScript('scripts/budget-retrieval.mjs', [
-    'using-git-worktrees', '--budget-tokens', String(budgetTokens), '--limit', '5',
-  ]);
+    name, '--budget-tokens', String(budgetTokens), '--limit', '5',
+  ], fixtureRoot);
   assert.equal(result.status, 0, result.stderr);
   const report = parseJson(result);
-  assert.ok(report.selected.length > 0, 'exact-fit closure must be selected');
+  assert.deepEqual(report.selected.map((skill) => skill.name), [name]);
   assert.ok(report.withinBudget, 'withinBudget must be true at exact fit');
-  assert.ok(report.totalBytes <= report.budgetBytes, 'total bytes must not exceed budget bytes');
-  assert.ok(report.totalTokens <= report.budgetTokens, 'reported tokens must not exceed budget');
+  assert.equal(report.totalBytes, budgetBytes);
+  assert.equal(report.totalBytes, report.budgetBytes);
+  assert.equal(report.totalTokens, budgetTokens);
+  assert.equal(report.totalTokens, report.budgetTokens);
   assert.ok(!report.abstained, 'must not abstain at exact fit');
 });
 
-test('budget-retrieval boundary: closure one byte over budget abstains', () => {
-  // using-git-worktrees SKILL.md = 7311 bytes = 1828 tokens. At
-  // budgetTokens=1827 (budgetBytes=7308 < 7311) it does not fit, and it is the
-  // smallest candidate for this query, so nothing fits -> explicit abstention.
-  const budgetTokens = 1827;
+test('budget-retrieval boundary: closure one byte over budget abstains', (t) => {
+  const { fixtureRoot, name, budgetTokens, budgetBytes, bytes } = createBudgetFixture(t, 1);
   const result = runScript('scripts/budget-retrieval.mjs', [
-    'using-git-worktrees', '--budget-tokens', String(budgetTokens), '--limit', '5',
-  ]);
+    name, '--budget-tokens', String(budgetTokens), '--limit', '5',
+  ], fixtureRoot);
   assert.equal(result.status, 0, result.stderr);
   const report = parseJson(result);
   assert.ok(report.abstained, 'closure one byte over budget must abstain');
@@ -216,4 +239,11 @@ test('budget-retrieval boundary: closure one byte over budget abstains', () => {
   assert.equal(report.totalBytes, 0);
   assert.equal(report.totalTokens, 0);
   assert.ok(report.abstainReason, 'abstain reason must be provided');
+  assert.equal(report.budgetBytes, budgetBytes);
+  assert.equal(report.budgetTokens, budgetTokens);
+  assert.equal(report.skipped.length, 1);
+  assert.equal(report.skipped[0].name, name);
+  assert.equal(report.skipped[0].bytes, bytes);
+  assert.equal(report.skipped[0].tokens, budgetTokens + 1);
+  assert.match(report.skipped[0].reason, /closure exceeds token budget/);
 });
