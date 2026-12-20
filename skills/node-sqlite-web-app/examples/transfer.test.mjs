@@ -402,3 +402,173 @@ test('safe restore rejects corrupt/incomplete backups and prevents session resur
     db.close();
   }
 });
+
+// Transfer check 7: account deletion and recreation must not reuse deleted user's session token.
+test('account deletion and recreation with the same email and id invalidates old sessions via immutable account_uid', () => {
+  const db = new DatabaseSync(':memory:');
+  const secret = crypto.randomBytes(32).toString('hex');
+  try {
+    db.exec(`
+      PRAGMA foreign_keys = ON;
+      CREATE TABLE users (
+        id INTEGER PRIMARY KEY,
+        account_uid TEXT NOT NULL UNIQUE,
+        email TEXT NOT NULL UNIQUE,
+        role TEXT NOT NULL,
+        active INTEGER NOT NULL CHECK (active IN (0, 1)),
+        token_version INTEGER NOT NULL DEFAULT 1
+      ) STRICT;
+    `);
+
+    const signWithAccountUid = (u) => {
+      const body = Buffer.from(JSON.stringify({ uid: u.id, accountUid: u.account_uid, role: u.role, ver: u.token_version, exp: 10_000 })).toString('base64url');
+      const sig = crypto.createHmac('sha256', secret).update(body).digest('base64url');
+      return `${body}.${sig}`;
+    };
+    const verifyWithAccountUid = (token, now = 1_000) => {
+      const parts = token.split('.');
+      if (parts.length !== 2) return null;
+      const expected = crypto.createHmac('sha256', secret).update(parts[0]).digest();
+      const actual = Buffer.from(parts[1], 'base64url');
+      if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) return null;
+      const claims = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
+      if (!(claims.exp > now)) return null;
+      const row = db.prepare('SELECT id, account_uid, role, active, token_version FROM users WHERE id = ?').get(claims.uid);
+      if (!row || row.active !== 1 || row.account_uid !== claims.accountUid || row.token_version !== claims.ver || row.role !== claims.role) {
+        return null;
+      }
+      return row;
+    };
+
+    const originalUid = crypto.randomUUID();
+    db.prepare('INSERT INTO users (id, account_uid, email, role, active, token_version) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(1, originalUid, 'recreated@example.invalid', 'admin', 1, 1);
+    const oldToken = signWithAccountUid(db.prepare('SELECT * FROM users WHERE id = 1').get());
+    assert.equal(verifyWithAccountUid(oldToken)?.account_uid, originalUid);
+
+    // Delete user 1 and recreate a brand-new account reusing id = 1, email, and token_version = 1.
+    const newUid = crypto.randomUUID();
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.prepare('DELETE FROM users WHERE id = ?').run(1);
+      db.prepare('INSERT INTO users (id, account_uid, email, role, active, token_version) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(1, newUid, 'recreated@example.invalid', 'viewer', 1, 1);
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+
+    // Negative control: old deleted user's token MUST fail even when id=1 and token_version=1 match.
+    assert.equal(verifyWithAccountUid(oldToken), null);
+
+    // Positive control: freshly minted token for the recreated account succeeds with its new role.
+    const newToken = signWithAccountUid(db.prepare('SELECT * FROM users WHERE id = 1').get());
+    assert.equal(verifyWithAccountUid(newToken)?.account_uid, newUid);
+    assert.equal(verifyWithAccountUid(newToken)?.role, 'viewer');
+  } finally {
+    db.close();
+  }
+});
+
+// Transfer check 8: failed account update rolls back cleanly and preserves existing valid sessions.
+test('failed password, role, or disable account update rolls back and preserves existing valid session', () => {
+  const db = new DatabaseSync(':memory:');
+  const secret = crypto.randomBytes(32).toString('hex');
+  try {
+    db.exec(`
+      PRAGMA foreign_keys = ON;
+      CREATE TABLE users (
+        id INTEGER PRIMARY KEY,
+        email TEXT NOT NULL UNIQUE,
+        role TEXT NOT NULL,
+        active INTEGER NOT NULL CHECK (active IN (0, 1)),
+        password_hash TEXT NOT NULL,
+        token_version INTEGER NOT NULL DEFAULT 1
+      ) STRICT;
+    `);
+    const origHash = hashPassword('Keep-Pass-1!');
+    db.prepare('INSERT INTO users (id, email, role, active, password_hash, token_version) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(1, 'rollback-user@example.invalid', 'staff', 1, origHash, 1);
+    const activeToken = signSession(secret, { uid: 1, role: 'staff', ver: 1, exp: 10_000 });
+    assert.equal(verifySession(db, secret, activeToken)?.role, 'staff');
+
+    const failedAccountMutation = (sql, params) => {
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const res = db.prepare(sql).run(...params);
+        assert.equal(res.changes, 1);
+        throw new Error('Audit write failed');
+      } catch (err) {
+        db.exec('ROLLBACK');
+        throw err;
+      }
+    };
+
+    assert.throws(() => failedAccountMutation('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?', [hashPassword('New-Pass-2!'), 1]), /Audit write failed/);
+    assert.throws(() => failedAccountMutation('UPDATE users SET role = ?, token_version = token_version + 1 WHERE id = ?', ['admin', 1]), /Audit write failed/);
+    assert.throws(() => failedAccountMutation('UPDATE users SET active = 0, token_version = token_version + 1 WHERE id = ?', [1]), /Audit write failed/);
+
+    const after = db.prepare('SELECT role, active, password_hash, token_version FROM users WHERE id = 1').get();
+    assert.deepEqual({ ...after }, { role: 'staff', active: 1, password_hash: origHash, token_version: 1 });
+    assert.equal(verifyPassword('Keep-Pass-1!', after.password_hash), true);
+    assert.equal(verifySession(db, secret, activeToken)?.token_version, 1);
+  } finally {
+    db.close();
+  }
+});
+
+// Transfer check 9: failed restoration leaves live DB, signing secret, epoch, and valid sessions intact.
+test('failed restoration leaves live database, secret, epoch, and existing valid sessions untouched', (t) => {
+  const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'sqlite-failed-restore-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  const livePath = path.join(dir, 'live.sqlite');
+  const corruptPath = path.join(dir, 'corrupt.sqlite');
+  const incompletePath = path.join(dir, 'incomplete.sqlite');
+
+  const sessionState = { secret: crypto.randomBytes(32).toString('hex'), epoch: 1 };
+  let db = new DatabaseSync(livePath);
+  db.exec(`
+    PRAGMA journal_mode = WAL;
+    PRAGMA foreign_keys = ON;
+    CREATE TABLE users (
+      id INTEGER PRIMARY KEY,
+      role TEXT NOT NULL,
+      active INTEGER NOT NULL CHECK (active IN (0, 1)),
+      token_version INTEGER NOT NULL DEFAULT 1
+    ) STRICT;
+    INSERT INTO users (id, role, active, token_version) VALUES (1, 'staff', 1, 1);
+    PRAGMA wal_checkpoint(TRUNCATE);
+  `);
+  const existingToken = signSession(sessionState.secret, { uid: 1, role: 'staff', ver: 1, epoch: sessionState.epoch, exp: 10_000 });
+  db.close();
+
+  fs.writeFileSync(corruptPath, 'corrupt-bytes');
+  const incDb = new DatabaseSync(incompletePath);
+  incDb.exec('CREATE TABLE other (id INTEGER PRIMARY KEY) STRICT;');
+  incDb.close();
+
+  const origSecret = sessionState.secret;
+  const origEpoch = sessionState.epoch;
+  const attemptRestore = (candidatePath) => {
+    if (!validateBackupCandidate(candidatePath, ['users'])) {
+      return { restored: false };
+    }
+    sessionState.secret = crypto.randomBytes(32).toString('hex');
+    sessionState.epoch += 1;
+    return { restored: true };
+  };
+
+  assert.deepEqual(attemptRestore(corruptPath), { restored: false });
+  assert.deepEqual(attemptRestore(incompletePath), { restored: false });
+  assert.equal(sessionState.secret, origSecret);
+  assert.equal(sessionState.epoch, origEpoch);
+
+  db = new DatabaseSync(livePath);
+  try {
+    assert.equal(verifySession(db, sessionState.secret, existingToken, { now: 1_000, currentEpoch: sessionState.epoch })?.role, 'staff');
+  } finally {
+    db.close();
+  }
+});

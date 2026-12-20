@@ -486,13 +486,20 @@ test('OpenCode investigation fixes: irrelevant discovery, failed-task gaps, gap 
   assert.equal(envBlocked.assessment.gapClassification, 'environmental_limitation');
 
   // 3. Superficial unigram overlap must not falsely reject genuinely novel backup/restore technique
-  //    (Updated after node-sqlite-web-app gained WAL-safe restore/integrity_check guidance; thresholds unchanged.)
   const novelBackup = checkInstructionOverlap({
+    title: 'SQLite VACUUM INTO snapshot backup and SHA-256 integrity-verified restore',
+    summary: 'Export point-in-time SQLite backups via VACUUM INTO + integrity_check and restore with timingSafeEqual.',
+    instructions: 'Run VACUUM INTO a temp file, verify SHA-256 with crypto.timingSafeEqual, and restore inside BEGIN IMMEDIATE.',
+  }, index, root);
+  assert.equal(novelBackup.duplicateDetected, false);
+
+  // Additional negative control: encrypted VACUUM INTO + SHA-256 manifest backup remains non-duplicate
+  const novelEncryptedBackup = checkInstructionOverlap({
     title: 'SQLite VACUUM INTO snapshot backup with SHA-256 manifest and AES-GCM encryption',
     summary: 'Export point-in-time SQLite backups via VACUUM INTO, compute SHA-256 digest manifests, and encrypt archives with AES-256-GCM.',
     instructions: 'Execute VACUUM INTO a temp archive, write a SHA-256 checksum manifest, encrypt with AES-256-GCM, and verify digest before restore.',
   }, index, root);
-  assert.equal(novelBackup.duplicateDetected, false);
+  assert.equal(novelEncryptedBackup.duplicateDetected, false);
 
   // Positive control: genuine duplicate restating node-sqlite-web-app WAL-safe restore guidance is caught
   const duplicateRestore = checkInstructionOverlap({
