@@ -1,0 +1,76 @@
+{
+  "generatedAt": "2026-12-20T10:43:04.269Z",
+  "query": "verification-before-completion",
+  "budgetTokens": 4000,
+  "budgetBytes": 16000,
+  "limit": 5,
+  "filters": {},
+  "candidatesExamined": 3,
+  "metrics": {
+    "filesystemBytesRead": 33165,
+    "catalogProcessingBytes": 3997526,
+    "modelFacingOutputBytes": 14217,
+    "estimatedModelContextTokens": 3555,
+    "retrievalLatencyMs": 7550.49
+  },
+  "selected": [
+    {
+      "name": "verification-before-completion",
+      "kind": "skill",
+      "activation": "manual",
+      "entryPoint": "skills/verification-before-completion/SKILL.md",
+      "bytes": 4097,
+      "tokens": 1025,
+      "requiredDeps": [
+        "SKILL.md"
+      ],
+      "description": "Use when about to claim work is complete, fixed, or passing, before committing or creating PRs - requires running verification commands and confirming output before making any success claims; evidence before assertions always"
+    },
+    {
+      "name": "systematic-debugging",
+      "kind": "skill",
+      "activation": "manual",
+      "entryPoint": "skills/systematic-debugging/SKILL.md",
+      "bytes": 10120,
+      "tokens": 2530,
+      "requiredDeps": [
+        "SKILL.md"
+      ],
+      "description": "Use when encountering any bug, test failure, or unexpected behavior, before proposing fixes"
+    }
+  ],
+  "skipped": [
+    {
+      "name": "executing-plans",
+      "entryPoint": "skills/executing-plans/SKILL.md",
+      "bytes": 18948,
+      "tokens": 4737,
+      "reason": "required-dependency closure exceeds token budget",
+      "requiredDeps": [
+        "SKILL.md"
+      ]
+    }
+  ],
+  "loadedResources": [
+    {
+      "skill": "verification-before-completion",
+      "path": "SKILL.md",
+      "fullPath": "C:\\Users\\78588\\.local\\share\\opencode\\worktree\\2c8d35\\lucky-falcon\\skills\\verification-before-completion\\SKILL.md",
+      "bytes": 4097,
+      "tokens": 1025
+    },
+    {
+      "skill": "systematic-debugging",
+      "path": "SKILL.md",
+      "fullPath": "C:\\Users\\78588\\.local\\share\\opencode\\worktree\\2c8d35\\lucky-falcon\\skills\\systematic-debugging\\SKILL.md",
+      "bytes": 10120,
+      "tokens": 2530
+    }
+  ],
+  "totalBytes": 14217,
+  "totalTokens": 3555,
+  "withinBudget": true,
+  "abstained": false,
+  "abstainReason": null,
+  "estimateNote": "context-size heuristic (chars/4), not actual model token count"
+}

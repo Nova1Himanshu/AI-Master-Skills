@@ -1,0 +1,46 @@
+{
+  "generatedAt": "2026-12-20T10:40:44.282Z",
+  "query": "cloudflare security code review",
+  "budgetTokens": 4000,
+  "budgetBytes": 16000,
+  "limit": 5,
+  "filters": {},
+  "candidatesExamined": 1,
+  "metrics": {
+    "filesystemBytesRead": 2186,
+    "catalogProcessingBytes": 3997526,
+    "modelFacingOutputBytes": 2186,
+    "estimatedModelContextTokens": 547,
+    "retrievalLatencyMs": 8891.04
+  },
+  "selected": [
+    {
+      "name": "cloudflare-security-review",
+      "kind": "skill",
+      "activation": "reference",
+      "entryPoint": "skills/cloudflare-security-review/SKILL.md",
+      "bytes": 2186,
+      "tokens": 547,
+      "requiredDeps": [
+        "SKILL.md"
+      ],
+      "description": "Document defensive source-code audit findings and independently review existing evidence using Cloudflare’s local JSON schemas and evidence validators."
+    }
+  ],
+  "skipped": [],
+  "loadedResources": [
+    {
+      "skill": "cloudflare-security-review",
+      "path": "SKILL.md",
+      "fullPath": "C:\\Users\\78588\\.local\\share\\opencode\\worktree\\2c8d35\\lucky-falcon\\skills\\cloudflare-security-review\\SKILL.md",
+      "bytes": 2186,
+      "tokens": 547
+    }
+  ],
+  "totalBytes": 2186,
+  "totalTokens": 547,
+  "withinBudget": true,
+  "abstained": false,
+  "abstainReason": null,
+  "estimateNote": "context-size heuristic (chars/4), not actual model token count"
+}

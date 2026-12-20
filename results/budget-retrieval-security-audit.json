@@ -1,0 +1,105 @@
+{
+  "generatedAt": "2026-12-20T10:41:54.107Z",
+  "query": "security audit",
+  "budgetTokens": 4000,
+  "budgetBytes": 16000,
+  "limit": 5,
+  "filters": {},
+  "candidatesExamined": 5,
+  "metrics": {
+    "filesystemBytesRead": 56319,
+    "catalogProcessingBytes": 3997526,
+    "modelFacingOutputBytes": 12605,
+    "estimatedModelContextTokens": 3152,
+    "retrievalLatencyMs": 7995.23
+  },
+  "selected": [
+    {
+      "name": "cloudflare-security-review",
+      "kind": "skill",
+      "activation": "reference",
+      "entryPoint": "skills/cloudflare-security-review/SKILL.md",
+      "bytes": 2186,
+      "tokens": 547,
+      "requiredDeps": [
+        "SKILL.md"
+      ],
+      "description": "Document defensive source-code audit findings and independently review existing evidence using Cloudflare’s local JSON schemas and evidence validators."
+    },
+    {
+      "name": "audit-prep-assistant",
+      "kind": "skill",
+      "activation": "reference",
+      "entryPoint": "skills/audit-prep-assistant/SKILL.md",
+      "bytes": 10419,
+      "tokens": 2605,
+      "requiredDeps": [
+        "SKILL.md"
+      ],
+      "description": "Prepares codebases for security review using Trail of Bits' checklist. Helps set review goals, runs static analysis tools, increases test coverage, removes dead code, ensures accessibility, and generates documentation (flowcharts, user stories, inline comments). Use when preparing your own codebase to be audited by someone else, getting a repository review-ready before an external security review, deciding what to fix before auditors start, or asking what assessors need from a project. For understanding unfamiliar code you are about to audit, use audit-context-building instead."
+    }
+  ],
+  "skipped": [
+    {
+      "name": "ecc-agent-orchestration",
+      "entryPoint": "skills/ecc-agent-orchestration/sources/docs/COMMAND-AGENT-MAP.md.txt",
+      "bytes": 10652,
+      "tokens": 2663,
+      "reason": "required-dependency closure exceeds token budget",
+      "requiredDeps": [
+        "sources/docs/COMMAND-AGENT-MAP.md.txt",
+        "sources/workflows/README.md.txt"
+      ]
+    },
+    {
+      "name": "ecc-harness-integrations",
+      "entryPoint": "skills/ecc-harness-integrations/sources/hooks/README.md.txt",
+      "bytes": 18493,
+      "tokens": 4624,
+      "reason": "required-dependency closure exceeds token budget",
+      "requiredDeps": [
+        "sources/hooks/README.md.txt",
+        "sources/pi/core/package.json.txt",
+        "sources/manifests/install-assets/commonjs-scripts-package.json.txt",
+        "sources/manifests/install-assets/claude-project-scripts-package.json.txt",
+        "sources/upstream-opencode/package.json.txt"
+      ]
+    },
+    {
+      "name": "ecc-skills-reference",
+      "entryPoint": "skills/ecc-skills-reference/sources/skills/coding-standards/SKILL.md.txt",
+      "bytes": 14569,
+      "tokens": 3644,
+      "reason": "required-dependency closure exceeds token budget",
+      "requiredDeps": [
+        "sources/skills/coding-standards/SKILL.md.txt",
+        "sources/skills/taste-distillation/scripts/requirements.txt.txt",
+        "sources/skills/taste-application/scripts/requirements.txt.txt",
+        "sources/skills/taste-application/scripts/pyproject.toml.txt",
+        "sources/skills/skill-comply/pyproject.toml.txt"
+      ]
+    }
+  ],
+  "loadedResources": [
+    {
+      "skill": "cloudflare-security-review",
+      "path": "SKILL.md",
+      "fullPath": "C:\\Users\\78588\\.local\\share\\opencode\\worktree\\2c8d35\\lucky-falcon\\skills\\cloudflare-security-review\\SKILL.md",
+      "bytes": 2186,
+      "tokens": 547
+    },
+    {
+      "skill": "audit-prep-assistant",
+      "path": "SKILL.md",
+      "fullPath": "C:\\Users\\78588\\.local\\share\\opencode\\worktree\\2c8d35\\lucky-falcon\\skills\\audit-prep-assistant\\SKILL.md",
+      "bytes": 10419,
+      "tokens": 2605
+    }
+  ],
+  "totalBytes": 12605,
+  "totalTokens": 3152,
+  "withinBudget": true,
+  "abstained": false,
+  "abstainReason": null,
+  "estimateNote": "context-size heuristic (chars/4), not actual model token count"
+}

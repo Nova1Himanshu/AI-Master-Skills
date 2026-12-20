@@ -1,11 +1,18 @@
 {
-  "generatedAt": "2026-12-20T10:06:34.239Z",
+  "generatedAt": "2026-12-20T10:44:10.196Z",
   "query": "debug",
   "budgetTokens": 200000,
   "budgetBytes": 800000,
   "limit": 3,
   "filters": {},
   "candidatesExamined": 2,
+  "metrics": {
+    "filesystemBytesRead": 16528,
+    "catalogProcessingBytes": 3997526,
+    "modelFacingOutputBytes": 16528,
+    "estimatedModelContextTokens": 4132,
+    "retrievalLatencyMs": 2418.49
+  },
   "selected": [
     {
       "name": "esp32-development",
@@ -14,7 +21,9 @@
       "entryPoint": "skills/esp32-development/SKILL.md",
       "bytes": 10427,
       "tokens": 2607,
-      "bodyHash": "77c800ce4d3f97a046e19e549c9844a65145489314af3f14a1d4c59c221792d4",
+      "requiredDeps": [
+        "SKILL.md"
+      ],
       "description": "Build, configure, flash, test, debug, and recover firmware for ESP32-family boards, including ESP-Mosaico kit bring-up, ESP-IDF C/C++, Arduino/PlatformIO, MicroPython, CircuitPython, ESPHome, Zephyr, Rust, and NuttX. Use when identifying an ESP32 board, choosing a framework, wiring GPIO or peripheral buses, integrating sensors or actuators, diagnosing serial/boot/power/network failures, planning OTA and production security, or automating hardware tests and fault injection. Do not use as a substitute for the exact board schematic, SoC datasheet, or attached component datasheet."
     },
     {
@@ -24,11 +33,29 @@
       "entryPoint": "skills/prototype-fast/SKILL.md",
       "bytes": 6101,
       "tokens": 1526,
-      "bodyHash": "f3f640d324abd7b077139bb8bd0aaf39100b3188a6c855040c01f4044fda4fdd",
+      "requiredDeps": [
+        "SKILL.md"
+      ],
       "description": "Builds a throwaway playable prototype in about an hour to answer one question, usually \"is this mechanic fun?\": a one-question brief, a greybox, a debug HUD, a playtest and a keep, kill or retune call. Use for \"prototype this\", \"just get something playable\" or whether to keep prototype code. Not for a timed jam (`game-jam`) or level blockouts (`level-design`)."
     }
   ],
   "skipped": [],
+  "loadedResources": [
+    {
+      "skill": "esp32-development",
+      "path": "SKILL.md",
+      "fullPath": "C:\\Users\\78588\\.local\\share\\opencode\\worktree\\2c8d35\\lucky-falcon\\skills\\esp32-development\\SKILL.md",
+      "bytes": 10427,
+      "tokens": 2607
+    },
+    {
+      "skill": "prototype-fast",
+      "path": "SKILL.md",
+      "fullPath": "C:\\Users\\78588\\.local\\share\\opencode\\worktree\\2c8d35\\lucky-falcon\\skills\\prototype-fast\\SKILL.md",
+      "bytes": 6101,
+      "tokens": 1526
+    }
+  ],
   "totalBytes": 16528,
   "totalTokens": 4133,
   "withinBudget": true,

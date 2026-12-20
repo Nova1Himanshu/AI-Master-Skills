@@ -1,0 +1,109 @@
+{
+  "generatedAt": "2026-12-20T10:43:12.939Z",
+  "query": "systematic-debugging",
+  "budgetTokens": 4000,
+  "budgetBytes": 16000,
+  "limit": 5,
+  "filters": {},
+  "candidatesExamined": 4,
+  "metrics": {
+    "filesystemBytesRead": 46739,
+    "catalogProcessingBytes": 3997526,
+    "modelFacingOutputBytes": 14569,
+    "estimatedModelContextTokens": 3643,
+    "retrievalLatencyMs": 8118.12
+  },
+  "selected": [
+    {
+      "name": "ecc-skills-reference",
+      "kind": "knowledge",
+      "activation": "reference",
+      "entryPoint": "skills/ecc-skills-reference/sources/skills/coding-standards/SKILL.md.txt",
+      "bytes": 14569,
+      "tokens": 3644,
+      "requiredDeps": [
+        "sources/skills/coding-standards/SKILL.md.txt",
+        "sources/skills/taste-distillation/scripts/requirements.txt.txt",
+        "sources/skills/taste-application/scripts/requirements.txt.txt",
+        "sources/skills/taste-application/scripts/pyproject.toml.txt",
+        "sources/skills/skill-comply/pyproject.toml.txt"
+      ],
+      "description": "Original ECC skill instructions and companions, with distinct cross-harness variants and inactive tooling."
+    }
+  ],
+  "skipped": [
+    {
+      "name": "systematic-debugging",
+      "entryPoint": "skills/systematic-debugging/SKILL.md",
+      "bytes": 10120,
+      "tokens": 2530,
+      "reason": "required-dependency closure exceeds token budget",
+      "requiredDeps": [
+        "SKILL.md"
+      ]
+    },
+    {
+      "name": "executing-plans",
+      "entryPoint": "skills/executing-plans/SKILL.md",
+      "bytes": 18948,
+      "tokens": 4737,
+      "reason": "required-dependency closure exceeds token budget",
+      "requiredDeps": [
+        "SKILL.md"
+      ]
+    },
+    {
+      "name": "using-superpowers",
+      "entryPoint": "skills/using-superpowers/SKILL.md",
+      "bytes": 3102,
+      "tokens": 776,
+      "reason": "required-dependency closure exceeds token budget",
+      "requiredDeps": [
+        "SKILL.md"
+      ]
+    }
+  ],
+  "loadedResources": [
+    {
+      "skill": "ecc-skills-reference",
+      "path": "sources/skills/coding-standards/SKILL.md.txt",
+      "fullPath": "C:\\Users\\78588\\.local\\share\\opencode\\worktree\\2c8d35\\lucky-falcon\\skills\\ecc-skills-reference\\sources\\skills\\coding-standards\\SKILL.md.txt",
+      "bytes": 13417,
+      "tokens": 3355
+    },
+    {
+      "skill": "ecc-skills-reference",
+      "path": "sources/skills/taste-distillation/scripts/requirements.txt.txt",
+      "fullPath": "C:\\Users\\78588\\.local\\share\\opencode\\worktree\\2c8d35\\lucky-falcon\\skills\\ecc-skills-reference\\sources\\skills\\taste-distillation\\scripts\\requirements.txt.txt",
+      "bytes": 62,
+      "tokens": 16
+    },
+    {
+      "skill": "ecc-skills-reference",
+      "path": "sources/skills/taste-application/scripts/requirements.txt.txt",
+      "fullPath": "C:\\Users\\78588\\.local\\share\\opencode\\worktree\\2c8d35\\lucky-falcon\\skills\\ecc-skills-reference\\sources\\skills\\taste-application\\scripts\\requirements.txt.txt",
+      "bytes": 71,
+      "tokens": 18
+    },
+    {
+      "skill": "ecc-skills-reference",
+      "path": "sources/skills/taste-application/scripts/pyproject.toml.txt",
+      "fullPath": "C:\\Users\\78588\\.local\\share\\opencode\\worktree\\2c8d35\\lucky-falcon\\skills\\ecc-skills-reference\\sources\\skills\\taste-application\\scripts\\pyproject.toml.txt",
+      "bytes": 643,
+      "tokens": 161
+    },
+    {
+      "skill": "ecc-skills-reference",
+      "path": "sources/skills/skill-comply/pyproject.toml.txt",
+      "fullPath": "C:\\Users\\78588\\.local\\share\\opencode\\worktree\\2c8d35\\lucky-falcon\\skills\\ecc-skills-reference\\sources\\skills\\skill-comply\\pyproject.toml.txt",
+      "bytes": 376,
+      "tokens": 94
+    }
+  ],
+  "totalBytes": 14569,
+  "totalTokens": 3644,
+  "withinBudget": true,
+  "abstained": false,
+  "abstainReason": null,
+  "estimateNote": "context-size heuristic (chars/4), not actual model token count"
+}

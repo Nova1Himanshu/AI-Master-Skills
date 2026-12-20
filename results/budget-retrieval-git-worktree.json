@@ -1,11 +1,18 @@
 {
-  "generatedAt": "2026-12-20T10:06:29.635Z",
+  "generatedAt": "2026-12-20T10:44:07.491Z",
   "query": "git worktree",
   "budgetTokens": 4000,
   "budgetBytes": 16000,
   "limit": 5,
   "filters": {},
   "candidatesExamined": 3,
+  "metrics": {
+    "filesystemBytesRead": 56094,
+    "catalogProcessingBytes": 3997526,
+    "modelFacingOutputBytes": 7311,
+    "estimatedModelContextTokens": 1828,
+    "retrievalLatencyMs": 2403.59
+  },
   "selected": [
     {
       "name": "using-git-worktrees",
@@ -14,7 +21,9 @@
       "entryPoint": "skills/using-git-worktrees/SKILL.md",
       "bytes": 7311,
       "tokens": 1828,
-      "bodyHash": "05f587e97ed17fc5b41e952b5627fd3c42d701a0a54dd4826eb537024c8e3e01",
+      "requiredDeps": [
+        "SKILL.md"
+      ],
       "description": "Use when starting feature work that needs isolation from current workspace or before executing implementation plans - ensures an isolated workspace exists via native tools or git worktree fallback"
     }
   ],
@@ -24,14 +33,32 @@
       "entryPoint": "skills/subagent-driven-development/SKILL.md",
       "bytes": 22834,
       "tokens": 5709,
-      "reason": "would exceed token budget"
+      "reason": "required-dependency closure exceeds token budget",
+      "requiredDeps": [
+        "SKILL.md"
+      ]
     },
     {
       "name": "ecc-harness-runtime",
       "entryPoint": "skills/ecc-harness-runtime/sources/package.json.txt",
-      "bytes": 23588,
-      "tokens": 5897,
-      "reason": "would exceed token budget"
+      "bytes": 25949,
+      "tokens": 6488,
+      "reason": "required-dependency closure exceeds token budget",
+      "requiredDeps": [
+        "sources/package.json.txt",
+        "sources/tests/fixtures/docker-plugin-project/package.json.txt",
+        "sources/scaffolds/cursor/hooks.json.txt",
+        "sources/pyproject.toml.txt"
+      ]
+    }
+  ],
+  "loadedResources": [
+    {
+      "skill": "using-git-worktrees",
+      "path": "SKILL.md",
+      "fullPath": "C:\\Users\\78588\\.local\\share\\opencode\\worktree\\2c8d35\\lucky-falcon\\skills\\using-git-worktrees\\SKILL.md",
+      "bytes": 7311,
+      "tokens": 1828
     }
   ],
   "totalBytes": 7311,

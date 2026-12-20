@@ -1,0 +1,61 @@
+{
+  "generatedAt": "2026-12-20T10:42:38.149Z",
+  "query": "automated-regression-verification",
+  "budgetTokens": 4000,
+  "budgetBytes": 16000,
+  "limit": 5,
+  "filters": {},
+  "candidatesExamined": 2,
+  "metrics": {
+    "filesystemBytesRead": 16081,
+    "catalogProcessingBytes": 3997526,
+    "modelFacingOutputBytes": 1512,
+    "estimatedModelContextTokens": 378,
+    "retrievalLatencyMs": 9425.09
+  },
+  "selected": [
+    {
+      "name": "automated-regression-verification",
+      "kind": "skill",
+      "activation": "manual",
+      "entryPoint": "skills/automated-regression-verification/SKILL.md",
+      "bytes": 1512,
+      "tokens": 378,
+      "requiredDeps": [
+        "SKILL.md"
+      ],
+      "description": "Convert recorded engineering failures into repeatable regression fixtures with negative controls, explicit oracles, and versioned evidence. Use when a preserved trace, payload, event timeline or device symptom needs a durable regression test."
+    }
+  ],
+  "skipped": [
+    {
+      "name": "ecc-skills-reference",
+      "entryPoint": "skills/ecc-skills-reference/sources/skills/coding-standards/SKILL.md.txt",
+      "bytes": 14569,
+      "tokens": 3644,
+      "reason": "required-dependency closure exceeds token budget",
+      "requiredDeps": [
+        "sources/skills/coding-standards/SKILL.md.txt",
+        "sources/skills/taste-distillation/scripts/requirements.txt.txt",
+        "sources/skills/taste-application/scripts/requirements.txt.txt",
+        "sources/skills/taste-application/scripts/pyproject.toml.txt",
+        "sources/skills/skill-comply/pyproject.toml.txt"
+      ]
+    }
+  ],
+  "loadedResources": [
+    {
+      "skill": "automated-regression-verification",
+      "path": "SKILL.md",
+      "fullPath": "C:\\Users\\78588\\.local\\share\\opencode\\worktree\\2c8d35\\lucky-falcon\\skills\\automated-regression-verification\\SKILL.md",
+      "bytes": 1512,
+      "tokens": 378
+    }
+  ],
+  "totalBytes": 1512,
+  "totalTokens": 378,
+  "withinBudget": true,
+  "abstained": false,
+  "abstainReason": null,
+  "estimateNote": "context-size heuristic (chars/4), not actual model token count"
+}

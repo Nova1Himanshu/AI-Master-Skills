@@ -1,13 +1,21 @@
 {
-  "generatedAt": "2026-12-20T10:06:38.078Z",
+  "generatedAt": "2026-12-20T10:44:12.945Z",
   "query": "threejs-scroll-worlds",
   "budgetTokens": 4000,
   "budgetBytes": 16000,
   "limit": 5,
   "filters": {},
   "candidatesExamined": 0,
+  "metrics": {
+    "filesystemBytesRead": 0,
+    "catalogProcessingBytes": 3997526,
+    "modelFacingOutputBytes": 0,
+    "estimatedModelContextTokens": 0,
+    "retrievalLatencyMs": 2503.43
+  },
   "selected": [],
   "skipped": [],
+  "loadedResources": [],
   "totalBytes": 0,
   "totalTokens": 0,
   "withinBudget": true,

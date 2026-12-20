@@ -1,0 +1,25 @@
+{
+  "generatedAt": "2026-12-20T10:30:16.313Z",
+  "query": "game asset pipeline threejs rendering",
+  "budgetTokens": 4000,
+  "budgetBytes": 16000,
+  "limit": 5,
+  "filters": {},
+  "candidatesExamined": 0,
+  "metrics": {
+    "filesystemBytesRead": 0,
+    "catalogProcessingBytes": 3997526,
+    "modelFacingOutputBytes": 0,
+    "estimatedModelContextTokens": 0,
+    "retrievalLatencyMs": 13268.95
+  },
+  "selected": [],
+  "skipped": [],
+  "loadedResources": [],
+  "totalBytes": 0,
+  "totalTokens": 0,
+  "withinBudget": true,
+  "abstained": false,
+  "abstainReason": null,
+  "estimateNote": "context-size heuristic (chars/4), not actual model token count"
+}

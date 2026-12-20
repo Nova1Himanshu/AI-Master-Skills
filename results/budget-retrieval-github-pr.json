@@ -1,0 +1,113 @@
+{
+  "generatedAt": "2026-12-20T10:41:02.171Z",
+  "query": "github pr",
+  "budgetTokens": 4000,
+  "budgetBytes": 16000,
+  "limit": 5,
+  "filters": {},
+  "candidatesExamined": 5,
+  "metrics": {
+    "filesystemBytesRead": 88606,
+    "catalogProcessingBytes": 3997526,
+    "modelFacingOutputBytes": 14715,
+    "estimatedModelContextTokens": 3679,
+    "retrievalLatencyMs": 7886.5
+  },
+  "selected": [
+    {
+      "name": "github-pr-workflow",
+      "kind": "skill",
+      "activation": "reference",
+      "entryPoint": "skills/github-pr-workflow/SKILL.md",
+      "bytes": 4063,
+      "tokens": 1016,
+      "requiredDeps": [
+        "SKILL.md"
+      ],
+      "description": "Prepare a GitHub pull request from a feature branch — branch hygiene, commit shape, title/body, verification notes, screenshots for UI work, and replies to review comments."
+    },
+    {
+      "name": "ecc-agent-orchestration",
+      "kind": "knowledge",
+      "activation": "reference",
+      "entryPoint": "skills/ecc-agent-orchestration/sources/docs/COMMAND-AGENT-MAP.md.txt",
+      "bytes": 10652,
+      "tokens": 2663,
+      "requiredDeps": [
+        "sources/docs/COMMAND-AGENT-MAP.md.txt",
+        "sources/workflows/README.md.txt"
+      ],
+      "description": "ECC agent roles, command definitions, rules, workflow instructions, guardrails and execution contexts."
+    }
+  ],
+  "skipped": [
+    {
+      "name": "ecc-harness-integrations",
+      "entryPoint": "skills/ecc-harness-integrations/sources/hooks/README.md.txt",
+      "bytes": 18493,
+      "tokens": 4624,
+      "reason": "required-dependency closure exceeds token budget",
+      "requiredDeps": [
+        "sources/hooks/README.md.txt",
+        "sources/pi/core/package.json.txt",
+        "sources/manifests/install-assets/commonjs-scripts-package.json.txt",
+        "sources/manifests/install-assets/claude-project-scripts-package.json.txt",
+        "sources/upstream-opencode/package.json.txt"
+      ]
+    },
+    {
+      "name": "ai-job-search-reference",
+      "entryPoint": "skills/ai-job-search-reference/sources/README.md.txt",
+      "bytes": 40829,
+      "tokens": 10208,
+      "reason": "required-dependency closure exceeds token budget",
+      "requiredDeps": [
+        "sources/README.md.txt",
+        "sources/templates/README.md.txt"
+      ]
+    },
+    {
+      "name": "ecc-skills-reference",
+      "entryPoint": "skills/ecc-skills-reference/sources/skills/coding-standards/SKILL.md.txt",
+      "bytes": 14569,
+      "tokens": 3644,
+      "reason": "required-dependency closure exceeds token budget",
+      "requiredDeps": [
+        "sources/skills/coding-standards/SKILL.md.txt",
+        "sources/skills/taste-distillation/scripts/requirements.txt.txt",
+        "sources/skills/taste-application/scripts/requirements.txt.txt",
+        "sources/skills/taste-application/scripts/pyproject.toml.txt",
+        "sources/skills/skill-comply/pyproject.toml.txt"
+      ]
+    }
+  ],
+  "loadedResources": [
+    {
+      "skill": "github-pr-workflow",
+      "path": "SKILL.md",
+      "fullPath": "C:\\Users\\78588\\.local\\share\\opencode\\worktree\\2c8d35\\lucky-falcon\\skills\\github-pr-workflow\\SKILL.md",
+      "bytes": 4063,
+      "tokens": 1016
+    },
+    {
+      "skill": "ecc-agent-orchestration",
+      "path": "sources/docs/COMMAND-AGENT-MAP.md.txt",
+      "fullPath": "C:\\Users\\78588\\.local\\share\\opencode\\worktree\\2c8d35\\lucky-falcon\\skills\\ecc-agent-orchestration\\sources\\docs\\COMMAND-AGENT-MAP.md.txt",
+      "bytes": 6132,
+      "tokens": 1533
+    },
+    {
+      "skill": "ecc-agent-orchestration",
+      "path": "sources/workflows/README.md.txt",
+      "fullPath": "C:\\Users\\78588\\.local\\share\\opencode\\worktree\\2c8d35\\lucky-falcon\\skills\\ecc-agent-orchestration\\sources\\workflows\\README.md.txt",
+      "bytes": 4520,
+      "tokens": 1130
+    }
+  ],
+  "totalBytes": 14715,
+  "totalTokens": 3679,
+  "withinBudget": true,
+  "abstained": false,
+  "abstainReason": null,
+  "estimateNote": "context-size heuristic (chars/4), not actual model token count"
+}

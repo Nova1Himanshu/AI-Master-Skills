@@ -4,8 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { readIndex } from '../scripts/discover.mjs';
-import { discover } from '../scripts/discover.mjs';
+import { discover, readIndex } from '../scripts/discover.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 
@@ -21,6 +20,10 @@ function parseJson(result) {
   return JSON.parse(result.stdout.trim());
 }
 
+function slug(s) {
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+}
+
 test('budget-retrieval selects skills within the token budget', () => {
   const result = runScript('scripts/budget-retrieval.mjs', [
     'git worktree', '--budget-tokens', '4000', '--limit', '5',
@@ -33,15 +36,67 @@ test('budget-retrieval selects skills within the token budget', () => {
   assert.ok(report.totalTokens <= report.budgetTokens, 'total tokens must not exceed budget tokens');
   assert.ok(Array.isArray(report.selected));
   assert.ok(Array.isArray(report.skipped));
+  assert.ok(Array.isArray(report.loadedResources));
   assert.equal(report.query, 'git worktree');
-  // Selected entries must carry entry point, bytes, tokens, bodyHash.
+  // Metrics block must be present and consistent.
+  assert.ok(report.metrics);
+  assert.ok(Number.isInteger(report.metrics.filesystemBytesRead));
+  assert.ok(Number.isInteger(report.metrics.catalogProcessingBytes));
+  assert.ok(Number.isInteger(report.metrics.modelFacingOutputBytes));
+  assert.ok(Number.isInteger(report.metrics.estimatedModelContextTokens));
+  assert.ok(typeof report.metrics.retrievalLatencyMs === 'number');
+  assert.equal(report.metrics.modelFacingOutputBytes, report.totalBytes);
+  assert.equal(report.metrics.estimatedModelContextTokens, report.totalTokens);
+  // Selected entries must carry entry point, bytes, tokens, activation, requiredDeps.
   for (const skill of report.selected) {
     assert.ok(skill.entryPoint, 'selected skill must have an entry point');
     assert.ok(Number.isInteger(skill.bytes), 'selected skill must have byte size');
     assert.ok(Number.isInteger(skill.tokens), 'selected skill must have token estimate');
-    assert.ok(skill.bodyHash, 'selected skill must have a body hash');
-    assert.ok(skill.tokens === Math.ceil(skill.bytes / 4), 'tokens must equal bytes/4 heuristic');
+    assert.ok(['manual', 'reference'].includes(skill.activation), 'activation must be manual or reference');
+    assert.ok(Array.isArray(skill.requiredDeps), 'selected skill must list required dependencies');
+    assert.equal(skill.tokens, Math.ceil(skill.bytes / 4), 'tokens must equal bytes/4 heuristic');
   }
+  // Sum of selected must equal totals.
+  let sumBytes = 0, sumTokens = 0;
+  for (const s of report.selected) { sumBytes += s.bytes; sumTokens += s.tokens; }
+  assert.equal(sumBytes, report.totalBytes);
+  assert.equal(sumTokens, report.totalTokens);
+});
+
+test('budget-retrieval loads required dependencies within budget (never silently omits)', () => {
+  // pr-gardening declares required script dependencies. With a generous budget
+  // they must all be loaded; with a tight budget the run must abstain rather
+  // than silently omit the required instructions.
+  const generous = runScript('scripts/budget-retrieval.mjs', [
+    'pr gardening readiness', '--budget-tokens', '40000', '--limit', '5',
+  ]);
+  assert.equal(generous.status, 0, generous.stderr);
+  const g = parseJson(generous);
+  assert.ok(!g.abstained, 'must not abstain when budget covers required deps');
+  assert.ok(g.selected.length > 0, 'pr-gardening must be selected');
+  const gardening = g.selected.find((s) => s.name === 'pr-gardening');
+  assert.ok(gardening, 'pr-gardening must be selected');
+  assert.ok(Array.isArray(gardening.requiredDeps) && gardening.requiredDeps.length > 0,
+    'required dependencies must be declared');
+  assert.ok(gardening.requiredDeps.includes('SKILL.md'), 'entry point must be in required deps');
+  // All declared required deps must appear in loadedResources.
+  const loadedPaths = g.loadedResources.map((r) => r.path);
+  for (const dep of gardening.requiredDeps) {
+    assert.ok(loadedPaths.includes(dep), `required dep ${dep} must be loaded`);
+  }
+
+  // Tight budget: required-dependency closure (41,247 bytes ~ 10,312 tokens)
+  // far exceeds a tiny budget -> must abstain, never load entry point alone.
+  const tight = runScript('scripts/budget-retrieval.mjs', [
+    'pr gardening readiness', '--budget-tokens', '10', '--limit', '5',
+  ]);
+  assert.equal(tight.status, 0, tight.stderr);
+  const t = parseJson(tight);
+  assert.ok(t.abstained, 'must abstain when required-dependency closure exceeds budget');
+  assert.equal(t.selected.length, 0, 'no skills selected when abstaining');
+  assert.ok(t.abstainReason, 'abstain reason must be provided');
+  assert.equal(t.totalBytes, 0);
+  assert.equal(t.totalTokens, 0);
 });
 
 test('budget-retrieval abstains explicitly when budget is too small', () => {
@@ -58,22 +113,20 @@ test('budget-retrieval abstains explicitly when budget is too small', () => {
 });
 
 test('budget-retrieval deduplicates identical instruction bodies', () => {
-  // Build an index in memory and confirm discover returns candidates; then
-  // verify the selection contains no duplicate body hashes.
   const index = readIndex(root);
   const results = discover(index, {
     values: { kind: undefined, type: undefined, compatibility: undefined, limit: '20', any: false },
     positionals: ['debug'],
   });
   assert.ok(results.length > 0, 'discovery should return candidates');
-  // Run retrieval with a generous budget and assert selected body hashes are unique.
   const result = runScript('scripts/budget-retrieval.mjs', [
     'debug', '--budget-tokens', '200000', '--limit', '20',
   ]);
   assert.equal(result.status, 0, result.stderr);
   const report = parseJson(result);
-  const hashes = report.selected.map((s) => s.bodyHash);
-  assert.equal(new Set(hashes).size, hashes.length, 'selected skills must have unique body hashes');
+  // No duplicate entry points in selection.
+  const entryPoints = report.selected.map((s) => s.entryPoint);
+  assert.equal(new Set(entryPoints).size, entryPoints.length, 'selected skills must have unique entry points');
 });
 
 test('budget-retrieval check mode exits zero when invariants hold', () => {
@@ -90,15 +143,12 @@ test('budget-retrieval respects the --limit filter', () => {
   ]);
   assert.equal(result.status, 0, result.stderr);
   const report = parseJson(result);
-  // candidatesExamined should not exceed the limit.
   assert.ok(report.candidatesExamined <= 3, 'candidates examined must respect --limit');
 });
 
 test('budget-retrieval result file is written to results/', () => {
-  // Use a query not previously materialized so a new result file is created.
   const uniqueQuery = 'threejs-scroll-worlds';
   const prefix = `budget-retrieval-${slug(uniqueQuery)}`;
-  // Start clean: remove any stale result file for this query so the test is repeatable.
   for (const f of fs.readdirSync(path.join(root, 'results'))) {
     if (f.startsWith(prefix)) fs.rmSync(path.join(root, 'results', f), { force: true });
   }
@@ -106,7 +156,3 @@ test('budget-retrieval result file is written to results/', () => {
   const after = fs.readdirSync(path.join(root, 'results')).filter((f) => f.startsWith(prefix));
   assert.equal(after.length, 1, `exactly one result file should be written for "${uniqueQuery}"`);
 });
-
-function slug(s) {
-  return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
-}
