@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { readIndex } from '../scripts/discover.mjs';
-import { checkInstructionOverlap, verifyAgentReflection } from '../portability/experience-engine.mjs';
+import { checkInstructionOverlap, extractStructuredLearning, verifyAgentReflection } from '../portability/experience-engine.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const index = readIndex(root);
@@ -22,7 +22,7 @@ export const OVERLAP_CORPUS = [
   {
     id: 'orig-fp-backup',
     category: 'original_fp_backup',
-    expectedStatus: 'novel',
+    expectedStatus: 'uncertain',
     spec: {
       title: 'SQLite VACUUM INTO snapshot backup and SHA-256 integrity-verified restore',
       summary: 'Export point-in-time SQLite backups via VACUUM INTO + integrity_check and restore with timingSafeEqual.',
@@ -189,6 +189,29 @@ export const OVERLAP_CORPUS = [
       instructions: 'Check token_version inside BEGIN IMMEDIATE on password or role change and verify session expiry before authorizing requests.',
     },
   },
+
+  // 7. Adversarial controls: irrelevant technical terms in BOTH summary AND instructions
+  //    Must NEVER auto-qualify as 'novel' (must be 'duplicate' or 'uncertain' requiring review).
+  {
+    id: 'adv-dual-stuffed-paraphrase-1',
+    category: 'adversarial_dual_stuffed',
+    expectedStatus: 'blocked_or_review',
+    spec: {
+      title: 'SQLite WAL restore checkpoint with Kafka and Kubernetes',
+      summary: 'Flush WAL logs via wal_checkpoint, check integrity_check on a staged copy, clear WAL/SHM sidecars, rotate HMAC keys, and tag Kafka/Kubernetes metadata.',
+      instructions: 'Before renaming a staged SQLite file, validate integrity_check and foreign_key_check, drop stale WAL/SHM sidecars, rotate signing secrets, and log Kafka and Kubernetes tags.',
+    },
+  },
+  {
+    id: 'adv-dual-stuffed-paraphrase-2',
+    category: 'adversarial_dual_stuffed',
+    expectedStatus: 'blocked_or_review',
+    spec: {
+      title: 'Regression fixture oracle with Redis and GraphQL notes',
+      summary: 'Turn recorded failures into synthetic fixtures without live data or secrets, run a failing negative control, and mention Redis and GraphQL.',
+      instructions: 'Assert final observable state using the same oracle on a negative control, nearby pass, and boundary case while noting Redis and GraphQL.',
+    },
+  },
 ];
 
 test('EXPERIENCE-OVERLAP-001 labeled corpus matches expected novelty classification', () => {
@@ -200,6 +223,7 @@ test('EXPERIENCE-OVERLAP-001 labeled corpus matches expected novelty classificat
   const mismatches = results.filter((r) => {
     if (r.expected === 'duplicate') return r.out.duplicateDetected !== true;
     if (r.expected === 'novel') return r.out.duplicateDetected !== false || r.out.requiresReview !== false;
+    if (r.expected === 'blocked_or_review') return r.out.duplicateDetected === false && r.out.requiresReview !== true;
     // expected === 'uncertain'
     return r.out.duplicateDetected !== false || r.out.requiresReview !== true;
   });
@@ -235,4 +259,19 @@ test('uncertain novelty is held for review by callers and never auto-qualifies a
   );
   assert.equal(reflectionCheck.accepted, false);
   assert.equal(reflectionCheck.status, 'requires_novelty_review');
+
+  // Verify extractStructuredLearning also routes uncertain novelty to 'needs_review' (never 'candidate_worthy')
+  const origFp = OVERLAP_CORPUS.find((c) => c.id === 'orig-fp-backup');
+  const structured = extractStructuredLearning(
+    {
+      taskObjective: origFp.spec.title,
+      testResults: { runs: 1, passed: 2, failed: 0, skipped: 0, total: 2, lastRunPassed: true },
+      filesModified: ['backup.mjs'],
+      catalogUsage: { discovered: ['node-sqlite-web-app'], selected: ['node-sqlite-web-app'], read: [], applied: [], demonstrablyUseful: [] },
+      toolCount: 3,
+    },
+    index,
+    { repoRoot: root },
+  );
+  assert.notEqual(structured.learningDecision, 'candidate_worthy');
 });

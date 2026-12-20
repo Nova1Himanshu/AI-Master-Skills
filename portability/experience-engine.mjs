@@ -1250,17 +1250,18 @@ export function checkInstructionOverlap(candidateSpec, index = [], repoRoot = DE
     };
   }
 
-  // Distinct grounded technical mechanisms absent from the matched skill (>= 2) indicate genuinely novel technique.
+  // Distinct grounded technical mechanisms absent from the matched skill (>= 2) prevent automatic duplicate
+  // rejection, but still require review rather than auto-qualifying as new learning.
   if (novelGrounded.length >= 2) {
     return {
       duplicateDetected: false,
-      noveltyStatus: 'novel',
-      requiresReview: false,
+      noveltyStatus: 'uncertain',
+      requiresReview: true,
       novelMechanisms: novelGrounded,
       overlappingSkill: best.skill,
       overlapScore,
       bigramOverlap,
-      reason: null,
+      reason: `Potential novel mechanisms vs '${best.skill}' (overlap=${overlapScore}, bigram=${bigramOverlap}, mechanisms=${novelGrounded.join(', ')}); requires review.`,
     };
   }
 
