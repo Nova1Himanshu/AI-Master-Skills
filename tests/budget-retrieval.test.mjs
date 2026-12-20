@@ -5,6 +5,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { discover, readIndex } from '../scripts/discover.mjs';
+import { readClosureResources } from '../scripts/budget-retrieval.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 
@@ -155,4 +156,64 @@ test('budget-retrieval result file is written to results/', () => {
   runScript('scripts/budget-retrieval.mjs', [uniqueQuery, '--budget-tokens', '4000', '--limit', '5']);
   const after = fs.readdirSync(path.join(root, 'results')).filter((f) => f.startsWith(prefix));
   assert.equal(after.length, 1, `exactly one result file should be written for "${uniqueQuery}"`);
+});
+
+test('budget-retrieval excludes a skill when a required resource cannot be read', () => {
+  // Construct a minimal registry where a skill's entry point requires a
+  // dependency file that is declared in the catalog but does not exist on
+  // disk. resolveClosure includes it in the closure, then readFileSync throws
+  // ENOENT. readClosureResources must report a readError rather than returning
+  // the skill with missing content, so the caller excludes the skill (and
+  // abstains if nothing loads).
+  const skillsDir = path.join(root, 'skills');
+  const missingDep = path.join(skillsDir, 'using-git-worktrees', 'scripts', 'does-not-exist.mjs');
+  assert.ok(!fs.existsSync(missingDep), 'fixture: missing dep must not exist on disk');
+  const registryByName = new Map([
+    ['using-git-worktrees', {
+      name: 'using-git-worktrees',
+      resources: [
+        { path: 'SKILL.md', requires: ['scripts/does-not-exist.mjs'] },
+        { path: 'scripts/does-not-exist.mjs' },
+      ],
+    }],
+  ]);
+  const result = readClosureResources(registryByName, 'using-git-worktrees', 'SKILL.md', skillsDir);
+  assert.ok(result.readError, 'must report a read error when a required dep cannot be read');
+  assert.ok(result.readError.includes('cannot be read'), 'read error must be a read failure');
+  assert.ok(result.readError.includes('does-not-exist.mjs'),
+    'read error must name the unreadable required resource');
+});
+
+test('budget-retrieval boundary: exact-fit closure is admitted within budget', () => {
+  // using-git-worktrees SKILL.md = 7311 bytes = 1828 tokens, no required deps.
+  // It is the smallest candidate for this query, so at budgetTokens=1828
+  // (budgetBytes=7312 >= 7311) it is admitted and withinBudget is true.
+  const budgetTokens = 1828;
+  const result = runScript('scripts/budget-retrieval.mjs', [
+    'using-git-worktrees', '--budget-tokens', String(budgetTokens), '--limit', '5',
+  ]);
+  assert.equal(result.status, 0, result.stderr);
+  const report = parseJson(result);
+  assert.ok(report.selected.length > 0, 'exact-fit closure must be selected');
+  assert.ok(report.withinBudget, 'withinBudget must be true at exact fit');
+  assert.ok(report.totalBytes <= report.budgetBytes, 'total bytes must not exceed budget bytes');
+  assert.ok(report.totalTokens <= report.budgetTokens, 'reported tokens must not exceed budget');
+  assert.ok(!report.abstained, 'must not abstain at exact fit');
+});
+
+test('budget-retrieval boundary: closure one byte over budget abstains', () => {
+  // using-git-worktrees SKILL.md = 7311 bytes = 1828 tokens. At
+  // budgetTokens=1827 (budgetBytes=7308 < 7311) it does not fit, and it is the
+  // smallest candidate for this query, so nothing fits -> explicit abstention.
+  const budgetTokens = 1827;
+  const result = runScript('scripts/budget-retrieval.mjs', [
+    'using-git-worktrees', '--budget-tokens', String(budgetTokens), '--limit', '5',
+  ]);
+  assert.equal(result.status, 0, result.stderr);
+  const report = parseJson(result);
+  assert.ok(report.abstained, 'closure one byte over budget must abstain');
+  assert.equal(report.selected.length, 0, 'no skills selected when abstaining');
+  assert.equal(report.totalBytes, 0);
+  assert.equal(report.totalTokens, 0);
+  assert.ok(report.abstainReason, 'abstain reason must be provided');
 });
