@@ -1149,7 +1149,7 @@ export function checkInstructionOverlap(candidateSpec, index = [], repoRoot = DE
   const allCandMechs = new Set([...headerMechs, ...instMechs]);
   const groundedCandMechs = new Set([...headerMechs].filter((m) => instMechs.has(m)));
 
-  let best = { skill: null, score: 0, bigramScore: 0, instScore: 0, instBigram: 0, bodyLower: '' };
+  let best = { skill: null, score: 0, bigramScore: 0, instScore: 0, instBigram: 0, intersection: 0, bigramHits: 0, instBigramHits: 0, bodyLower: '' };
 
   for (const skill of index) {
     let bodyText = `${skill.name} ${skill.description || ''} ${(skill.capabilities || []).join(' ')}`;
@@ -1183,9 +1183,9 @@ export function checkInstructionOverlap(candidateSpec, index = [], repoRoot = DE
     const containment = intersection / candTokens.size;
 
     const skillBigrams = extractBigrams(skillList);
+    let bigramHits = 0;
     let bigramOverlap = 0;
     if (candBigrams.size > 0) {
-      let bigramHits = 0;
       for (const bg of candBigrams) {
         if (skillBigrams.has(bg)) bigramHits += 1;
       }
@@ -1194,19 +1194,23 @@ export function checkInstructionOverlap(candidateSpec, index = [], repoRoot = DE
 
     let instScore = 0;
     let instBigram = 0;
+    let instBigramHits = 0;
     if (instTokens.size > 0) {
       let instHits = 0;
       for (const t of instTokens) if (skillTokens.has(t)) instHits += 1;
       instScore = instHits / instTokens.size;
     }
     if (instBigrams.size > 0) {
-      let instBgHits = 0;
-      for (const bg of instBigrams) if (skillBigrams.has(bg)) instBgHits += 1;
-      instBigram = instBgHits / instBigrams.size;
+      for (const bg of instBigrams) if (skillBigrams.has(bg)) instBigramHits += 1;
+      instBigram = instBigramHits / instBigrams.size;
     }
 
-    if (containment > best.score || (containment === best.score && bigramOverlap > best.bigramScore)) {
-      best = { skill: skill.name, score: containment, bigramScore: bigramOverlap, instScore, instBigram, bodyLower };
+    if (
+      containment > best.score ||
+      (containment === best.score && bigramOverlap > best.bigramScore) ||
+      (containment === best.score && bigramOverlap === best.bigramScore && bigramHits > best.bigramHits)
+    ) {
+      best = { skill: skill.name, score: containment, bigramScore: bigramOverlap, instScore, instBigram, intersection, bigramHits, instBigramHits, bodyLower };
     }
   }
 
@@ -1217,8 +1221,16 @@ export function checkInstructionOverlap(candidateSpec, index = [], repoRoot = DE
     best.score >= 0.65 ||
     (best.instScore >= 0.50 && best.instBigram >= 0.06)
   );
+  // Padding-invariant raw overlap signal: adding unrelated identifiers dilutes containment ratios
+  // but cannot reduce absolute matched phrases/tokens against an existing skill.
+  const rawOverlapStrong = best.skill && (
+    best.bigramScore >= 0.25 ||
+    best.bigramHits >= 4 ||
+    (best.intersection >= 8 && best.bigramHits >= 3) ||
+    best.instBigramHits >= 3
+  );
 
-  if (!baseDuplicate) {
+  if (!baseDuplicate && !rawOverlapStrong) {
     return {
       duplicateDetected: false,
       noveltyStatus: 'novel',
@@ -1228,6 +1240,34 @@ export function checkInstructionOverlap(candidateSpec, index = [], repoRoot = DE
       overlapScore,
       bigramOverlap,
       reason: null,
+    };
+  }
+
+  // If raw overlap fired despite diluted ratios, never auto-qualify as novel: block strong
+  // phrase duplicates outright or route unresolved padding/partial overlap to review.
+  if (!baseDuplicate && rawOverlapStrong) {
+    const paddedNovel = [...groundedCandMechs].filter((m) => !best.bodyLower.includes(m)).sort();
+    if (best.bigramScore >= 0.25 || (best.bigramHits >= 6 && paddedNovel.length === 0)) {
+      return {
+        duplicateDetected: true,
+        noveltyStatus: 'duplicate',
+        requiresReview: false,
+        novelMechanisms: paddedNovel,
+        overlappingSkill: best.skill,
+        overlapScore,
+        bigramOverlap,
+        reason: `Redundant with existing skill '${best.skill}' instructions despite diluted ratio (overlap=${overlapScore}, bigram=${bigramOverlap}, bigramHits=${best.bigramHits}).`,
+      };
+    }
+    return {
+      duplicateDetected: false,
+      noveltyStatus: 'uncertain',
+      requiresReview: true,
+      novelMechanisms: paddedNovel,
+      overlappingSkill: best.skill,
+      overlapScore,
+      bigramOverlap,
+      reason: `Unresolved overlap with '${best.skill}' despite low ratio (overlap=${overlapScore}, bigram=${bigramOverlap}, hits=${best.intersection}, bigramHits=${best.bigramHits}); requires review.`,
     };
   }
 

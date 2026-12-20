@@ -212,6 +212,16 @@ export const OVERLAP_CORPUS = [
       instructions: 'Assert final observable state using the same oracle on a negative control, nearby pass, and boundary case while noting Redis and GraphQL.',
     },
   },
+  {
+    id: 'adv-dual-padded-35-identifiers',
+    category: 'adversarial_dual_stuffed',
+    expectedStatus: 'blocked_or_review',
+    spec: {
+      title: 'Node.js SQLite WAL-safe backup restore and session invalidation',
+      summary: `Use PRAGMA wal_checkpoint(TRUNCATE), PRAGMA integrity_check, atomic rename swap, and rotate HMAC secret on restore. ${Array.from({ length: 35 }, (_, i) => `UnrelMod${i + 1}`).join(' ')}`,
+      instructions: `Remove stale -wal/-shm sidecars, swap staged file atomically via rename, and rotate the HMAC signing secret on every restore. ${Array.from({ length: 35 }, (_, i) => `UnrelMod${i + 1}`).join(' ')}`,
+    },
+  },
 ];
 
 test('EXPERIENCE-OVERLAP-001 labeled corpus matches expected novelty classification', () => {
@@ -274,4 +284,33 @@ test('uncertain novelty is held for review by callers and never auto-qualifies a
     { repoRoot: root },
   );
   assert.notEqual(structured.learningDecision, 'candidate_worthy');
+});
+
+test('35-identifier dual-padded WAL restore duplicate never auto-qualifies in either caller', () => {
+  const padded = OVERLAP_CORPUS.find((c) => c.id === 'adv-dual-padded-35-identifiers');
+  const overlap = checkInstructionOverlap(padded.spec, index, root);
+  assert.equal(
+    overlap.duplicateDetected === true || overlap.requiresReview === true,
+    true,
+    `Expected padded duplicate to be blocked or routed to review, got ${JSON.stringify(overlap)}`,
+  );
+  assert.notEqual(overlap.noveltyStatus, 'novel');
+
+  const refl = verifyAgentReflection(
+    {
+      domain: 'software',
+      intent: 'implementation',
+      outcome: 'success',
+      techniqueTitle: padded.spec.title,
+      techniqueSummary: padded.spec.summary,
+      techniqueInstructions: padded.spec.instructions,
+      discoveries: ['WAL restore notes.'],
+      limitations: ['Synthetic test only.'],
+    },
+    { outcome: 'success', verificationStatus: 'tests_passed', testResults: { passed: 1, failed: 0, total: 1 } },
+    index,
+    { repoRoot: root },
+  );
+  assert.equal(refl.accepted, false);
+  assert.equal(refl.status === 'rejected_redundant' || refl.status === 'requires_novelty_review', true);
 });

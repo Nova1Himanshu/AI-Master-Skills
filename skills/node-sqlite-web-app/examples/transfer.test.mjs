@@ -275,49 +275,77 @@ function validateBackupCandidate(candidatePath, requiredTables = ['users']) {
   }
 }
 
-// Transfer check 5: WAL-safe backup prevents data loss from uncheckpointed sidecars.
-test('WAL-safe backup preserves committed writes only after checkpoint', (t) => {
+// Transfer check 5: WAL-safe backup aborts on busy checkpoint and preserves committed rows via VACUUM INTO.
+test('WAL-safe backup aborts on busy checkpoint with held reader and preserves rows via VACUUM INTO', (t) => {
   const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'sqlite-wal-fixture-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
   const livePath = path.join(dir, 'live.sqlite');
-  const naiveBackup = path.join(dir, 'naive.sqlite');
-  const checkpointedBackup = path.join(dir, 'checkpointed.sqlite');
+  const blockedCopy = path.join(dir, 'blocked.sqlite');
+  const snapshotBackup = path.join(dir, 'snapshot.sqlite');
+  const quiescedBackup = path.join(dir, 'quiesced.sqlite');
 
-  const db = new DatabaseSync(livePath);
+  const safeCheckpointAndCopy = (writerDb, srcPath, dstPath) => {
+    const cp = writerDb.prepare('PRAGMA wal_checkpoint(TRUNCATE);').get();
+    if (!cp || cp.busy !== 0 || cp.checkpointed !== cp.log) {
+      throw new Error(`Checkpoint incomplete: busy=${cp?.busy} checkpointed=${cp?.checkpointed} log=${cp?.log}`);
+    }
+    fs.copyFileSync(srcPath, dstPath);
+    return cp;
+  };
+
+  const writer = new DatabaseSync(livePath);
+  const reader = new DatabaseSync(livePath);
   try {
-    db.exec(`
+    writer.exec(`
       PRAGMA journal_mode = WAL;
       PRAGMA wal_autocheckpoint = 0;
       CREATE TABLE records (id INTEGER PRIMARY KEY, label TEXT NOT NULL) STRICT;
       INSERT INTO records (id, label) VALUES (1, 'initial');
     `);
-    db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+    const initCp = writer.prepare('PRAGMA wal_checkpoint(TRUNCATE);').get();
+    assert.equal(initCp.busy, 0);
 
-    // Commit a second row while autocheckpoint is disabled so it resides only in -wal.
-    db.prepare('INSERT INTO records (id, label) VALUES (?, ?)').run(2, 'wal-only-commit');
+    // Hold a reader snapshot BEFORE committing row 2 so TRUNCATE checkpoint cannot complete.
+    reader.exec('BEGIN;');
+    assert.equal(reader.prepare('SELECT COUNT(*) AS n FROM records').get().n, 1);
+
+    writer.prepare('INSERT INTO records (id, label) VALUES (?, ?)').run(2, 'committed-under-reader');
     assert.equal(fs.existsSync(`${livePath}-wal`), true);
 
-    // Negative control: naive copy of only main DB file loses the committed WAL row.
-    fs.copyFileSync(livePath, naiveBackup);
-    const naiveDb = new DatabaseSync(naiveBackup, { readOnly: true });
+    // Negative control: busy checkpoint MUST abort without writing an incomplete backup copy.
+    assert.throws(
+      () => safeCheckpointAndCopy(writer, livePath, blockedCopy),
+      /Checkpoint incomplete: busy=1/,
+    );
+    assert.equal(fs.existsSync(blockedCopy), false);
+
+    // Positive control 1: VACUUM INTO creates a complete, self-contained snapshot even while reader holds old view.
+    writer.prepare('VACUUM INTO ?').run(snapshotBackup);
+    assert.equal(fs.existsSync(`${snapshotBackup}-wal`), false);
+    const snapDb = new DatabaseSync(snapshotBackup, { readOnly: true });
     try {
-      assert.equal(naiveDb.prepare('SELECT COUNT(*) AS n FROM records').get().n, 1);
+      assert.equal(snapDb.prepare('PRAGMA integrity_check').get().integrity_check, 'ok');
+      assert.equal(snapDb.prepare('SELECT COUNT(*) AS n FROM records').get().n, 2);
     } finally {
-      naiveDb.close();
+      snapDb.close();
     }
 
-    // Positive control: checkpointing before copying preserves both committed rows.
-    db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
-    fs.copyFileSync(livePath, checkpointedBackup);
-    const cpDb = new DatabaseSync(checkpointedBackup, { readOnly: true });
+    // Positive control 2: after releasing the held reader, checkpoint completes and copy preserves both rows.
+    reader.exec('COMMIT;');
+    const cp = safeCheckpointAndCopy(writer, livePath, quiescedBackup);
+    assert.equal(cp.busy, 0);
+    assert.equal(cp.checkpointed, cp.log);
+    const qDb = new DatabaseSync(quiescedBackup, { readOnly: true });
     try {
-      assert.equal(cpDb.prepare('SELECT COUNT(*) AS n FROM records').get().n, 2);
+      assert.equal(qDb.prepare('PRAGMA integrity_check').get().integrity_check, 'ok');
+      assert.equal(qDb.prepare('SELECT COUNT(*) AS n FROM records').get().n, 2);
     } finally {
-      cpDb.close();
+      qDb.close();
     }
   } finally {
-    db.close();
+    reader.close();
+    writer.close();
   }
 });
 

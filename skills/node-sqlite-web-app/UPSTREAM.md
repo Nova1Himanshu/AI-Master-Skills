@@ -22,5 +22,5 @@ catalog:
       type: instructions
     examples/transfer.test.mjs:
       type: example
-      description: Cross-domain transfer fixtures verifying sequential BEGIN IMMEDIATE capacity bounds, rollback atomicity, salted scrypt auth, HMAC session expiry, server-side revocation on account changes, WAL-safe backup checkpointing, incomplete-restore rejection, account deletion/recreation isolation, failed account-update rollback, failed-restore session preservation, session-resurrection prevention, rate limiting, and CSRF checks.
+      description: Cross-domain transfer fixtures verifying sequential BEGIN IMMEDIATE capacity bounds, rollback atomicity, salted scrypt auth, HMAC session expiry, server-side revocation on account changes, WAL-safe backup integrity (held-reader busy-checkpoint abort + VACUUM INTO snapshot), incomplete-restore rejection, account deletion/recreation isolation, failed account-update rollback, failed-restore session preservation, session-resurrection prevention, rate limiting, and CSRF checks.
 ---
