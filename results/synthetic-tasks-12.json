@@ -1,0 +1,420 @@
+{
+  "generatedAt": "2026-12-20T10:43:13.036Z",
+  "taskCount": 12,
+  "totals": {
+    "baselineModelFacingOutputBytes": 382085,
+    "optimizedModelFacingOutputBytes": 139973,
+    "baselineEstimatedTokens": 95523,
+    "optimizedEstimatedTokens": 34998,
+    "tokenReduction": 60525,
+    "tokenReductionPct": "63.4"
+  },
+  "expectationsMet": 12,
+  "expectationsNotMet": 0,
+  "referenceSkillsNotOperational": true,
+  "securityVerificationInstructionsPreserved": [
+    "automated-regression-verification",
+    "code-maturity-assessor",
+    "secure-workflow-guide",
+    "verification-before-completion"
+  ],
+  "tasks": [
+    {
+      "id": "t1-web-3d",
+      "domain": "web/3d",
+      "query": "threejs world generation",
+      "budgetTokens": 4000,
+      "expect": "selected",
+      "note": "procedural 3D world skill (reference)",
+      "baseline": {
+        "filesystemBytesRead": 4006333,
+        "catalogProcessingBytes": 3997526,
+        "bodiesReadBytes": 8807,
+        "modelFacingOutputBytes": 9920,
+        "estimatedModelContextTokens": 2480,
+        "retrievalLatencyMs": 228.7104,
+        "matchCount": 1
+      },
+      "optimized": {
+        "filesystemBytesRead": 8807,
+        "catalogProcessingBytes": 3997526,
+        "modelFacingOutputBytes": 8807,
+        "estimatedModelContextTokens": 2202,
+        "retrievalLatencyMs": 8668.62,
+        "selectedCount": 1,
+        "abstained": false,
+        "skippedCount": 0,
+        "withinBudget": true
+      },
+      "expectationMet": "met",
+      "savings": {
+        "modelFacingOutputBytes": 1113,
+        "estimatedTokens": 278
+      }
+    },
+    {
+      "id": "t2-game",
+      "domain": "game",
+      "query": "pygame",
+      "budgetTokens": 4000,
+      "expect": "selected",
+      "note": "2D game dev skill (reference)",
+      "baseline": {
+        "filesystemBytesRead": 4032859,
+        "catalogProcessingBytes": 3997526,
+        "bodiesReadBytes": 35161,
+        "modelFacingOutputBytes": 36844,
+        "estimatedModelContextTokens": 9211,
+        "retrievalLatencyMs": 208.0754,
+        "matchCount": 2
+      },
+      "optimized": {
+        "filesystemBytesRead": 35333,
+        "catalogProcessingBytes": 3997526,
+        "modelFacingOutputBytes": 8492,
+        "estimatedModelContextTokens": 2123,
+        "retrievalLatencyMs": 8246.26,
+        "selectedCount": 1,
+        "abstained": false,
+        "skippedCount": 1,
+        "withinBudget": true
+      },
+      "expectationMet": "met",
+      "savings": {
+        "modelFacingOutputBytes": 28352,
+        "estimatedTokens": 7088
+      }
+    },
+    {
+      "id": "t3-security",
+      "domain": "security",
+      "query": "cloudflare security code review",
+      "budgetTokens": 4000,
+      "expect": "selected",
+      "note": "security-sensitive task (reference)",
+      "baseline": {
+        "filesystemBytesRead": 3999712,
+        "catalogProcessingBytes": 3997526,
+        "bodiesReadBytes": 2184,
+        "modelFacingOutputBytes": 2818,
+        "estimatedModelContextTokens": 705,
+        "retrievalLatencyMs": 205.4781,
+        "matchCount": 1
+      },
+      "optimized": {
+        "filesystemBytesRead": 2186,
+        "catalogProcessingBytes": 3997526,
+        "modelFacingOutputBytes": 2186,
+        "estimatedModelContextTokens": 547,
+        "retrievalLatencyMs": 8891.04,
+        "selectedCount": 1,
+        "abstained": false,
+        "skippedCount": 0,
+        "withinBudget": true
+      },
+      "expectationMet": "met",
+      "savings": {
+        "modelFacingOutputBytes": 632,
+        "estimatedTokens": 158
+      }
+    },
+    {
+      "id": "t4-debug",
+      "domain": "debug/testing",
+      "query": "systematic debugging",
+      "budgetTokens": 4000,
+      "expect": "selected",
+      "note": "debugging workflow (manual)",
+      "baseline": {
+        "filesystemBytesRead": 4043113,
+        "catalogProcessingBytes": 3997526,
+        "bodiesReadBytes": 45333,
+        "modelFacingOutputBytes": 48968,
+        "estimatedModelContextTokens": 12242,
+        "retrievalLatencyMs": 271.062,
+        "matchCount": 4
+      },
+      "optimized": {
+        "filesystemBytesRead": 46739,
+        "catalogProcessingBytes": 3997526,
+        "modelFacingOutputBytes": 14569,
+        "estimatedModelContextTokens": 3643,
+        "retrievalLatencyMs": 8206.5,
+        "selectedCount": 1,
+        "abstained": false,
+        "skippedCount": 3,
+        "withinBudget": true
+      },
+      "expectationMet": "met",
+      "savings": {
+        "modelFacingOutputBytes": 34399,
+        "estimatedTokens": 8599
+      }
+    },
+    {
+      "id": "t5-ci-cd",
+      "domain": "ci/cd",
+      "query": "github pr",
+      "budgetTokens": 4000,
+      "expect": "selected",
+      "note": "CI/CD workflow (reference)",
+      "baseline": {
+        "filesystemBytesRead": 4076850,
+        "catalogProcessingBytes": 3997526,
+        "bodiesReadBytes": 78489,
+        "modelFacingOutputBytes": 84590,
+        "estimatedModelContextTokens": 21148,
+        "retrievalLatencyMs": 188.7957,
+        "matchCount": 5
+      },
+      "optimized": {
+        "filesystemBytesRead": 88606,
+        "catalogProcessingBytes": 3997526,
+        "modelFacingOutputBytes": 14715,
+        "estimatedModelContextTokens": 3679,
+        "retrievalLatencyMs": 7886.5,
+        "selectedCount": 2,
+        "abstained": false,
+        "skippedCount": 3,
+        "withinBudget": true
+      },
+      "expectationMet": "met",
+      "savings": {
+        "modelFacingOutputBytes": 69875,
+        "estimatedTokens": 17469
+      }
+    },
+    {
+      "id": "t6-ambiguous",
+      "domain": "ambiguous",
+      "query": "build",
+      "budgetTokens": 4000,
+      "expect": "flexible",
+      "note": "ambiguous request - broad match",
+      "baseline": {
+        "filesystemBytesRead": 4040106,
+        "catalogProcessingBytes": 3997526,
+        "bodiesReadBytes": 42464,
+        "modelFacingOutputBytes": 46774,
+        "estimatedModelContextTokens": 11694,
+        "retrievalLatencyMs": 174.2437,
+        "matchCount": 5
+      },
+      "optimized": {
+        "filesystemBytesRead": 42580,
+        "catalogProcessingBytes": 3997526,
+        "modelFacingOutputBytes": 11213,
+        "estimatedModelContextTokens": 2804,
+        "retrievalLatencyMs": 7949.52,
+        "selectedCount": 2,
+        "abstained": false,
+        "skippedCount": 3,
+        "withinBudget": true
+      },
+      "expectationMet": "met",
+      "savings": {
+        "modelFacingOutputBytes": 35561,
+        "estimatedTokens": 8890
+      }
+    },
+    {
+      "id": "t7-cross-domain",
+      "domain": "cross-domain",
+      "query": "threejs game",
+      "budgetTokens": 4000,
+      "expect": "selected",
+      "note": "cross-domain (3D + game)",
+      "baseline": {
+        "filesystemBytesRead": 4020938,
+        "catalogProcessingBytes": 3997526,
+        "bodiesReadBytes": 23355,
+        "modelFacingOutputBytes": 25008,
+        "estimatedModelContextTokens": 6252,
+        "retrievalLatencyMs": 166.7306,
+        "matchCount": 2
+      },
+      "optimized": {
+        "filesystemBytesRead": 23412,
+        "catalogProcessingBytes": 3997526,
+        "modelFacingOutputBytes": 11922,
+        "estimatedModelContextTokens": 2981,
+        "retrievalLatencyMs": 7753.24,
+        "selectedCount": 1,
+        "abstained": false,
+        "skippedCount": 1,
+        "withinBudget": true
+      },
+      "expectationMet": "met",
+      "savings": {
+        "modelFacingOutputBytes": 13086,
+        "estimatedTokens": 3271
+      }
+    },
+    {
+      "id": "t8-insufficient-budget",
+      "domain": "budget",
+      "query": "threejs world generation",
+      "budgetTokens": 5,
+      "expect": "abstain",
+      "note": "budget too small for any entry point",
+      "baseline": {
+        "filesystemBytesRead": 4006333,
+        "catalogProcessingBytes": 3997526,
+        "bodiesReadBytes": 8807,
+        "modelFacingOutputBytes": 9920,
+        "estimatedModelContextTokens": 2480,
+        "retrievalLatencyMs": 230.7793,
+        "matchCount": 1
+      },
+      "optimized": {
+        "filesystemBytesRead": 8807,
+        "catalogProcessingBytes": 3997526,
+        "modelFacingOutputBytes": 0,
+        "estimatedModelContextTokens": 0,
+        "retrievalLatencyMs": 7599.83,
+        "selectedCount": 0,
+        "abstained": true,
+        "skippedCount": 1,
+        "withinBudget": true
+      },
+      "expectationMet": "met",
+      "savings": {
+        "modelFacingOutputBytes": 9920,
+        "estimatedTokens": 2480
+      }
+    },
+    {
+      "id": "t9-required-deps",
+      "domain": "required-deps",
+      "query": "pr gardening readiness",
+      "budgetTokens": 40000,
+      "expect": "selected",
+      "note": "required-dependency closure fits budget",
+      "baseline": {
+        "filesystemBytesRead": 4011404,
+        "catalogProcessingBytes": 3997526,
+        "bodiesReadBytes": 13858,
+        "modelFacingOutputBytes": 14456,
+        "estimatedModelContextTokens": 3614,
+        "retrievalLatencyMs": 209.1473,
+        "matchCount": 1
+      },
+      "optimized": {
+        "filesystemBytesRead": 41247,
+        "catalogProcessingBytes": 3997526,
+        "modelFacingOutputBytes": 41247,
+        "estimatedModelContextTokens": 10312,
+        "retrievalLatencyMs": 7966.09,
+        "selectedCount": 1,
+        "abstained": false,
+        "skippedCount": 0,
+        "withinBudget": true
+      },
+      "expectationMet": "met",
+      "savings": {
+        "modelFacingOutputBytes": -26791,
+        "estimatedTokens": -6698
+      }
+    },
+    {
+      "id": "t10-required-deps-abstain",
+      "domain": "required-deps",
+      "query": "pr gardening readiness",
+      "budgetTokens": 10,
+      "expect": "abstain",
+      "note": "required-dependency closure exceeds budget",
+      "baseline": {
+        "filesystemBytesRead": 4011404,
+        "catalogProcessingBytes": 3997526,
+        "bodiesReadBytes": 13858,
+        "modelFacingOutputBytes": 14456,
+        "estimatedModelContextTokens": 3614,
+        "retrievalLatencyMs": 156.9705,
+        "matchCount": 1
+      },
+      "optimized": {
+        "filesystemBytesRead": 41247,
+        "catalogProcessingBytes": 3997526,
+        "modelFacingOutputBytes": 0,
+        "estimatedModelContextTokens": 0,
+        "retrievalLatencyMs": 7850.8,
+        "selectedCount": 0,
+        "abstained": true,
+        "skippedCount": 1,
+        "withinBudget": true
+      },
+      "expectationMet": "met",
+      "savings": {
+        "modelFacingOutputBytes": 14456,
+        "estimatedTokens": 3614
+      }
+    },
+    {
+      "id": "t11-reference-security",
+      "domain": "reference",
+      "query": "security audit",
+      "budgetTokens": 4000,
+      "expect": "selected",
+      "note": "reference-only security skill reported, not activated",
+      "baseline": {
+        "filesystemBytesRead": 4046243,
+        "catalogProcessingBytes": 3997526,
+        "bodiesReadBytes": 48475,
+        "modelFacingOutputBytes": 53424,
+        "estimatedModelContextTokens": 13356,
+        "retrievalLatencyMs": 177.4312,
+        "matchCount": 5
+      },
+      "optimized": {
+        "filesystemBytesRead": 56319,
+        "catalogProcessingBytes": 3997526,
+        "modelFacingOutputBytes": 12605,
+        "estimatedModelContextTokens": 3152,
+        "retrievalLatencyMs": 7995.23,
+        "selectedCount": 2,
+        "abstained": false,
+        "skippedCount": 3,
+        "withinBudget": true
+      },
+      "expectationMet": "met",
+      "savings": {
+        "modelFacingOutputBytes": 40819,
+        "estimatedTokens": 10204
+      }
+    },
+    {
+      "id": "t12-verification",
+      "domain": "verification",
+      "query": "verification before completion",
+      "budgetTokens": 4000,
+      "expect": "selected",
+      "note": "verification instruction preserved (manual)",
+      "baseline": {
+        "filesystemBytesRead": 4030691,
+        "catalogProcessingBytes": 3997526,
+        "bodiesReadBytes": 32981,
+        "modelFacingOutputBytes": 34907,
+        "estimatedModelContextTokens": 8727,
+        "retrievalLatencyMs": 173.9638,
+        "matchCount": 3
+      },
+      "optimized": {
+        "filesystemBytesRead": 33165,
+        "catalogProcessingBytes": 3997526,
+        "modelFacingOutputBytes": 14217,
+        "estimatedModelContextTokens": 3555,
+        "retrievalLatencyMs": 7860.82,
+        "selectedCount": 2,
+        "abstained": false,
+        "skippedCount": 1,
+        "withinBudget": true
+      },
+      "expectationMet": "met",
+      "savings": {
+        "modelFacingOutputBytes": 20690,
+        "estimatedTokens": 5172
+      }
+    }
+  ],
+  "estimateNote": "context-size heuristic (chars/4), not actual model token count"
+}

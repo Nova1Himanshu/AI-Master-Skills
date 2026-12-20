@@ -19,7 +19,7 @@
     "experience": "node scripts/experience.mjs",
     "task:state": "node scripts/task-state.mjs",
     "task:benchmark": "node tests/task-state.bench.mjs",
-    "test": "node --test tests/registry.test.mjs tests/capability-3d.test.mjs tests/portability.test.mjs tests/phase-008.test.mjs tests/experience-engine.test.mjs tests/experience-lifecycle.test.mjs tests/metacognition.test.mjs tests/aies-integration.test.mjs tests/specialists.test.mjs tests/task-state.test.mjs tests/task-scheduling.test.mjs tests/experience-overlap-corpus.test.mjs"
+    "test": "node --test tests/registry.test.mjs tests/capability-3d.test.mjs tests/portability.test.mjs tests/phase-008.test.mjs tests/experience-engine.test.mjs tests/experience-lifecycle.test.mjs tests/metacognition.test.mjs tests/aies-integration.test.mjs tests/specialists.test.mjs tests/task-state.test.mjs tests/task-scheduling.test.mjs tests/experience-overlap-corpus.test.mjs tests/budget-retrieval.test.mjs"
   },
   "dependencies": { "yaml": "2.9.1" }
 }

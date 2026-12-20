@@ -1,0 +1,46 @@
+{
+  "generatedAt": "2026-12-20T10:42:19.924Z",
+  "query": "pygame-core",
+  "budgetTokens": 4000,
+  "budgetBytes": 16000,
+  "limit": 5,
+  "filters": {},
+  "candidatesExamined": 1,
+  "metrics": {
+    "filesystemBytesRead": 8492,
+    "catalogProcessingBytes": 3997526,
+    "modelFacingOutputBytes": 8492,
+    "estimatedModelContextTokens": 2123,
+    "retrievalLatencyMs": 7841.31
+  },
+  "selected": [
+    {
+      "name": "pygame-core",
+      "kind": "skill",
+      "activation": "reference",
+      "entryPoint": "skills/pygame-core/SKILL.md",
+      "bytes": 8492,
+      "tokens": 2123,
+      "requiredDeps": [
+        "SKILL.md"
+      ],
+      "description": "Builds and debugs 2D games in Python with pygame-ce (imported as pygame): the event-update-draw loop, delta time, Surfaces and Rects, Sprite groups and headless tests. Use when code imports pygame, or a window says not responding, speed differs per PC or pygame and pygame-ce conflict. Not for engine-neutral input or saves (`input-systems`, `save-systems`) or jump feel (`platformer`)."
+    }
+  ],
+  "skipped": [],
+  "loadedResources": [
+    {
+      "skill": "pygame-core",
+      "path": "SKILL.md",
+      "fullPath": "C:\\Users\\78588\\.local\\share\\opencode\\worktree\\2c8d35\\lucky-falcon\\skills\\pygame-core\\SKILL.md",
+      "bytes": 8492,
+      "tokens": 2123
+    }
+  ],
+  "totalBytes": 8492,
+  "totalTokens": 2123,
+  "withinBudget": true,
+  "abstained": false,
+  "abstainReason": null,
+  "estimateNote": "context-size heuristic (chars/4), not actual model token count"
+}
