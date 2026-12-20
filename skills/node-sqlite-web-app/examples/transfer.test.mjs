@@ -107,13 +107,13 @@ function verifyPassword(password, stored) {
   return derived.length === expected.length && crypto.timingSafeEqual(derived, expected);
 }
 
-function signSession(secret, { uid, role, ver, exp }) {
-  const body = Buffer.from(JSON.stringify({ uid, role, ver, exp })).toString('base64url');
+function signSession(secret, { uid, role, ver, epoch = 1, exp }) {
+  const body = Buffer.from(JSON.stringify({ uid, role, ver, epoch, exp })).toString('base64url');
   const sig = crypto.createHmac('sha256', secret).update(body).digest('base64url');
   return `${body}.${sig}`;
 }
 
-function verifySession(db, secret, token, now = 1_000) {
+function verifySession(db, secret, token, { now = 1_000, currentEpoch = 1 } = {}) {
   if (typeof token !== 'string') return null;
   const parts = token.split('.');
   if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
@@ -122,7 +122,7 @@ function verifySession(db, secret, token, now = 1_000) {
   const actual = Buffer.from(sig, 'base64url');
   if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) return null;
   const claims = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
-  if (!(claims.exp > now)) return null;
+  if (!(claims.exp > now) || claims.epoch !== currentEpoch) return null;
   const user = db.prepare('SELECT id, role, active, token_version FROM users WHERE id = ?').get(claims.uid);
   if (!user || user.active !== 1 || user.token_version !== claims.ver || user.role !== claims.role) return null;
   return user;
@@ -153,9 +153,9 @@ test('session tokens are invalidated atomically on password, authorization, and 
     };
 
     const initialToken = mint(1);
-    assert.equal(verifySession(db, secret, initialToken, 1_000)?.role, 'viewer');
+    assert.equal(verifySession(db, secret, initialToken)?.role, 'viewer');
 
-    // Password change bumps token_version inside BEGIN IMMEDIATE.
+    // Password change bumps token_version within BEGIN IMMEDIATE.
     db.exec('BEGIN IMMEDIATE');
     try {
       const res = db.prepare('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?')
@@ -166,12 +166,12 @@ test('session tokens are invalidated atomically on password, authorization, and 
       db.exec('ROLLBACK');
       throw err;
     }
-    assert.equal(verifySession(db, secret, initialToken, 1_000), null);
+    assert.equal(verifySession(db, secret, initialToken), null);
     assert.equal(verifyPassword('Synth-Pass-1!', db.prepare('SELECT password_hash FROM users WHERE id = 1').get().password_hash), false);
     assert.equal(verifyPassword('Synth-Pass-2!', db.prepare('SELECT password_hash FROM users WHERE id = 1').get().password_hash), true);
 
     const afterPwToken = mint(1);
-    assert.equal(verifySession(db, secret, afterPwToken, 1_000)?.token_version, 2);
+    assert.equal(verifySession(db, secret, afterPwToken)?.token_version, 2);
 
     // Role / authorization change bumps token_version; prior token rejected.
     db.exec('BEGIN IMMEDIATE');
@@ -184,9 +184,9 @@ test('session tokens are invalidated atomically on password, authorization, and 
       db.exec('ROLLBACK');
       throw err;
     }
-    assert.equal(verifySession(db, secret, afterPwToken, 1_000), null);
+    assert.equal(verifySession(db, secret, afterPwToken), null);
     const afterRoleToken = mint(1);
-    assert.equal(verifySession(db, secret, afterRoleToken, 1_000)?.role, 'editor');
+    assert.equal(verifySession(db, secret, afterRoleToken)?.role, 'editor');
 
     // Account disable sets active = 0 and bumps token_version; even unexpired token rejected.
     db.exec('BEGIN IMMEDIATE');
@@ -198,7 +198,7 @@ test('session tokens are invalidated atomically on password, authorization, and 
       db.exec('ROLLBACK');
       throw err;
     }
-    assert.equal(verifySession(db, secret, afterRoleToken, 1_000), null);
+    assert.equal(verifySession(db, secret, afterRoleToken), null);
   } finally {
     db.close();
   }
@@ -257,18 +257,85 @@ test('BEGIN IMMEDIATE rolls back partial writes on mid-transaction error and com
   }
 });
 
-// Transfer check 5: safe backup restoration validates integrity and invalidates pre-restore sessions.
-test('safe restore rejects corrupt backups and invalidates pre-restore sessions via secret rotation', (t) => {
+function validateBackupCandidate(candidatePath, requiredTables = ['users']) {
+  let checkDb;
+  try {
+    checkDb = new DatabaseSync(candidatePath, { readOnly: true });
+    const integrity = checkDb.prepare('PRAGMA integrity_check').get();
+    const fkErrors = checkDb.prepare('PRAGMA foreign_key_check').all();
+    const existing = new Set(
+      checkDb.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((r) => r.name),
+    );
+    const hasAllTables = requiredTables.every((t) => existing.has(t));
+    return integrity.integrity_check === 'ok' && fkErrors.length === 0 && hasAllTables;
+  } catch {
+    return false;
+  } finally {
+    checkDb?.close();
+  }
+}
+
+// Transfer check 5: WAL-safe backup prevents data loss from uncheckpointed sidecars.
+test('WAL-safe backup preserves committed writes only after checkpoint', (t) => {
+  const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'sqlite-wal-fixture-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  const livePath = path.join(dir, 'live.sqlite');
+  const naiveBackup = path.join(dir, 'naive.sqlite');
+  const checkpointedBackup = path.join(dir, 'checkpointed.sqlite');
+
+  const db = new DatabaseSync(livePath);
+  try {
+    db.exec(`
+      PRAGMA journal_mode = WAL;
+      PRAGMA wal_autocheckpoint = 0;
+      CREATE TABLE records (id INTEGER PRIMARY KEY, label TEXT NOT NULL) STRICT;
+      INSERT INTO records (id, label) VALUES (1, 'initial');
+    `);
+    db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+
+    // Commit a second row while autocheckpoint is disabled so it resides only in -wal.
+    db.prepare('INSERT INTO records (id, label) VALUES (?, ?)').run(2, 'wal-only-commit');
+    assert.equal(fs.existsSync(`${livePath}-wal`), true);
+
+    // Negative control: naive copy of only main DB file loses the committed WAL row.
+    fs.copyFileSync(livePath, naiveBackup);
+    const naiveDb = new DatabaseSync(naiveBackup, { readOnly: true });
+    try {
+      assert.equal(naiveDb.prepare('SELECT COUNT(*) AS n FROM records').get().n, 1);
+    } finally {
+      naiveDb.close();
+    }
+
+    // Positive control: checkpointing before copying preserves both committed rows.
+    db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+    fs.copyFileSync(livePath, checkpointedBackup);
+    const cpDb = new DatabaseSync(checkpointedBackup, { readOnly: true });
+    try {
+      assert.equal(cpDb.prepare('SELECT COUNT(*) AS n FROM records').get().n, 2);
+    } finally {
+      cpDb.close();
+    }
+  } finally {
+    db.close();
+  }
+});
+
+// Transfer check 6: incomplete/corrupt restore rejection, atomic swap, and session resurrection prevention.
+test('safe restore rejects corrupt/incomplete backups and prevents session resurrection via secret rotation and epoch bump', (t) => {
   const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'sqlite-restore-fixture-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
   const livePath = path.join(dir, 'live.sqlite');
   const backupPath = path.join(dir, 'backup.sqlite');
   const corruptPath = path.join(dir, 'corrupt.sqlite');
+  const incompletePath = path.join(dir, 'incomplete.sqlite');
+  const rollbackPath = path.join(dir, 'pre-restore.rollback.sqlite');
 
   const initSecret = crypto.randomBytes(32).toString('hex');
   let db = new DatabaseSync(livePath);
   db.exec(`
+    PRAGMA journal_mode = WAL;
     PRAGMA foreign_keys = ON;
     CREATE TABLE users (
       id INTEGER PRIMARY KEY,
@@ -277,49 +344,60 @@ test('safe restore rejects corrupt backups and invalidates pre-restore sessions 
       token_version INTEGER NOT NULL DEFAULT 1
     ) STRICT;
     INSERT INTO users (id, role, active, token_version) VALUES (1, 'staff', 1, 1);
+    PRAGMA wal_checkpoint(TRUNCATE);
   `);
-  const preRestoreToken = signSession(initSecret, { uid: 1, role: 'staff', ver: 1, exp: 10_000 });
-  assert.equal(verifySession(db, initSecret, preRestoreToken, 1_000)?.role, 'staff');
+  const preRestoreToken = signSession(initSecret, { uid: 1, role: 'staff', ver: 1, epoch: 1, exp: 10_000 });
+  assert.equal(verifySession(db, initSecret, preRestoreToken, { now: 1_000, currentEpoch: 1 })?.role, 'staff');
   db.close();
 
-  // Create valid backup copy and a corrupt staged candidate.
+  // Take valid checkpointed snapshot BEFORE revoking user 1.
   fs.copyFileSync(livePath, backupPath);
+
+  // Now revoke user 1 on the live DB so preRestoreToken is revoked prior to restore.
+  db = new DatabaseSync(livePath);
+  db.exec('UPDATE users SET active = 0, token_version = 2 WHERE id = 1;');
+  assert.equal(verifySession(db, initSecret, preRestoreToken, { now: 1_000, currentEpoch: 1 }), null);
+  db.close();
+
+  // Create corrupt candidate and syntactically valid but incomplete-schema candidate.
   fs.writeFileSync(corruptPath, 'not-a-valid-sqlite-database');
+  const incDb = new DatabaseSync(incompletePath);
+  incDb.exec('CREATE TABLE unrelated (id INTEGER PRIMARY KEY) STRICT;');
+  incDb.close();
 
-  const validateBackup = (candidatePath) => {
-    let checkDb;
-    try {
-      checkDb = new DatabaseSync(candidatePath, { readOnly: true });
-      const integrity = checkDb.prepare('PRAGMA integrity_check').get();
-      const fkErrors = checkDb.prepare('PRAGMA foreign_key_check').all();
-      return integrity.integrity_check === 'ok' && fkErrors.length === 0;
-    } catch {
-      return false;
-    } finally {
-      checkDb?.close();
-    }
-  };
+  // Negative controls: corrupt and incomplete candidates are rejected before live swap.
+  assert.equal(validateBackupCandidate(corruptPath, ['users']), false);
+  assert.equal(validateBackupCandidate(incompletePath, ['users']), false);
+  // Positive control: valid backup passes integrity, foreign-key, and required-schema checks.
+  assert.equal(validateBackupCandidate(backupPath, ['users']), true);
 
-  // Negative control: corrupt candidate is rejected before swap.
-  assert.equal(validateBackup(corruptPath), false);
-  // Positive control: valid backup passes integrity and FK checks.
-  assert.equal(validateBackup(backupPath), true);
-
-  // Swap atomically and rotate signing secret on restore.
+  // Retain pre-restore rollback copy, stage on same filesystem, fsync, clear stale WAL/SHM, and swap atomically.
+  fs.copyFileSync(livePath, rollbackPath);
   const stagedSwap = path.join(dir, 'restore.staged.sqlite');
   fs.copyFileSync(backupPath, stagedSwap);
+  const fd = fs.openSync(stagedSwap, 'r+');
+  fs.fsyncSync(fd);
+  fs.closeSync(fd);
   fs.rmSync(`${livePath}-wal`, { force: true });
   fs.rmSync(`${livePath}-shm`, { force: true });
   fs.renameSync(stagedSwap, livePath);
-  const postRestoreSecret = crypto.randomBytes(32).toString('hex');
 
   db = new DatabaseSync(livePath);
   try {
-    // Negative control: pre-restore token cannot replay after restore secret rotation.
-    assert.equal(verifySession(db, postRestoreSecret, preRestoreToken, 1_000), null);
-    // Positive control: freshly authenticated post-restore token succeeds.
-    const postRestoreToken = signSession(postRestoreSecret, { uid: 1, role: 'staff', ver: 1, exp: 10_000 });
-    assert.equal(verifySession(db, postRestoreSecret, postRestoreToken, 1_000)?.role, 'staff');
+    // Negative control proving why DB-only token_version is insufficient:
+    // reusing old secret AND old external epoch resurrects the revoked session from the older snapshot!
+    assert.equal(verifySession(db, initSecret, preRestoreToken, { now: 1_000, currentEpoch: 1 })?.role, 'staff');
+
+    // Positive control: rotating signing secret and advancing external epoch blocks resurrection.
+    const postRestoreSecret = crypto.randomBytes(32).toString('hex');
+    const postRestoreEpoch = 2;
+    assert.equal(verifySession(db, postRestoreSecret, preRestoreToken, { now: 1_000, currentEpoch: postRestoreEpoch }), null);
+    assert.equal(verifySession(db, initSecret, preRestoreToken, { now: 1_000, currentEpoch: postRestoreEpoch }), null);
+
+    // Fresh post-restore session using rotated secret and bumped epoch succeeds.
+    const postRestoreToken = signSession(postRestoreSecret, { uid: 1, role: 'staff', ver: 1, epoch: postRestoreEpoch, exp: 10_000 });
+    assert.equal(verifySession(db, postRestoreSecret, postRestoreToken, { now: 1_000, currentEpoch: postRestoreEpoch })?.role, 'staff');
+    assert.equal(fs.existsSync(rollbackPath), true);
   } finally {
     db.close();
   }
