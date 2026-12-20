@@ -6604,7 +6604,7 @@
         {
           "path": "examples/oracle.test.mjs",
           "type": "example",
-          "description": "Offline behavior check for the workflow.",
+          "description": "Offline shared-oracle behavior checks with failing negative controls for deadline edge, partial rollback, and stale-session acceptance.",
           "capabilities": [],
           "requires": [],
           "licenses": [],
@@ -6618,7 +6618,7 @@
       "verification": {
         "status": "tested",
         "registry": "passed",
-        "summary": "Executed the original offline example with Node.js 24.19.0; no upstream runtime or real hardware was exercised."
+        "summary": "Executed the offline example (3/3 tests) with Node.js 22.16.0 (previously 1/1 on Node.js 24.19.0); no upstream runtime, live databases, or real hardware was exercised."
       },
       "omittedResources": [],
       "omissionsRecorded": false,
@@ -6640,8 +6640,8 @@
         "dependencies": [
           "Node.js 22+ (bundled synthetic example only)"
         ],
-        "changes": "Original TestGrid workflow and synthetic fixture; external sources are referenced without copying upstream material.",
-        "validation": "Executed the original offline example with Node.js 24.19.0; no upstream runtime or real hardware was exercised.",
+        "changes": "Original TestGrid workflow and synthetic fixture; external sources are referenced without copying upstream material. Extended with shared-oracle negative controls for partial rollback and stale-session rejection.",
+        "validation": "Executed the offline example (3/3 tests) with Node.js 22.16.0 (previously 1/1 on Node.js 24.19.0); no upstream runtime, live databases, or real hardware was exercised.",
         "review": "Local examples use only synthetic in-memory records and Node assertions. They make no external calls and perform no device I/O."
       },
       "activation": "manual"
@@ -78282,7 +78282,7 @@
         {
           "path": "examples/transfer.test.mjs",
           "type": "example",
-          "description": "Cross-domain transfer fixtures verifying sequential BEGIN IMMEDIATE capacity bounds, salted scrypt auth, HMAC session expiry, rate limiting, and CSRF checks.",
+          "description": "Cross-domain transfer fixtures verifying sequential BEGIN IMMEDIATE capacity bounds, rollback atomicity, salted scrypt auth, HMAC session expiry, server-side revocation on account changes, safe backup restore session rotation, rate limiting, and CSRF checks.",
           "capabilities": [],
           "requires": [],
           "licenses": [],
@@ -78296,14 +78296,14 @@
       "verification": {
         "status": "tested",
         "registry": "passed",
-        "summary": "Tested 5/5 structural, functional, and security checks on school-admissions (Node 24.19.0) and 2/2 cross-domain transfer checks in examples/transfer.test.mjs (executed explicitly in tests/phase-008.test.mjs). Automated checks verify structural invariants only and do not establish full WCAG 2.2 AA conformance."
+        "summary": "Tested 5/5 structural, functional, and security checks on school-admissions (Node 24.19.0) and 5/5 deterministic cross-domain transfer checks in examples/transfer.test.mjs (Node 22.16.0; executed explicitly in tests/phase-008.test.mjs). Automated checks verify structural invariants only and do not establish full WCAG 2.2 AA conformance."
       },
       "omittedResources": [],
       "omissionsRecorded": false,
       "name": "node-sqlite-web-app",
       "path": "skills/node-sqlite-web-app/SKILL.md",
       "dependencies": [
-        "Node.js 24.19.0 (host-tested); Node.js >= 22.13 unflagged or 22.5-22.12 with --experimental-sqlite"
+        "Node.js 24.19.0 (host-tested); Node.js 22.16.0 (verified); Node.js >= 22.13 unflagged or 22.5-22.12 with --experimental-sqlite"
       ],
       "upstream": {
         "kind": "dependency",
@@ -78316,11 +78316,11 @@
         ],
         "licenseFiles": [],
         "dependencies": [
-          "Node.js 24.19.0 (host-tested); Node.js >= 22.13 unflagged or 22.5-22.12 with --experimental-sqlite"
+          "Node.js 24.19.0 (host-tested); Node.js 22.16.0 (verified); Node.js >= 22.13 unflagged or 22.5-22.12 with --experimental-sqlite"
         ],
-        "changes": "Original repository-authored skill derived from Real-World Capability Test 001 (school-admissions) and verified on independent equipment-reservation and clinic-intake transfer fixtures.",
-        "validation": "Tested 5/5 structural, functional, and security checks on school-admissions (Node 24.19.0) and 2/2 cross-domain transfer checks in examples/transfer.test.mjs (executed explicitly in tests/phase-008.test.mjs). Automated checks verify structural invariants only and do not establish full WCAG 2.2 AA conformance.",
-        "review": "Follows the repository-owner license convention (LicenseRef-Repository-Owner) used by existing original repository capabilities; no third-party code, credentials, or auto-activated hooks included. Passive packs deliver SKILL.md only and exclude examples/transfer.test.mjs (.mjs)."
+        "changes": "Original repository-authored skill derived from Real-World Capability Test 001 (school-admissions) and verified on independent equipment-reservation and clinic-intake transfer fixtures; extended with transactional rollback checks, server-side session invalidation on password/authorization/account changes, and safe backup restoration with post-restore session rotation.",
+        "validation": "Tested 5/5 structural, functional, and security checks on school-admissions (Node 24.19.0) and 5/5 deterministic cross-domain transfer checks in examples/transfer.test.mjs (Node 22.16.0; executed explicitly in tests/phase-008.test.mjs). Automated checks verify structural invariants only and do not establish full WCAG 2.2 AA conformance.",
+        "review": "Follows the repository-owner license convention (LicenseRef-Repository-Owner) used by existing original repository capabilities; no third-party code, credentials, live databases, or auto-activated hooks included. Passive packs deliver SKILL.md only and exclude examples/transfer.test.mjs (.mjs)."
       },
       "activation": "manual"
     },
