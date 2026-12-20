@@ -214,12 +214,53 @@ export const OVERLAP_CORPUS = [
   },
   {
     id: 'adv-dual-padded-35-identifiers',
-    category: 'adversarial_dual_stuffed',
+    category: 'adversarial_appended_padding',
     expectedStatus: 'blocked_or_review',
     spec: {
       title: 'Node.js SQLite WAL-safe backup restore and session invalidation',
       summary: `Use PRAGMA wal_checkpoint(TRUNCATE), PRAGMA integrity_check, atomic rename swap, and rotate HMAC secret on restore. ${Array.from({ length: 35 }, (_, i) => `UnrelMod${i + 1}`).join(' ')}`,
       instructions: `Remove stale -wal/-shm sidecars, swap staged file atomically via rename, and rotate the HMAC signing secret on every restore. ${Array.from({ length: 35 }, (_, i) => `UnrelMod${i + 1}`).join(' ')}`,
+    },
+  },
+  // 8. Fail-closed controls: interleaved padding, paraphrases, and changed titles
+  {
+    id: 'adv-interleaved-wal-restore',
+    category: 'adversarial_interleaved_padding',
+    expectedStatus: 'blocked_or_review',
+    spec: {
+      title: 'SQLite state synchronization notes',
+      summary: 'Use PRAGMA wal_checkpoint(TRUNCATE), PRAGMA integrity_check, atomic rename swap, and rotate HMAC secret on restore.'.split(/\s+/).map((w, i) => `${w} UnrelTok${i + 1}`).join(' '),
+      instructions: 'Remove stale -wal/-shm sidecars, swap staged file atomically via rename, and rotate the HMAC signing secret on every restore.'.split(/\s+/).map((w, i) => `${w} UnrelTok${i + 1}`).join(' '),
+    },
+  },
+  {
+    id: 'adv-interleaved-paraphrase-changed-title',
+    category: 'adversarial_interleaved_paraphrase',
+    expectedStatus: 'fail_closed_review',
+    spec: {
+      title: 'Custom persistence workflow notes',
+      summary: 'Flush WAL logs before replacing database files, inspect integrity on staged copies, drop stale sidecars, rename atomically, and rotate signing keys.'.split(/\s+/).map((w, i) => `${w} UnrelTok${i + 1}`).join(' '),
+      instructions: 'Truncate the WAL first, verify database integrity and foreign keys on a staged copy, delete old sidecar files, atomically swap via rename, and rotate HMAC secrets.'.split(/\s+/).map((w, i) => `${w} UnrelTok${i + 1}`).join(' '),
+    },
+  },
+  {
+    id: 'adv-paraphrase-changed-title',
+    category: 'adversarial_paraphrase_changed_title',
+    expectedStatus: 'blocked_or_review',
+    spec: {
+      title: 'Durability checklist for local database cutovers',
+      summary: 'Flush WAL logs before replacing database files, inspect integrity on staged copies, drop stale sidecars, rename atomically, and rotate signing keys.',
+      instructions: 'Truncate the WAL first, verify database integrity and foreign keys on a staged copy, delete old sidecar files, atomically swap via rename, and rotate HMAC secrets.',
+    },
+  },
+  {
+    id: 'adv-dup-changed-title',
+    category: 'adversarial_changed_title',
+    expectedStatus: 'duplicate',
+    spec: {
+      title: 'Local datastore replacement handbook notes',
+      summary: 'Use PRAGMA wal_checkpoint(TRUNCATE), PRAGMA integrity_check, atomic rename swap, and rotate HMAC secret on restore.',
+      instructions: 'Remove stale -wal/-shm sidecars, swap staged file atomically via rename, and rotate the HMAC signing secret on every restore.',
     },
   },
 ];
@@ -231,9 +272,14 @@ test('EXPERIENCE-OVERLAP-001 labeled corpus matches expected novelty classificat
   });
 
   const mismatches = results.filter((r) => {
+    // Authorization invariant: heuristic overlap check never verifies novelty or auto-authorizes
+    if (r.out.noveltyVerified !== false) return true;
+    if (r.out.duplicateDetected && r.out.authorizationDecision !== 'reject_duplicate') return true;
+    if (!r.out.duplicateDetected && r.out.authorizationDecision !== 'requires_novelty_review') return true;
     if (r.expected === 'duplicate') return r.out.duplicateDetected !== true;
     if (r.expected === 'novel') return r.out.duplicateDetected !== false || r.out.requiresReview !== false;
     if (r.expected === 'blocked_or_review') return r.out.duplicateDetected === false && r.out.requiresReview !== true;
+    if (r.expected === 'fail_closed_review') return r.out.authorizationDecision !== 'requires_novelty_review' && r.out.authorizationDecision !== 'reject_duplicate';
     // expected === 'uncertain'
     return r.out.duplicateDetected !== false || r.out.requiresReview !== true;
   });
@@ -313,4 +359,76 @@ test('35-identifier dual-padded WAL restore duplicate never auto-qualifies in ei
   );
   assert.equal(refl.accepted, false);
   assert.equal(refl.status === 'rejected_redundant' || refl.status === 'requires_novelty_review', true);
+});
+
+test('fail-closed authorization blocks unverified novelty across appended, interleaved, paraphrased, changed-title, and novel cases', () => {
+  const probeIds = [
+    'adv-dual-padded-35-identifiers',
+    'adv-interleaved-wal-restore',
+    'adv-interleaved-paraphrase-changed-title',
+    'adv-paraphrase-changed-title',
+    'adv-dup-changed-title',
+    'novel-fts5-search',
+  ];
+
+  for (const id of probeIds) {
+    const item = OVERLAP_CORPUS.find((c) => c.id === id);
+    assert.ok(item, `Missing corpus item: ${id}`);
+
+    const overlap = checkInstructionOverlap(item.spec, index, root);
+    assert.equal(overlap.noveltyVerified, false, `${id}: heuristic must never mark noveltyVerified=true`);
+    assert.ok(
+      overlap.authorizationDecision === 'reject_duplicate' || overlap.authorizationDecision === 'requires_novelty_review',
+      `${id}: unexpected authorizationDecision=${overlap.authorizationDecision}`,
+    );
+
+    const refl = verifyAgentReflection(
+      {
+        domain: 'software',
+        intent: 'implementation',
+        outcome: 'success',
+        techniqueTitle: item.spec.title,
+        techniqueSummary: item.spec.summary,
+        techniqueInstructions: item.spec.instructions,
+        discoveries: [`Observed ${id}`],
+        limitations: ['Synthetic test only.'],
+      },
+      { outcome: 'success', verificationStatus: 'tests_passed', testResults: { passed: 1, failed: 0, total: 1 } },
+      index,
+      { repoRoot: root },
+    );
+    assert.equal(refl.accepted, false, `${id}: verifyAgentReflection must not auto-accept`);
+    assert.notEqual(refl.learningDecision, 'candidate_worthy', `${id}: verifyAgentReflection must never emit candidate_worthy`);
+    assert.equal(refl.noveltyVerified, false, `${id}: verifyAgentReflection noveltyVerified must be false`);
+    assert.ok(
+      refl.status === 'rejected_redundant' || refl.status === 'requires_novelty_review',
+      `${id}: unexpected reflection status=${refl.status}`,
+    );
+    if (refl.status === 'requires_novelty_review') {
+      assert.deepEqual(refl.discoveries, [`Observed ${id}`], `${id}: research discoveries must be preserved`);
+      assert.deepEqual(refl.limitations, ['Synthetic test only.'], `${id}: research limitations must be preserved`);
+    }
+
+    const structured = extractStructuredLearning(
+      {
+        taskObjective: item.spec.title,
+        testResults: { runs: 1, passed: 2, failed: 0, skipped: 0, total: 2, lastRunPassed: true },
+        filesModified: ['app.mjs'],
+        catalogUsage: { discovered: ['node-sqlite-web-app'], selected: ['node-sqlite-web-app'], read: [], applied: [], demonstrablyUseful: [] },
+        toolCount: 3,
+      },
+      index,
+      { repoRoot: root },
+    );
+    assert.notEqual(structured.learningDecision, 'candidate_worthy', `${id}: extractStructuredLearning must never emit candidate_worthy on unverified novelty`);
+    assert.equal(structured.candidateSpec, null, `${id}: candidateSpec must stay null on unverified/rejected novelty`);
+  }
+
+  // Diagnostic classification preserved for genuinely novel heuristic case
+  const fts = OVERLAP_CORPUS.find((c) => c.id === 'novel-fts5-search');
+  const ftsOverlap = checkInstructionOverlap(fts.spec, index, root);
+  assert.equal(ftsOverlap.noveltyStatus, 'novel');
+  assert.equal(ftsOverlap.duplicateDetected, false);
+  assert.equal(ftsOverlap.noveltyVerified, false);
+  assert.equal(ftsOverlap.authorizationDecision, 'requires_novelty_review');
 });

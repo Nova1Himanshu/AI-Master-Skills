@@ -1130,6 +1130,8 @@ export function checkInstructionOverlap(candidateSpec, index = [], repoRoot = DE
       duplicateDetected: false,
       noveltyStatus: 'novel',
       requiresReview: false,
+      noveltyVerified: false,
+      authorizationDecision: 'requires_novelty_review',
       novelMechanisms: [],
       overlappingSkill: null,
       overlapScore: 0,
@@ -1235,6 +1237,8 @@ export function checkInstructionOverlap(candidateSpec, index = [], repoRoot = DE
       duplicateDetected: false,
       noveltyStatus: 'novel',
       requiresReview: false,
+      noveltyVerified: false,
+      authorizationDecision: 'requires_novelty_review',
       novelMechanisms: [...groundedCandMechs].filter((m) => !best.bodyLower.includes(m)).sort(),
       overlappingSkill: best.skill,
       overlapScore,
@@ -1252,6 +1256,8 @@ export function checkInstructionOverlap(candidateSpec, index = [], repoRoot = DE
         duplicateDetected: true,
         noveltyStatus: 'duplicate',
         requiresReview: false,
+        noveltyVerified: false,
+        authorizationDecision: 'reject_duplicate',
         novelMechanisms: paddedNovel,
         overlappingSkill: best.skill,
         overlapScore,
@@ -1263,6 +1269,8 @@ export function checkInstructionOverlap(candidateSpec, index = [], repoRoot = DE
       duplicateDetected: false,
       noveltyStatus: 'uncertain',
       requiresReview: true,
+      noveltyVerified: false,
+      authorizationDecision: 'requires_novelty_review',
       novelMechanisms: paddedNovel,
       overlappingSkill: best.skill,
       overlapScore,
@@ -1282,6 +1290,8 @@ export function checkInstructionOverlap(candidateSpec, index = [], repoRoot = DE
       duplicateDetected: true,
       noveltyStatus: 'duplicate',
       requiresReview: false,
+      noveltyVerified: false,
+      authorizationDecision: 'reject_duplicate',
       novelMechanisms: novelGrounded,
       overlappingSkill: best.skill,
       overlapScore,
@@ -1297,6 +1307,8 @@ export function checkInstructionOverlap(candidateSpec, index = [], repoRoot = DE
       duplicateDetected: false,
       noveltyStatus: 'uncertain',
       requiresReview: true,
+      noveltyVerified: false,
+      authorizationDecision: 'requires_novelty_review',
       novelMechanisms: novelGrounded,
       overlappingSkill: best.skill,
       overlapScore,
@@ -1312,6 +1324,8 @@ export function checkInstructionOverlap(candidateSpec, index = [], repoRoot = DE
       duplicateDetected: false,
       noveltyStatus: 'uncertain',
       requiresReview: true,
+      noveltyVerified: false,
+      authorizationDecision: 'requires_novelty_review',
       novelMechanisms: [...novelGrounded, ...novelUngrounded],
       overlappingSkill: best.skill,
       overlapScore,
@@ -1324,6 +1338,8 @@ export function checkInstructionOverlap(candidateSpec, index = [], repoRoot = DE
     duplicateDetected: true,
     noveltyStatus: 'duplicate',
     requiresReview: false,
+    noveltyVerified: false,
+    authorizationDecision: 'reject_duplicate',
     novelMechanisms: novelGrounded,
     overlappingSkill: best.skill,
     overlapScore,
@@ -1654,15 +1670,13 @@ export function extractStructuredLearning(evidence, index = [], { repoRoot = DEF
     if (overlap.duplicateDetected) {
       learningDecision = 'no_learning';
       learningReason = overlap.reason;
-    } else if (overlap.requiresReview) {
-      learningDecision = 'needs_review';
-      learningReason = overlap.reason;
     } else {
-      learningDecision = 'candidate_worthy';
-      learningReason = `Extracted domain-independent ${taskDomain} (${taskSpec.taskIntent}) technique verified by ${verificationMethod}.`;
-      causalHypotheses.push(`Structured ${capsLabel} approach co-occurred with ${methodLabel}.`);
-      recommendations.push(`Reuse ${taskDomain} (${capsLabel}) verification pattern for similar ${taskSpec.taskIntent} tasks.`);
-      candidateSpec = proposed;
+      // Fail-closed authorization: heuristic overlap checks cannot verify novelty,
+      // so both 'uncertain' and apparently 'novel' proposals are routed to review.
+      learningDecision = 'needs_review';
+      learningReason = overlap.reason || `Unverified novelty (heuristic=${overlap.noveltyStatus}) vs '${overlap.overlappingSkill || 'catalog'}' (overlap=${overlap.overlapScore}, bigram=${overlap.bigramOverlap}); requires review before candidate qualification.`;
+      causalHypotheses.push(`Structured ${capsLabel} approach co-occurred with ${methodLabel}; novelty unverified.`);
+      recommendations.push(`Review ${taskDomain} (${capsLabel}) proposal against existing catalog before qualifying as a candidate.`);
     }
   } else if (verificationStatus === 'unverified' && toolUsageRole === 'primary_deliverable') {
     learningDecision = 'no_learning';
@@ -1887,32 +1901,31 @@ export function verifyAgentReflection(reflection, observed, index = [], { repoRo
     };
   }
 
-  // 7. Reject redundant/duplicate learning against existing SKILL.md instructions
+  // 7. Separate heuristic overlap detection from authorization (fail closed).
+  // Reject clear duplicates outright; route both uncertain and apparently novel
+  // proposals to human/independent novelty review while preserving research capture.
   const proposed = { title, summary, instructions, confidence: 0.6 };
   const overlap = checkInstructionOverlap(proposed, index, repoRoot);
   if (overlap.duplicateDetected) {
     return {
       accepted: false,
       status: 'rejected_redundant',
+      learningDecision: 'no_learning',
+      noveltyStatus: overlap.noveltyStatus,
+      noveltyVerified: false,
       reason: overlap.reason,
     };
   }
-  if (overlap.requiresReview) {
-    return {
-      accepted: false,
-      status: 'requires_novelty_review',
-      reason: overlap.reason,
-    };
-  }
-
   return {
-    accepted: true,
-    status: 'accepted_cross_checked',
-    treatedAs: 'unverified_interpretation',
-    learningDecision: 'candidate_worthy',
+    accepted: false,
+    status: 'requires_novelty_review',
+    learningDecision: 'needs_review',
+    noveltyStatus: overlap.noveltyStatus,
+    noveltyVerified: false,
     discoveries: (reflection.discoveries || []).map((d) => redactSensitiveText(d, 160)),
     limitations: (reflection.limitations || []).map((l) => redactSensitiveText(l, 160)),
-    candidateSpec: proposed,
+    candidateSpec: null,
+    reason: overlap.reason || `Unverified novelty (heuristic=${overlap.noveltyStatus}) vs '${overlap.overlappingSkill || 'catalog'}' (overlap=${overlap.overlapScore}, bigram=${overlap.bigramOverlap}); requires review before candidate qualification.`,
   };
 }
 

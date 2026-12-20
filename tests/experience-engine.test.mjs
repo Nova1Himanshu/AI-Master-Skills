@@ -298,12 +298,10 @@ test('hook observer understands successful CSV task from transcript, persists lo
   assert.deepEqual(records[0].catalogUsage.applied, []);
   assert.deepEqual(records[0].catalogUsage.demonstrablyUseful, []);
 
-  // Candidate is persisted locally even without Arena URL/token, and deduplicated on repeat
+  // Unverified novelty is routed to review rather than auto-qualified as a local candidate
+  assert.ok(records[0].observation.includes('learning=needs_review'));
   const candidates = loadLocalCandidates(storeDir, projectHash);
-  assert.equal(candidates.length, 1);
-  assert.equal(candidates[0].requiresHumanApproval, true);
-  assert.equal(candidates[0].autoPromoted, false);
-  assert.equal(candidates[0].arenaSynced, false);
+  assert.equal(candidates.length, 0);
 });
 
 test('hook observer handles failed tasks, mixed outcomes, irrelevant observations, and malicious input', async (t) => {
@@ -477,10 +475,9 @@ test('intelligent task classification, hybrid retrieval evaluation, instruction-
   assert.equal(records[0].metrics.retrievalTokens, 0);
   assert.ok(records[0].observation.includes('causal_verified=false'));
 
+  assert.ok(records[0].observation.includes('learning=needs_review'));
   const cands = loadLocalCandidates(storeDir, projectHash);
-  assert.equal(cands.length, 1);
-  assert.ok(cands[0].title.includes('data-analysis (implement)'));
-  assert.ok(!cands[0].title.includes('testing-verification'));
+  assert.equal(cands.length, 0);
 
   // 5. Verify prompt-injection text in user input cannot bypass redaction or inject unsafe keys
   const injRes = extractStructuredLearning({
@@ -638,10 +635,12 @@ test('agent-native reflection cross-checks against observed evidence, rejects co
 
   const recs = loadProjectExperiences(storeDir, projectHash);
   assert.equal(recs.length, 1);
-  assert.ok(recs[0].observation.includes('reflection=accepted_cross_checked'));
+  assert.ok(recs[0].observation.includes('reflection=requires_novelty_review'));
+  assert.ok(recs[0].observation.includes('learning=needs_review'));
+  assert.ok(recs[0].discoveries.includes('Case-only key differences caused false missing-item reports before normalization'));
+  assert.ok(recs[0].limitations.includes('Assumes single-warehouse SKU uniqueness after case folding'));
   const cands = loadLocalCandidates(storeDir, projectHash);
-  assert.equal(cands.length, 1);
-  assert.equal(cands[0].title, 'Normalize reconciliation keys before duplicate aggregation');
+  assert.equal(cands.length, 0); // Unverified novelty must not auto-qualify as a candidate
 
   // 2. Non-programming task with explicit no_learning reflection preserved + discoveries/limitations saved without promotion
   const nonProgReflection = {
@@ -665,7 +664,7 @@ test('agent-native reflection cross-checks against observed evidence, rejects co
   assert.equal(nonProgRec.verificationTier, 'completed_unverified');
   assert.ok(nonProgRec.discoveries.includes('Small manufacturers prefer phone follow-ups over cold email'));
   assert.ok(nonProgRec.limitations.includes('Synthetic sample without field interviews'));
-  assert.equal(loadLocalCandidates(storeDir, projectHash).length, 1); // No candidate promoted for no_learning!
+  assert.equal(loadLocalCandidates(storeDir, projectHash).length, 0); // No candidate promoted for no_learning or unverified novelty!
 
   // 3. Rejections: contradiction, unobserved skill, generic advice, redundant, and unsafe
   const baseObserved = {
@@ -827,4 +826,42 @@ test('security regressions: trusted transcript roots, consent project binding, c
   const fullDel = deleteProjectExperiences(storeDir, { projectId, actorId: 'human-1' });
   assert.equal(fullDel.approvedRemoved, 1);
   assert.equal(fullDel.rejectedRemoved, 1);
+});
+
+test('hook observer does not fall back to candidate_worthy when reflection novelty is unresolved or redundant', async (t) => {
+  const storeDir = stage(t);
+  const transcriptDir = stage(t);
+  const projectId = 'hook-override-guard';
+  const projectHash = hashIdentifier(projectId);
+  setConsent(storeDir, { projectId, actorId: 'dev', optedIn: true });
+
+  const reflection = {
+    domain: 'software',
+    intent: 'implementation',
+    outcome: 'success',
+    learningDecision: 'candidate_worthy',
+    techniqueTitle: 'Custom persistence workflow notes',
+    techniqueSummary: 'Flush WAL logs before replacing database files, inspect integrity on staged copies, drop stale sidecars, rename atomically, and rotate signing keys.'.split(/\s+/).map((w, i) => `${w} UnrelTok${i + 1}`).join(' '),
+    techniqueInstructions: 'Truncate the WAL first, verify database integrity and foreign keys on a staged copy, delete old sidecar files, atomically swap via rename, and rotate HMAC secrets.'.split(/\s+/).map((w, i) => `${w} UnrelTok${i + 1}`).join(' '),
+    discoveries: ['Interleaved paraphrase probe on recovered failure session'],
+    limitations: ['Synthetic test only'],
+  };
+  const transcriptPath = path.join(transcriptDir, 'recovered-interleaved.jsonl');
+  fs.writeFileSync(transcriptPath, [
+    JSON.stringify({ step_index: 0, type: 'USER_INPUT', content: 'Fix SQLite restore tests and keep sessions invalidated.' }),
+    JSON.stringify({ step_index: 1, type: 'GENERIC', content: 'Command exited with code 1.\nℹ tests 2\nℹ pass 1\nℹ fail 1' }),
+    JSON.stringify({ step_index: 2, type: 'GENERIC', content: 'Command exited with code 0.\nℹ tests 2\nℹ pass 2\nℹ fail 0' }),
+    JSON.stringify({ step_index: 3, type: 'PLANNER_RESPONSE', input_tokens: 800, output_tokens: 180, content: `Fixed.\n<!-- experience-reflection: ${JSON.stringify(reflection)} -->` }),
+  ].join('\n') + '\n', 'utf8');
+
+  await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'SessionStart', conversationId: 'guard-1', lastUserInput: 'Fix SQLite restore tests and keep sessions invalidated.' } });
+  await handleAntigravityHook({ storeDir, projectId, payload: { hookEventName: 'PostToolUse', conversationId: 'guard-1', stepIdx: 1, toolCall: { id: 'g1', name: 'write_file', args: { Path: 'src/restore.mjs' } } } });
+  await handleAntigravityHook({ storeDir, projectId, trustedTranscriptDirs: [transcriptDir], payload: { hookEventName: 'Stop', conversationId: 'guard-1', terminationReason: 'NO_TOOL_CALL', transcriptPath } });
+
+  const recs = loadProjectExperiences(storeDir, projectHash);
+  assert.equal(recs.length, 1);
+  assert.ok(recs[0].observation.includes('reflection=requires_novelty_review'));
+  assert.ok(recs[0].observation.includes('learning=needs_review'));
+  assert.ok(recs[0].discoveries.includes('Interleaved paraphrase probe on recovered failure session'));
+  assert.equal(loadLocalCandidates(storeDir, projectHash).length, 0);
 });
