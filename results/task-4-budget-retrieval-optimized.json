@@ -1,0 +1,19 @@
+{
+  "sessionId": "mxvol15q",
+  "taskId": "task-4-budget-retrieval",
+  "mode": "optimized",
+  "tokenEstimate": 2029,
+  "execTimeMs": 5368,
+  "correctness": "pass",
+  "humanInterventions": 0,
+  "resultCount": 1,
+  "method": "metadata-first budget-aware retrieval (selective entry-point load, dedup, abstention)",
+  "indexSizeBytes": 0,
+  "skillsScanned": 3,
+  "skillsRead": 1,
+  "skillsReadBytes": 7311,
+  "abstained": false,
+  "abstainReason": null,
+  "withinBudget": true,
+  "estimateNote": "context-size heuristic (chars/4), not actual model token count"
+}

@@ -1,0 +1,43 @@
+{
+  "generatedAt": "2026-12-20T10:06:29.635Z",
+  "query": "git worktree",
+  "budgetTokens": 4000,
+  "budgetBytes": 16000,
+  "limit": 5,
+  "filters": {},
+  "candidatesExamined": 3,
+  "selected": [
+    {
+      "name": "using-git-worktrees",
+      "kind": "skill",
+      "activation": "manual",
+      "entryPoint": "skills/using-git-worktrees/SKILL.md",
+      "bytes": 7311,
+      "tokens": 1828,
+      "bodyHash": "05f587e97ed17fc5b41e952b5627fd3c42d701a0a54dd4826eb537024c8e3e01",
+      "description": "Use when starting feature work that needs isolation from current workspace or before executing implementation plans - ensures an isolated workspace exists via native tools or git worktree fallback"
+    }
+  ],
+  "skipped": [
+    {
+      "name": "subagent-driven-development",
+      "entryPoint": "skills/subagent-driven-development/SKILL.md",
+      "bytes": 22834,
+      "tokens": 5709,
+      "reason": "would exceed token budget"
+    },
+    {
+      "name": "ecc-harness-runtime",
+      "entryPoint": "skills/ecc-harness-runtime/sources/package.json.txt",
+      "bytes": 23588,
+      "tokens": 5897,
+      "reason": "would exceed token budget"
+    }
+  ],
+  "totalBytes": 7311,
+  "totalTokens": 1828,
+  "withinBudget": true,
+  "abstained": false,
+  "abstainReason": null,
+  "estimateNote": "context-size heuristic (chars/4), not actual model token count"
+}

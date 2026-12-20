@@ -1,0 +1,16 @@
+{
+  "sessionId": "mxvol15q",
+  "taskId": "task-4-budget-retrieval",
+  "mode": "standard",
+  "tokenEstimate": 1001034,
+  "execTimeMs": 475,
+  "correctness": "pass",
+  "humanInterventions": 0,
+  "resultCount": 1,
+  "method": "full index load + manual scan + read all matched SKILL.md in full, no budget/dedup",
+  "indexSizeBytes": 3996737,
+  "skillsScanned": 284,
+  "skillsRead": 1,
+  "skillsReadBytes": 7299,
+  "estimateNote": "context-size heuristic (chars/4), not actual model token count"
+}
