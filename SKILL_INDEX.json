@@ -16488,6 +16488,72 @@
     },
     {
       "kind": "skill",
+      "description": "Validate local UTF-8 key-value admission forms and fee statements, normalize identifiers, and prepare exact integer-paise records for reconciliation.",
+      "capabilities": [
+        "structured document validation",
+        "schema validation",
+        "data normalization"
+      ],
+      "compatibility": [
+        "Codex",
+        "Claude Code",
+        "Cursor",
+        "Gemini CLI",
+        "Antigravity",
+        "Python 3.10+"
+      ],
+      "entryPoints": [
+        "SKILL.md"
+      ],
+      "resources": [
+        {
+          "path": "SKILL.md",
+          "type": "instructions",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        }
+      ],
+      "resourceTypes": [
+        "instructions"
+      ],
+      "verification": {
+        "status": "tested",
+        "registry": "passed",
+        "summary": "Verified offline by tests/test_cap_document_intelligence.py (28 passed) and CAP-DOCUMENT-INTELLIGENCE-001 5-repeat paired benchmark (skill 5/5 passed, baseline 0/5 passed)."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": false,
+      "name": "document-extraction-validation",
+      "path": "skills/document-extraction-validation/SKILL.md",
+      "dependencies": [
+        "Python 3.10+",
+        "pydantic>=2"
+      ],
+      "upstream": {
+        "kind": "dependency",
+        "repository": "https://github.com/Nova1Himanshu/AI-Master-Skills",
+        "commit": "2d8b12f06b914986097883bd33760fd5ff77daf4",
+        "sourcePath": "skills/engineering-benchmark-design/SKILL.md",
+        "sourceKind": "blob",
+        "licenses": [
+          "LicenseRef-Repository-Owner"
+        ],
+        "licenseFiles": [],
+        "dependencies": [
+          "Python 3.10+",
+          "pydantic>=2"
+        ],
+        "changes": "Original repository skill created from CAP-DOCUMENT-INTELLIGENCE-001 review. No external upstream code or assets were copied.",
+        "validation": "Verified offline by tests/test_cap_document_intelligence.py (28 passed) and CAP-DOCUMENT-INTELLIGENCE-001 5-repeat paired benchmark (skill 5/5 passed, baseline 0/5 passed).",
+        "review": "Passive instruction skill only. No hooks, network calls, auto-activation, or bundled executable scripts."
+      },
+      "activation": "manual"
+    },
+    {
+      "kind": "skill",
       "description": "Generate Mandarin and multilingual narration with Volcengine Doubao Speech 2.0. Use when creating Chinese voiceovers, when the user prefers Doubao/Volcengine/火山引擎/豆包 TTS, or when narration needs character-level timestamp metadata for subtitles.",
       "capabilities": [
         "doubao tts",
@@ -86997,6 +87063,71 @@
       },
       "activation": "reference",
       "activationReason": "Retained executable examples, runtime configuration, or browser content require separate activation review."
+    },
+    {
+      "kind": "skill",
+      "description": "Reconcile multi-source records into Excel-compatible multi-sheet OOXML (.xlsx) workbooks with encoding-aware DTD rejection, bounded allocations, strict cell semantics, and formula-injection defense.",
+      "capabilities": [
+        "spreadsheet reconciliation",
+        "ooxml xlsx",
+        "formula injection defense",
+        "excel security"
+      ],
+      "compatibility": [
+        "Codex",
+        "Claude Code",
+        "Cursor",
+        "Gemini CLI",
+        "Antigravity",
+        "Python 3.10+"
+      ],
+      "entryPoints": [
+        "SKILL.md"
+      ],
+      "resources": [
+        {
+          "path": "SKILL.md",
+          "type": "instructions",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        }
+      ],
+      "resourceTypes": [
+        "instructions"
+      ],
+      "verification": {
+        "status": "tested",
+        "registry": "passed",
+        "summary": "Verified offline by tests/test_cap_document_intelligence.py (28 passed) and CAP-DOCUMENT-INTELLIGENCE-001 5-repeat paired benchmark (zero unsafe cells, 100% status and balance accuracy, stable SHA-256)."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": false,
+      "name": "spreadsheet-reconciliation-hardened",
+      "path": "skills/spreadsheet-reconciliation-hardened/SKILL.md",
+      "dependencies": [
+        "Python 3.10+ stdlib (zipfile, xml.etree.ElementTree)"
+      ],
+      "upstream": {
+        "kind": "dependency",
+        "repository": "https://github.com/Nova1Himanshu/AI-Master-Skills",
+        "commit": "2d8b12f06b914986097883bd33760fd5ff77daf4",
+        "sourcePath": "skills/engineering-benchmark-design/SKILL.md",
+        "sourceKind": "blob",
+        "licenses": [
+          "LicenseRef-Repository-Owner"
+        ],
+        "licenseFiles": [],
+        "dependencies": [
+          "Python 3.10+ stdlib (zipfile, xml.etree.ElementTree)"
+        ],
+        "changes": "Original repository skill created from CAP-DOCUMENT-INTELLIGENCE-001 security and ExcelJS review. No external upstream code or assets were copied.",
+        "validation": "Verified offline by tests/test_cap_document_intelligence.py (28 passed) and CAP-DOCUMENT-INTELLIGENCE-001 5-repeat paired benchmark (zero unsafe cells, 100% status and balance accuracy, stable SHA-256).",
+        "review": "Passive instruction skill only. No hooks, network calls, auto-activation, or vulnerable npm dependencies added."
+      },
+      "activation": "manual"
     },
     {
       "kind": "skill",
