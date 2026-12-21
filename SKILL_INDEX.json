@@ -7243,6 +7243,71 @@
     },
     {
       "kind": "skill",
+      "description": "Clean tabular business-transaction datasets, compute exact minor-unit KPIs with local SQLite STRICT, detect stratified transaction anomalies, and export formula-safe analytical reports.",
+      "capabilities": [
+        "business data cleaning",
+        "exact minor-unit KPI calculation",
+        "transaction anomaly detection",
+        "formula-safe reporting"
+      ],
+      "compatibility": [
+        "Codex",
+        "Claude Code",
+        "Cursor",
+        "Gemini CLI",
+        "Antigravity",
+        "Python 3.10+"
+      ],
+      "entryPoints": [
+        "SKILL.md"
+      ],
+      "resources": [
+        {
+          "path": "SKILL.md",
+          "type": "instructions",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        }
+      ],
+      "resourceTypes": [
+        "instructions"
+      ],
+      "verification": {
+        "status": "tested",
+        "registry": "passed",
+        "summary": "Independent synthetic SQLite probes passed for exact KPIs and overflow handling, row-level quarantine, anomaly detection, and formula-safe reporting. DuckDB remains experimental and runtime unverified."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": false,
+      "name": "business-data-analytics",
+      "path": "skills/business-data-analytics/SKILL.md",
+      "dependencies": [
+        "Python 3.10+ stdlib with SQLite 3.37+"
+      ],
+      "upstream": {
+        "kind": "dependency",
+        "repository": "https://github.com/Nova1Himanshu/AI-Master-Skills",
+        "commit": "6d8e696d797483f9c89e92284045b7abf9a15b5b",
+        "sourcePath": "skills/document-extraction-validation/SKILL.md",
+        "sourceKind": "blob",
+        "licenses": [
+          "LicenseRef-Repository-Owner"
+        ],
+        "licenseFiles": [],
+        "dependencies": [
+          "Python 3.10+ stdlib with SQLite 3.37+"
+        ],
+        "changes": "Original repository skill created for CAP-BUSINESS-ANALYTICS-001. The pinned path is an existing dependency for normalization and exact minor-unit parsing. No external code or assets were copied.",
+        "validation": "Independent synthetic SQLite probes passed for exact KPIs and overflow handling, row-level quarantine, anomaly detection, and formula-safe reporting. DuckDB remains experimental and runtime unverified.",
+        "review": "Passive instructions. The reference prototype runs locally on SQLite without adding runtime dependencies."
+      },
+      "activation": "manual"
+    },
+    {
+      "kind": "skill",
       "description": "Performs comprehensive C/C++ security review for memory corruption, integer overflows, race conditions, and platform-specific vulnerabilities. Use when auditing native C/C++ applications, reviewing daemons or services for memory safety, or hunting integer overflow / use-after-free / race conditions in userspace code.",
       "capabilities": [
         "c review"
