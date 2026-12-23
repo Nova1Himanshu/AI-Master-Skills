@@ -67861,6 +67861,79 @@
     },
     {
       "kind": "skill",
+      "description": "Use when generating editable widescreen PowerPoint (.pptx) product pitches, board briefings, or executive decks with reusable templates, native editable charts, consistent styling, speaker notes, and clipping/security verification.",
+      "capabilities": [
+        "pptx generation",
+        "pitch deck authoring",
+        "native powerpoint charts",
+        "slide layout verification"
+      ],
+      "compatibility": [
+        "Codex",
+        "Claude Code",
+        "Cursor",
+        "Gemini CLI",
+        "Antigravity",
+        "Python 3.10+"
+      ],
+      "entryPoints": [
+        "SKILL.md"
+      ],
+      "resources": [
+        {
+          "path": "SKILL.md",
+          "type": "instructions",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        }
+      ],
+      "resourceTypes": [
+        "instructions"
+      ],
+      "verification": {
+        "status": "tested",
+        "registry": "passed",
+        "summary": "Verified offline with capabilities/cap-professional-documents-001/verify.py, focused pytest acceptance tests, and local Microsoft PowerPoint PNG slide exports inspected visually (see docs/cap-professional-documents-001.md)."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": false,
+      "name": "executive-pptx-authoring",
+      "path": "skills/executive-pptx-authoring/SKILL.md",
+      "dependencies": [
+        "Python 3.10+",
+        "python-pptx>=1.0.2",
+        "lxml>=5",
+        "Pillow>=10",
+        "XlsxWriter>=3.0"
+      ],
+      "upstream": {
+        "kind": "dependency",
+        "repository": "https://github.com/Nova1Himanshu/AI-Master-Skills",
+        "commit": "6d8e696d797483f9c89e92284045b7abf9a15b5b",
+        "sourcePath": "skills/spreadsheet-reconciliation-hardened/SKILL.md",
+        "sourceKind": "blob",
+        "licenses": [
+          "LicenseRef-Repository-Owner"
+        ],
+        "licenseFiles": [],
+        "dependencies": [
+          "Python 3.10+",
+          "python-pptx>=1.0.2",
+          "lxml>=5",
+          "Pillow>=10",
+          "XlsxWriter>=3.0"
+        ],
+        "changes": "Original repository skill created for CAP-PROFESSIONAL-DOCUMENTS-001. Covers editable widescreen PPTX generation, native OOXML charts, and layout/security verification without duplicating existing skills. No external code or assets were copied.",
+        "validation": "Verified offline with capabilities/cap-professional-documents-001/verify.py, focused pytest acceptance tests, and local Microsoft PowerPoint PNG slide exports inspected visually (see docs/cap-professional-documents-001.md).",
+        "review": "Passive instructions only. No hooks, network calls, cloud services, macros, or auto-activation."
+      },
+      "activation": "manual"
+    },
+    {
+      "kind": "skill",
       "description": "Use when implementation is complete, all tests pass, and you need to decide how to integrate the work",
       "capabilities": [
         "integration options",
@@ -82137,6 +82210,77 @@
         "changes": "Preserved the native skill and its selected resources with the upstream notices.",
         "validation": "Checked Git modes, pinned blobs, Windows-portable paths, metadata and local references. Engine, browser, package installation and hosted workflows require their respective runtimes.",
         "review": "Repository license and selected resources reviewed. No symlinks, submodules or nested agent instructions are installed. External tools operate within the requested project and host permissions."
+      },
+      "activation": "manual"
+    },
+    {
+      "kind": "skill",
+      "description": "Use when generating editable Word (.docx) business proposals, formal reports, or client deliverables with reusable templates, consistent typography, structured tables, charts, and security/layout verification.",
+      "capabilities": [
+        "docx generation",
+        "business proposal authoring",
+        "reusable word templates",
+        "ooxml security verification"
+      ],
+      "compatibility": [
+        "Codex",
+        "Claude Code",
+        "Cursor",
+        "Gemini CLI",
+        "Antigravity",
+        "Python 3.10+"
+      ],
+      "entryPoints": [
+        "SKILL.md"
+      ],
+      "resources": [
+        {
+          "path": "SKILL.md",
+          "type": "instructions",
+          "description": "",
+          "capabilities": [],
+          "requires": [],
+          "licenses": [],
+          "source": null
+        }
+      ],
+      "resourceTypes": [
+        "instructions"
+      ],
+      "verification": {
+        "status": "tested",
+        "registry": "passed",
+        "summary": "Verified offline with capabilities/cap-professional-documents-001/verify.py, focused pytest acceptance tests, and local Microsoft Word PDF rendering inspected via pypdfium2 PNG exports (see docs/cap-professional-documents-001.md)."
+      },
+      "omittedResources": [],
+      "omissionsRecorded": false,
+      "name": "professional-docx-authoring",
+      "path": "skills/professional-docx-authoring/SKILL.md",
+      "dependencies": [
+        "Python 3.10+",
+        "python-docx>=1.2.0",
+        "lxml>=5",
+        "Pillow>=10"
+      ],
+      "upstream": {
+        "kind": "dependency",
+        "repository": "https://github.com/Nova1Himanshu/AI-Master-Skills",
+        "commit": "6d8e696d797483f9c89e92284045b7abf9a15b5b",
+        "sourcePath": "skills/spreadsheet-reconciliation-hardened/SKILL.md",
+        "sourceKind": "blob",
+        "licenses": [
+          "LicenseRef-Repository-Owner"
+        ],
+        "licenseFiles": [],
+        "dependencies": [
+          "Python 3.10+",
+          "python-docx>=1.2.0",
+          "lxml>=5",
+          "Pillow>=10"
+        ],
+        "changes": "Original repository skill created for CAP-PROFESSIONAL-DOCUMENTS-001. Complements spreadsheet-reconciliation-hardened and document-extraction-validation without duplicating existing instructions. No external code or assets were copied.",
+        "validation": "Verified offline with capabilities/cap-professional-documents-001/verify.py, focused pytest acceptance tests, and local Microsoft Word PDF rendering inspected via pypdfium2 PNG exports (see docs/cap-professional-documents-001.md).",
+        "review": "Passive instructions only. No hooks, network calls, cloud services, macros, or auto-activation."
       },
       "activation": "manual"
     },
