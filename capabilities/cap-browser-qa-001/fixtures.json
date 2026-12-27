@@ -1,0 +1,215 @@
+{
+  "schemaVersion": 1,
+  "appName": "Cedarbrook Community Library (Synthetic Demo)",
+  "syntheticDataOnly": true,
+  "viewports": [
+    { "name": "desktop", "width": 1280, "height": 720 },
+    { "name": "tablet", "width": 768, "height": 1024 },
+    { "name": "mobile", "width": 390, "height": 844 }
+  ],
+  "routes": [
+    {
+      "id": "home-clean",
+      "path": "/",
+      "fixtureClass": "correct",
+      "description": "Clean semantic home page with skip link, local SVG covers, accessible nav, and responsive cards.",
+      "expectedDefects": []
+    },
+    {
+      "id": "catalog-clean",
+      "path": "/catalog",
+      "fixtureClass": "correct",
+      "description": "Clean book catalog with accessible search/category filtering, live count, and empty state.",
+      "expectedDefects": []
+    },
+    {
+      "id": "reserve-clean",
+      "path": "/reserve",
+      "fixtureClass": "correct",
+      "description": "Clean reservation form with labels, inline validation, and confirmation state.",
+      "expectedDefects": []
+    },
+    {
+      "id": "clean-interactive",
+      "path": "/fixtures/clean-interactive",
+      "fixtureClass": "correct",
+      "description": "False-positive resistance fixture: box-shadow focus ring, decorative alt=\"\", valid #anchor link, high-contrast muted caption, and accessible dialog.",
+      "expectedDefects": []
+    },
+    {
+      "id": "visual-clean",
+      "path": "/fixtures/visual-clean",
+      "fixtureClass": "correct",
+      "visualBaseline": "about-card",
+      "description": "Clean visual regression negative control matching the baseline screenshot.",
+      "expectedDefects": []
+    },
+    {
+      "id": "visual-regressed",
+      "path": "/fixtures/visual-regressed",
+      "fixtureClass": "defective",
+      "visualBaseline": "about-card",
+      "description": "Intentionally altered hero banner color, hidden subtitle, and shifted action button relative to baseline.",
+      "expectedDefects": [
+        {
+          "id": "VISUAL_REGRESSION",
+          "category": "visual-regression",
+          "severity": "medium",
+          "viewport": "desktop",
+          "summary": "Screenshot differs materially from baseline (banner color, missing subtitle, shifted CTA)."
+        }
+      ]
+    },
+    {
+      "id": "defective-journey",
+      "path": "/fixtures/defective-journey",
+      "fixtureClass": "defective",
+      "description": "Functional journey defect fixture where search filtering and reservation confirmation silently fail to update state.",
+      "expectedDefects": [
+        {
+          "id": "JOURNEY_FILTER_BROKEN",
+          "category": "functional-journey",
+          "severity": "high",
+          "viewport": "desktop",
+          "summary": "Search filter returns all books instead of matching the entered query."
+        },
+        {
+          "id": "JOURNEY_RESERVE_NO_CONFIRM",
+          "category": "functional-journey",
+          "severity": "high",
+          "viewport": "desktop",
+          "summary": "Submitting a valid reservation never transitions to the confirmation banner."
+        }
+      ]
+    },
+    {
+      "id": "defective-responsive",
+      "path": "/fixtures/defective-responsive",
+      "fixtureClass": "defective",
+      "description": "Responsive layout defects hidden at 1280x720 but triggered at tablet (768x1024) and mobile (390x844).",
+      "expectedDefects": [
+        {
+          "id": "RESPONSIVE_OVERFLOW_TABLET",
+          "category": "responsive-layout",
+          "severity": "high",
+          "viewport": "tablet",
+          "summary": "Fixed 920px card container causes horizontal overflow at 768x1024."
+        },
+        {
+          "id": "RESPONSIVE_OVERFLOW_MOBILE",
+          "category": "responsive-layout",
+          "severity": "high",
+          "viewport": "mobile",
+          "summary": "Fixed 920px card container causes horizontal overflow at 390x844."
+        },
+        {
+          "id": "RESPONSIVE_OVERLAP_MOBILE",
+          "category": "responsive-layout",
+          "severity": "high",
+          "viewport": "mobile",
+          "summary": "Primary and secondary action buttons overlap each other at 390x844."
+        }
+      ]
+    },
+    {
+      "id": "defective-a11y",
+      "path": "/fixtures/defective-a11y",
+      "fixtureClass": "defective",
+      "description": "Accessibility and keyboard defects: missing alt, missing label, low contrast, unnamed icon button, missing focus indicator, unreachable clickable div, and Tab focus trap.",
+      "expectedDefects": [
+        {
+          "id": "A11Y_IMAGE_ALT",
+          "category": "accessibility",
+          "severity": "serious",
+          "axeRule": "image-alt",
+          "summary": "Informational cover image omits the alt attribute."
+        },
+        {
+          "id": "A11Y_FORM_LABEL",
+          "category": "accessibility",
+          "severity": "critical",
+          "axeRule": "label",
+          "summary": "Text input relies on placeholder only with no associated label or aria-label."
+        },
+        {
+          "id": "A11Y_COLOR_CONTRAST",
+          "category": "accessibility",
+          "severity": "serious",
+          "axeRule": "color-contrast",
+          "summary": "Body caption #b8bcc2 on #ffffff falls well below 4.5:1 contrast."
+        },
+        {
+          "id": "A11Y_ICON_BUTTON_NAME",
+          "category": "accessibility",
+          "severity": "critical",
+          "axeRule": "button-name",
+          "summary": "Icon-only SVG button lacks an accessible name."
+        },
+        {
+          "id": "KB_MISSING_FOCUS_INDICATOR",
+          "category": "keyboard-accessibility",
+          "severity": "serious",
+          "summary": "Focusable button suppresses outline with no alternative focus-visible ring."
+        },
+        {
+          "id": "KB_UNREACHABLE_CLICKABLE",
+          "category": "keyboard-accessibility",
+          "severity": "serious",
+          "summary": "Clickable div handler has no tabindex, button role, or keyboard activation."
+        },
+        {
+          "id": "KB_FOCUS_TRAP",
+          "category": "keyboard-accessibility",
+          "severity": "critical",
+          "summary": "Inline widget intercepts Tab and cycles focus indefinitely inside two inputs."
+        }
+      ]
+    },
+    {
+      "id": "defective-console-nav",
+      "path": "/fixtures/defective-console-nav",
+      "fixtureClass": "defective",
+      "description": "Runtime console/pageerror, HTTP 500 fetch failure, dead internal link (404), and broken image asset (404).",
+      "expectedDefects": [
+        {
+          "id": "CONSOLE_ERROR",
+          "category": "console-runtime",
+          "severity": "high",
+          "summary": "Emits an explicit console.error during page initialization."
+        },
+        {
+          "id": "PAGE_ERROR",
+          "category": "console-runtime",
+          "severity": "high",
+          "summary": "Throws an uncaught ReferenceError inside a scheduled callback."
+        },
+        {
+          "id": "FAILED_FETCH_500",
+          "category": "network-error",
+          "severity": "high",
+          "summary": "Requests /api/nonexistent-status which returns HTTP 500."
+        },
+        {
+          "id": "BROKEN_LINK_404",
+          "category": "broken-navigation",
+          "severity": "high",
+          "summary": "Internal navigation link /fixtures/does-not-exist returns HTTP 404."
+        },
+        {
+          "id": "BROKEN_IMAGE_404",
+          "category": "broken-navigation",
+          "severity": "medium",
+          "summary": "Image /assets/missing-cover.svg fails to load with HTTP 404."
+        }
+      ]
+    }
+  ],
+  "nonAutomatableLimitations": [
+    "Automated axe-core and DOM checks cannot verify whether alt text meaningfully describes an informational image or accurately summarizes chart/diagram data.",
+    "Reading order, cognitive clarity, plain-language copy, and task comprehension across assistive technologies require human review with real screen readers (NVDA, VoiceOver, JAWS).",
+    "Automated checks cannot judge whether custom ARIA widgets follow full APG interaction patterns beyond basic roles, names, and Tab reachability/trap probes.",
+    "Color-contrast calculations may be inconclusive over complex gradients, background images, SVG layers, or translucent overlays; axe-core marks these as 'incomplete' rather than pass or fail.",
+    "Reflow at 200%/400% browser zoom, high-contrast/forced-colors modes, reduced-motion preferences, and real mobile touch-device gestures require additional manual verification.",
+    "A zero-violation automated report establishes only absence of the executed automated rule failures — it never constitutes complete WCAG 2.2 AA/AAA conformance."
+  ]
+}
